@@ -145,8 +145,8 @@ func newLiveServer(t *testing.T) *liveStack {
 		Renewal: renewal.NewService(renewal.NewRepository(pool), suratMati{}, "").
 			SetelahDiterima(renewal.PenagihDari(invoiceSvc, paperSvc)),
 		PaperID: paperSvc,
-		Period:    period.NewService(period.NewRepository(pool)),
-		Proof:     proof.NewService(proof.NewRepository(pool)),
+		Period:  period.NewService(period.NewRepository(pool)),
+		Proof:   proof.NewService(proof.NewRepository(pool)),
 	}, pool.Ping)
 
 	srv := httptest.NewServer(h)

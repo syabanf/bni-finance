@@ -82,11 +82,11 @@ type RenewalRequest struct {
 type RenewalStage string
 
 const (
-	StageInvoiceDraft     RenewalStage = "invoice_draft"     // finance menyimpan draft
-	StageInvoiced         RenewalStage = "invoiced"          // invoice terkirim, belum lunas
-	StageProofPending     RenewalStage = "proof_pending"     // ST mengirim bukti, menunggu finance
-	StagePaid             RenewalStage = "paid"              // lunas, belum diajukan ke BNI Global
-	StageSubmitted        RenewalStage = "submitted"         // diajukan ke BNI Global
+	StageInvoiceDraft RenewalStage = "invoice_draft" // finance menyimpan draft
+	StageInvoiced     RenewalStage = "invoiced"      // invoice terkirim, belum lunas
+	StageProofPending RenewalStage = "proof_pending" // ST mengirim bukti, menunggu finance
+	StagePaid         RenewalStage = "paid"          // lunas, belum diajukan ke BNI Global
+	StageSubmitted    RenewalStage = "submitted"     // diajukan ke BNI Global
 )
 
 func (s RenewalStage) Valid() bool {
