@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { Outlet } from 'react-router-dom'
 import { AuthProvider } from '@/features/auth/AuthContext'
 import { ToastProvider } from '@/components/ui'
@@ -7,7 +8,9 @@ export function Providers() {
   return (
     <AuthProvider>
       <ToastProvider>
-        <Outlet />
+        <Suspense fallback={null}>
+          <Outlet />
+        </Suspense>
       </ToastProvider>
     </AuthProvider>
   )
