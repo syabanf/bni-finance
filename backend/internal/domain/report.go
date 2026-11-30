@@ -14,6 +14,10 @@ type ReportFilter struct {
 	From string
 	To   string
 	Type string
+	// PeriodFrom dan PeriodTo menyaring menurut awal masa keanggotaan invoice
+	// (period_start), untuk saringan periode renewal.
+	PeriodFrom string
+	PeriodTo   string
 }
 
 // ReportChapterRow adalah satu chapter di laporan, termasuk yang belum punya

@@ -40,6 +40,9 @@ func (s *Service) List(ctx context.Context, f domain.ProofFilter) ([]domain.Paym
 	if f.Status != "" && !domain.ProofStatus(f.Status).Valid() {
 		return nil, 0, httpx.BadRequest("status harus 'pending', 'approved', atau 'rejected'")
 	}
+	if !domain.TanggalSah(f.PeriodFrom, f.PeriodTo) {
+		return nil, 0, httpx.BadRequest("periodFrom dan periodTo harus berformat YYYY-MM-DD")
+	}
 	return s.repo.List(ctx, f)
 }
 

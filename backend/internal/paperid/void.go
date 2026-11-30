@@ -66,7 +66,10 @@ func (s *Service) void(ctx context.Context, invoiceID string) (*domain.Invoice, 
 	if err != nil {
 		return nil, err
 	}
-	if paperID != "" {
+	switch {
+	case paperID != "" && s.Setelan(ctx, SetelanVoidPaperID) == "false":
+		catatan = "Void, dokumen Paper.id tidak dihapus (dimatikan di Pengaturan)"
+	case paperID != "":
 		if s.gateway == nil {
 			return nil, httpx.NewError(http.StatusServiceUnavailable,
 				"Paper.id belum dikonfigurasi; invoice tidak di-void supaya tautan bayarnya tidak tertinggal hidup", nil)

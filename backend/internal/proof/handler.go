@@ -27,11 +27,13 @@ func (h *Handler) Register(mux *http.ServeMux) {
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	f := domain.ProofFilter{
-		Status:    httpx.Query(r, "status"),
-		InvoiceID: httpx.Query(r, "invoiceId"),
-		ChapterID: httpx.Query(r, "chapterId"),
-		Limit:     httpx.QueryInt(r, "limit", 50, 1, 200),
-		Offset:    httpx.QueryInt(r, "offset", 0, 0, 1_000_000),
+		Status:     httpx.Query(r, "status"),
+		InvoiceID:  httpx.Query(r, "invoiceId"),
+		ChapterID:  httpx.Query(r, "chapterId"),
+		PeriodFrom: httpx.Query(r, "periodFrom"),
+		PeriodTo:   httpx.Query(r, "periodTo"),
+		Limit:      httpx.QueryInt(r, "limit", 50, 1, 200),
+		Offset:     httpx.QueryInt(r, "offset", 0, 0, 1_000_000),
 	}
 	items, total, err := h.svc.List(r.Context(), f)
 	if err != nil {

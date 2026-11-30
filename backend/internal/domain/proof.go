@@ -91,6 +91,9 @@ type ProofFilter struct {
 	Status    string
 	InvoiceID string
 	ChapterID string
-	Limit     int
-	Offset    int
+	// PeriodFrom dan PeriodTo menyaring menurut awal masa keanggotaan invoice.
+	PeriodFrom string
+	PeriodTo   string
+	Limit      int
+	Offset     int
 }

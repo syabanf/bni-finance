@@ -1069,7 +1069,9 @@ select i.id,
        i.created_at,
        -- Tanggal terbit menurut zona waktu sesi, untuk dibaca manusia. Endpoint
        -- menyaring lewat created_at supaya indeksnya terpakai.
-       i.created_at::date as tanggal_terbit
+       i.created_at::date as tanggal_terbit,
+       -- Awal masa keanggotaan, untuk saringan periode renewal.
+       i.period_start
 from invoices i
 left join members  m on m.id = i.member_id
 left join chapters c on c.id = i.chapter_id
@@ -1085,6 +1087,7 @@ select p.id,
        coalesce(nullif(p.payment_method, ''), 'other') as metode,
        i.type,
        i.chapter_id,
-       i.member_id
+       i.member_id,
+       i.period_start
 from payments p
 join invoices i on i.id = p.invoice_id;

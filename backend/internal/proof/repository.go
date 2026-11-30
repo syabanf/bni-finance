@@ -73,6 +73,12 @@ func (r *Repository) List(ctx context.Context, f domain.ProofFilter) ([]domain.P
 	if f.ChapterID != "" {
 		add("p.chapter_id = $%d", f.ChapterID)
 	}
+	if f.PeriodFrom != "" {
+		add("i.period_start >= $%d::date", f.PeriodFrom)
+	}
+	if f.PeriodTo != "" {
+		add("i.period_start <= $%d::date", f.PeriodTo)
+	}
 	clause := strings.Join(where, " AND ")
 
 	var total int

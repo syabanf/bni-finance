@@ -39,17 +39,36 @@ func syaratChapter(ctx context.Context, kolom string, n int) (string, []any) {
 	}
 }
 
-// syarat menggabungkan pembatasan chapter dengan saringan tipe invoice menjadi
-// satu ekspresi boolean, dengan nomor parameter berurut mulai dari n.
+// Saring adalah saringan angka dashboard: tipe invoice dan periode renewal.
+// Periode memakai awal masa keanggotaan invoice (period_start), sama dengan
+// saringan periode di daftar invoice.
+type Saring struct {
+	Tipe   domain.InvoiceType
+	Dari   string
+	Sampai string
+}
+
+// syarat menggabungkan pembatasan chapter dengan saringan tipe dan periode
+// menjadi satu ekspresi boolean, dengan nomor parameter berurut mulai dari n.
+// awalan adalah alias tabel invoice ("i.") atau kosong.
 //
 // Tipe kosong berarti semua tipe. Saringan ini ada untuk dashboard dan
 // laporan: harga renewal dan pendaftaran jauh berbeda, dan angka gabungannya
 // tidak menjawab "berapa yang masuk dari pendaftaran bulan ini".
-func syarat(ctx context.Context, tipe domain.InvoiceType, kolomChapter, kolomTipe string, n int) (string, []any) {
-	expr, arg := syaratChapter(ctx, kolomChapter, n)
-	if tipe != "" {
-		expr = fmt.Sprintf("%s AND %s = $%d", expr, kolomTipe, n+len(arg))
-		arg = append(arg, string(tipe))
+func syarat(ctx context.Context, sr Saring, awalan string, n int) (string, []any) {
+	expr, arg := syaratChapter(ctx, awalan+"chapter_id", n)
+	tambah := func(format string, v any) {
+		expr = fmt.Sprintf("%s AND "+format, expr, n+len(arg))
+		arg = append(arg, v)
+	}
+	if sr.Tipe != "" {
+		tambah(awalan+"type = $%d", string(sr.Tipe))
+	}
+	if sr.Dari != "" {
+		tambah(awalan+"period_start >= $%d::date", sr.Dari)
+	}
+	if sr.Sampai != "" {
+		tambah(awalan+"period_start <= $%d::date", sr.Sampai)
 	}
 	return expr, arg
 }
@@ -111,8 +130,8 @@ SELECT
                                            AND created_at <  now() - make_interval(days => $1::int))
 FROM invoices`
 
-func (r *Repository) totals(ctx context.Context, tipe domain.InvoiceType) (*totals, error) {
-	expr, arg := syarat(ctx, tipe, "chapter_id", "type", 2)
+func (r *Repository) totals(ctx context.Context, sr Saring) (*totals, error) {
+	expr, arg := syarat(ctx, sr, "", 2)
 	var t totals
 	err := r.db.QueryRow(ctx, totalsQuery+" WHERE "+expr,
 		append([]any{TrendWindowDays}, arg...)...).Scan(
@@ -151,8 +170,8 @@ func (r *Repository) renewalDue(ctx context.Context) (current, previous int, err
 	return current, previous, nil
 }
 
-func (r *Repository) statusBreakdown(ctx context.Context, tipe domain.InvoiceType) ([]domain.StatusCount, error) {
-	expr, arg := syarat(ctx, tipe, "chapter_id", "type", 1)
+func (r *Repository) statusBreakdown(ctx context.Context, sr Saring) ([]domain.StatusCount, error) {
+	expr, arg := syarat(ctx, sr, "", 1)
 	rows, err := r.db.Query(ctx,
 		"SELECT status, count(*) FROM invoices WHERE "+expr+" GROUP BY status ORDER BY status", arg...)
 	if err != nil {
@@ -173,7 +192,7 @@ func (r *Repository) statusBreakdown(ctx context.Context, tipe domain.InvoiceTyp
 
 // monthly returns the last `months` calendar months, including empty ones —
 // generate_series keeps gaps in the chart from silently disappearing.
-func (r *Repository) monthly(ctx context.Context, months int, tipe domain.InvoiceType) ([]domain.MonthlyPoint, error) {
+func (r *Repository) monthly(ctx context.Context, months int, sr Saring) ([]domain.MonthlyPoint, error) {
 	const q = `
 	WITH bulan AS (
 	  SELECT date_trunc('month', now()) - make_interval(months => n) AS m
@@ -192,9 +211,9 @@ func (r *Repository) monthly(ctx context.Context, months int, tipe domain.Invoic
 	// payments tidak punya chapter_id maupun type sendiri; keduanya diwarisi
 	// dari invoice induknya. Parameternya sama persis dengan syaratInv, jadi
 	// argumennya cukup sekali.
-	syaratInv, arg := syarat(ctx, tipe, "i.chapter_id", "i.type", 2)
+	syaratInv, arg := syarat(ctx, sr, "i.", 2)
 	syaratBayar := "true"
-	if dalam, _ := syarat(ctx, tipe, "chapter_id", "type", 2); dalam != "true" {
+	if dalam, _ := syarat(ctx, sr, "", 2); dalam != "true" {
 		syaratBayar = "p.invoice_id IN (SELECT id FROM invoices WHERE " + dalam + ")"
 	}
 	rows, err := r.db.Query(ctx, fmt.Sprintf(q, syaratInv, syaratBayar),
@@ -217,7 +236,7 @@ func (r *Repository) monthly(ctx context.Context, months int, tipe domain.Invoic
 
 // chapterStats keeps chapters with no invoices in the result (LEFT JOIN) so the
 // table shows every chapter, not just the billed ones.
-func (r *Repository) chapterStats(ctx context.Context, tipe domain.InvoiceType) ([]domain.ChapterStat, error) {
+func (r *Repository) chapterStats(ctx context.Context, sr Saring) ([]domain.ChapterStat, error) {
 	// Saringan tipe menempel di ON, bukan di WHERE: chapter tanpa invoice
 	// bertipe itu harus tetap muncul dengan angka nol.
 	const q = `
@@ -241,12 +260,17 @@ func (r *Repository) chapterStats(ctx context.Context, tipe domain.InvoiceType) 
 	// tetap menampilkan setiap chapter dengan nominal nol — yang masih
 	// membocorkan nama dan keberadaan seluruh chapter.
 	expr, arg := syaratChapter(ctx, "c.id", 1)
-	saringTipe := ""
-	if tipe != "" {
-		saringTipe = fmt.Sprintf(" AND i.type = $%d", len(arg)+1)
-		arg = append(arg, string(tipe))
+	saring := ""
+	for _, k := range []struct {
+		format string
+		nilai  string
+	}{{" AND i.type = $%d", string(sr.Tipe)}, {" AND i.period_start >= $%d::date", sr.Dari}, {" AND i.period_start <= $%d::date", sr.Sampai}} {
+		if k.nilai != "" {
+			arg = append(arg, k.nilai)
+			saring += fmt.Sprintf(k.format, len(arg))
+		}
 	}
-	rows, err := r.db.Query(ctx, fmt.Sprintf(q, saringTipe, expr), arg...)
+	rows, err := r.db.Query(ctx, fmt.Sprintf(q, saring, expr), arg...)
 	if err != nil {
 		return nil, fmt.Errorf("hitung statistik chapter: %w", err)
 	}
@@ -267,8 +291,8 @@ func (r *Repository) chapterStats(ctx context.Context, tipe domain.InvoiceType) 
 
 // Summary assembles the whole payload. tipe kosong berarti semua tipe;
 // renewalDue tidak ikut disaring karena ia menghitung keanggotaan, bukan invoice.
-func (r *Repository) Summary(ctx context.Context, months int, tipe domain.InvoiceType) (*domain.DashboardSummary, error) {
-	t, err := r.totals(ctx, tipe)
+func (r *Repository) Summary(ctx context.Context, months int, sr Saring) (*domain.DashboardSummary, error) {
+	t, err := r.totals(ctx, sr)
 	if err != nil {
 		return nil, err
 	}
@@ -276,15 +300,15 @@ func (r *Repository) Summary(ctx context.Context, months int, tipe domain.Invoic
 	if err != nil {
 		return nil, err
 	}
-	breakdown, err := r.statusBreakdown(ctx, tipe)
+	breakdown, err := r.statusBreakdown(ctx, sr)
 	if err != nil {
 		return nil, err
 	}
-	trend, err := r.monthly(ctx, months, tipe)
+	trend, err := r.monthly(ctx, months, sr)
 	if err != nil {
 		return nil, err
 	}
-	chapters, err := r.chapterStats(ctx, tipe)
+	chapters, err := r.chapterStats(ctx, sr)
 	if err != nil {
 		return nil, err
 	}

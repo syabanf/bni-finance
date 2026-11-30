@@ -410,6 +410,28 @@ func TestSaringPeriode(t *testing.T) {
 			t.Errorf("pembayaran %s: dapat %d, mau %d", k.q, n, k.mau)
 		}
 	}
+	// Dashboard, laporan, dan bukti bayar memakai sumbu yang sama.
+	var dasbor struct{ Total struct{ Count int } }
+	for _, k := range []struct {
+		q   string
+		mau int
+	}{{"periodFrom=2026-07-01&periodTo=2026-12-31", 1}, {"periodFrom=2027-01-01", 0}} {
+		mustJSON(t, s.req(t, http.MethodGet, "/api/v1/dashboard/summary?"+k.q, "", http.StatusOK), &dasbor)
+		if dasbor.Total.Count != k.mau {
+			t.Errorf("dashboard %s: %d, mau %d", k.q, dasbor.Total.Count, k.mau)
+		}
+		var lap struct{ Count int }
+		mustJSON(t, s.req(t, http.MethodGet, "/api/v1/reports/summary?"+k.q, "", http.StatusOK), &lap)
+		if lap.Count != k.mau {
+			t.Errorf("laporan %s: %d, mau %d", k.q, lap.Count, k.mau)
+		}
+		if n := jumlah("/api/v1/payment-proofs?" + k.q); n != 0 {
+			t.Errorf("bukti bayar %s: %d, mau 0", k.q, n)
+		}
+	}
+	s.req(t, http.MethodGet, "/api/v1/dashboard/summary?periodTo=x", "", http.StatusBadRequest)
+	s.req(t, http.MethodGet, "/api/v1/reports/summary?periodFrom=x", "", http.StatusBadRequest)
+	s.req(t, http.MethodGet, "/api/v1/payment-proofs?periodFrom=x", "", http.StatusBadRequest)
 	s.req(t, http.MethodGet, "/api/v1/invoices?periodFrom=kemarin", "", http.StatusBadRequest)
 	s.req(t, http.MethodGet, "/api/v1/payments?periodTo=2026-13-40", "", http.StatusBadRequest)
 }
@@ -447,5 +469,74 @@ func TestInvoiceOtomatisTidakMenggandakan(t *testing.T) {
 		"/api/v1/renewal-requests/"+daftar.Data[0].ID, `{"answer":"will_renew"}`, http.StatusOK), &jawab)
 	if jawab.Tagihan.InvoiceID != "" || !strings.Contains(jawab.Tagihan.Pesan, lama.Number) {
 		t.Fatalf("invoice otomatis tetap dibuat di atas %s yang belum dibayar: %+v", lama.Number, jawab.Tagihan)
+	}
+}
+
+// Pengaturan alur renewal (masukan klien 30 November 2026): invoice otomatis
+// bisa dimatikan atau dibatasi ke draft, dan void bisa tidak menghapus dokumen
+// Paper.id.
+func TestPengaturanAlurRenewal(t *testing.T) {
+	s := newLiveServer(t)
+	setel := func(kunci, nilai string) {
+		t.Helper()
+		s.req(t, http.MethodPut, "/api/v1/app-settings/"+kunci, `{"value":"`+nilai+`"}`, http.StatusOK)
+		t.Cleanup(func() { _, _ = s.pool.Exec(context.Background(), "DELETE FROM app_settings WHERE key = $1", kunci) })
+	}
+	s.req(t, http.MethodPost, "/api/v1/chapters",
+		`{"id":"ch-setel","name":"Setel","displayName":"BNI Setel","cityName":"Jakarta"}`, http.StatusCreated)
+	mc := s.tokenPeran(t, domain.RoleMC, "ch-setel")
+	periode := "uji-setel"
+	testdb.Periode(t, s.pool, periode)
+
+	terima := func(nama string) (jawab struct {
+		Tagihan *struct{ InvoiceID, Mode, Pesan string }
+	}) {
+		t.Helper()
+		var m domain.Member
+		mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members",
+			`{"chapterId":"ch-setel","name":"`+nama+`","renewalDate":"`+inDays(15)+`"}`, http.StatusCreated), &m)
+		s.req(t, http.MethodPost, "/api/v1/renewal-requests", `{"memberIds":["`+m.ID+`"],"period":"`+periode+`"}`, http.StatusCreated)
+		var daftar struct{ Data []domain.RenewalRequest }
+		mustJSON(t, s.req(t, http.MethodGet, "/api/v1/renewal-requests?period="+periode, "", http.StatusOK), &daftar)
+		for _, r := range daftar.Data {
+			if r.MemberID == m.ID {
+				mustJSON(t, s.reqAs(t, mc, http.MethodPatch, "/api/v1/renewal-requests/"+r.ID,
+					`{"answer":"will_renew"}`, http.StatusOK), &jawab)
+			}
+		}
+		return jawab
+	}
+
+	setel("renewal_invoice_otomatis", "mati")
+	if j := terima("Anggota Mati"); j.Tagihan != nil {
+		t.Fatalf("invoice otomatis mati tetap menagih: %+v", j.Tagihan)
+	}
+	setel("renewal_invoice_otomatis", "draft")
+	j := terima("Anggota Draft")
+	if j.Tagihan == nil || j.Tagihan.Mode != "draft" || j.Tagihan.InvoiceID == "" {
+		t.Fatalf("mode draft: %+v", j.Tagihan)
+	}
+	var inv domain.Invoice
+	mustJSON(t, s.req(t, http.MethodGet, "/api/v1/invoices/"+j.Tagihan.InvoiceID, "", http.StatusOK), &inv)
+	if inv.Status != domain.StatusDraft {
+		t.Fatalf("mode draft membuat invoice berstatus %s", inv.Status)
+	}
+
+	// Void tanpa menghapus di Paper.id: invoice yang punya dokumen Paper.id
+	// tetap bisa di-void walau Paper.id tidak dikonfigurasi.
+	s.req(t, http.MethodPatch, "/api/v1/invoices/"+inv.ID, `{"status":"sent"}`, http.StatusOK)
+	if _, err := s.pool.Exec(context.Background(),
+		"UPDATE invoices SET paper_id_invoice_id = 'pp-uji' WHERE id = $1", inv.ID); err != nil {
+		t.Fatal(err)
+	}
+	var hasil struct{ Berhasil, Gagal int }
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices/void", `{"invoiceIds":["`+inv.ID+`"]}`, http.StatusOK), &hasil)
+	if hasil.Gagal != 1 {
+		t.Fatalf("void dengan Paper.id yang tidak dikonfigurasi harus gagal: %+v", hasil)
+	}
+	setel("void_hapus_paperid", "false")
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices/void", `{"invoiceIds":["`+inv.ID+`"]}`, http.StatusOK), &hasil)
+	if hasil.Berhasil != 1 {
+		t.Fatalf("void tanpa hapus Paper.id: %+v", hasil)
 	}
 }

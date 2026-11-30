@@ -149,6 +149,33 @@ const (
 	AtasNamaPerusahaan = "company"
 )
 
+// Kunci app_settings untuk alur renewal dan invoice (masukan klien
+// 30 November 2026). Nilai yang kosong atau tidak dikenal memakai bawaannya.
+const (
+	// SetelanAtasNama: "personal" (bawaan) atau "company".
+	SetelanAtasNama = "invoice_atas_nama_bawaan"
+	// SetelanVoidPaperID: "true" (bawaan) menghapus dokumen Paper.id saat void.
+	SetelanVoidPaperID = "void_hapus_paperid"
+)
+
+// Setelan membaca satu app_settings. Gagal membaca berarti kosong, sehingga
+// pemanggil memakai nilai bawaannya.
+func (s *Service) Setelan(ctx context.Context, kunci string) string {
+	v, err := s.repo.GetSetting(ctx, kunci)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(v)
+}
+
+// AtasNamaBawaan adalah pilihan atas nama bila pengirim tidak memilih.
+func (s *Service) AtasNamaBawaan(ctx context.Context) string {
+	if s.Setelan(ctx, SetelanAtasNama) == AtasNamaPerusahaan {
+		return AtasNamaPerusahaan
+	}
+	return AtasNamaPribadi
+}
+
 // namaTagihan mengembalikan nama pelanggan di Paper.id untuk pilihan atas nama.
 func namaTagihan(inv *Sendable, atasNama string) (string, error) {
 	switch atasNama {
@@ -275,7 +302,7 @@ func (s *Service) Send(ctx context.Context, invoiceID string, opts SendOptions) 
 
 	atasNama := opts.BilledTo
 	if atasNama == "" {
-		atasNama = AtasNamaPribadi
+		atasNama = s.AtasNamaBawaan(ctx)
 	}
 	nama, err := namaTagihan(inv, atasNama)
 	if err != nil {
