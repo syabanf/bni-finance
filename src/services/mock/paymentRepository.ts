@@ -1,6 +1,6 @@
 import type { PaymentRepository } from '@/services/types'
 import type { PaymentFilters, PaymentPage, PaymentSummary, PaymentWithInvoice } from '@/types'
-import { delay, store } from './store'
+import { delay, diKota, store } from './store'
 
 function withRelations(p: (typeof store.payments)[number]): PaymentWithInvoice {
   const invoice = store.invoices.find((i) => i.id === p.invoiceId) ?? null
@@ -20,6 +20,7 @@ function saring(f: PaymentFilters | undefined, denganMetode: boolean): PaymentWi
     .filter((p) => {
       if (denganMetode && f?.method && f.method !== 'all' && (p.paymentMethod ?? '') !== f.method) return false
       if (f?.chapterId && f.chapterId !== 'all' && p.invoice?.chapterId !== f.chapterId) return false
+      if (!diKota(p.invoice?.chapterId, f?.city)) return false
       if (f?.type && f.type !== 'all' && p.invoice?.type !== f.type) return false
       const hari = p.paidAt ? p.paidAt.slice(0, 10) : ''
       if (f?.paidFrom && (!hari || hari < f.paidFrom)) return false

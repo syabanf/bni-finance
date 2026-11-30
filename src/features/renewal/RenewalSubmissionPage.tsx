@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Globe2, Undo2 } from 'lucide-react'
 import type { InvoiceWithRelations } from '@/types'
 import {
@@ -25,6 +25,7 @@ import { usePaginasi } from '@/hooks/usePaginasi'
 import { chapterService, invoiceService } from '@/services'
 import { Saringan } from '@/features/payments/components/Saringan'
 import { usePeriode } from '@/features/periode/usePeriode'
+import { useKota } from '@/features/kota/useKota'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { dalamRentang, todayISO } from '@/lib/date'
 
@@ -35,7 +36,7 @@ type Tab = 'pending' | 'done'
  * diajukan finance ke BNI Global. Finance mencentang yang sudah diajukan dan
  * menandainya sekaligus, supaya daftar "belum diajukan" habis.
  */
-export function RenewalSubmissionPage() {
+export function RenewalSubmissionPage({ navigasi }: { navigasi?: ReactNode }) {
   const { toast } = useToast()
   const [tab, setTab] = useState<Tab>('pending')
   const [tanggal, setTanggal] = useState(todayISO())
@@ -43,10 +44,12 @@ export function RenewalSubmissionPage() {
   const [sibuk, setSibuk] = useState(false)
 
   const [cari, setCari] = useState('')
-  const [chapterId, setChapterId] = useState('all')
+  const [params] = useSearchParams()
+  const [chapterId, setChapterId] = useState(params.get('chapter') ?? 'all')
   const [dari, setDari] = useState('')
   const [sampai, setSampai] = useState('')
   const chapters = useAsync(() => chapterService.list().catch(() => []), [])
+  const kota = useKota(chapters.data)
   const periode = usePeriode()
   const masa = { periodFrom: periode.dari || undefined, periodTo: periode.sampai || undefined }
   const belum = useAsync(() => invoiceService.list({ submission: 'pending', ...masa }), [periode.dari, periode.sampai])
@@ -58,9 +61,10 @@ export function RenewalSubmissionPage() {
     // tanggal pengajuannya.
     return (i: InvoiceWithRelations) =>
       (chapterId === 'all' || i.chapterId === chapterId) &&
+      kota.cocok(i.chapterId) &&
       dalamRentang(tab === 'pending' ? i.paidAt : i.renewalSubmittedAt, dari, sampai) &&
       (!q || i.number.toLowerCase().includes(q) || (i.member?.name ?? '').toLowerCase().includes(q))
-  }, [cari, chapterId, dari, sampai, tab])
+  }, [cari, chapterId, kota, dari, sampai, tab])
   const daftar = useMemo(
     () =>
       (aktif.data ?? []).filter(cocok).sort((a, b) =>
@@ -72,7 +76,7 @@ export function RenewalSubmissionPage() {
   )
   const { potongan, paginasi } = usePaginasi(daftar)
 
-  useEffect(() => setTerpilih(new Set()), [tab, belum.data, cari, chapterId, dari, sampai])
+  useEffect(() => setTerpilih(new Set()), [tab, belum.data, cari, chapterId, kota.kota, dari, sampai])
 
   const muatUlang = () => {
     belum.reload()
@@ -121,6 +125,7 @@ export function RenewalSubmissionPage() {
         title="Pengajuan ke BNI Global"
         description="Invoice renewal yang sudah lunas. Tandai setelah finance mengajukan renewal member ke BNI Global."
       />
+      {navigasi}
       <Card>
         <TabBar
           tabs={[
@@ -136,6 +141,7 @@ export function RenewalSubmissionPage() {
           chapterId={chapterId}
           onChapter={setChapterId}
           chapters={chapters.data ?? []}
+          kota={kota}
           tanggal={{
             label: tab === 'pending' ? 'Tanggal lunas' : 'Tanggal diajukan',
             dari,
@@ -180,6 +186,7 @@ export function RenewalSubmissionPage() {
                 onClick={() => {
                   setCari('')
                   setChapterId('all')
+                  kota.setKota('')
                   setDari('')
                   setSampai('')
                 }}

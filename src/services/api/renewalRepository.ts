@@ -39,7 +39,7 @@ export const apiRenewalRepository: RenewalRepository = {
   },
 
   async report(params) {
-    return api.get<LaporanRenewal>(`/reports/renewal${query({ period: params?.period, chapterId: params?.chapterId })}`)
+    return api.get<LaporanRenewal>(`/reports/renewal${query({ period: params?.period, chapterId: params?.chapterId, city: params?.city || undefined })}`)
   },
 
   async answer(id, answer, note) {

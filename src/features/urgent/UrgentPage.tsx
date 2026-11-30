@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowRight,
+  Ban,
   BellRing,
   CalendarClock,
   CheckCircle2,
@@ -48,6 +49,8 @@ import { bolehDitagih, type StatusRenewal } from '@/lib/status'
 import { muatStatusRenewal } from '@/features/renewal/statusRenewal'
 import { usePaginasi } from '@/hooks/usePaginasi'
 import { useTampilan, type Tampilan } from '@/hooks/useTampilan'
+import { useKota } from '@/features/kota/useKota'
+import { PilihKota } from '@/features/kota/PilihKota'
 
 /** Tiga daftar berbagi satu halaman, jadi tiap daftar dipotong lebih pendek. */
 const PER_SEKSI = 10
@@ -107,14 +110,68 @@ function OverdueSection({
   invoices,
   loading,
   tampilan,
+  onBerubah,
 }: {
   invoices: InvoiceWithRelations[] | null
   loading: boolean
   tampilan: Tampilan
+  onBerubah: () => void
 }) {
   const kelas = kelasTampilan(tampilan)
   const { potongan, paginasi } = usePaginasi(invoices, PER_SEKSI)
   const navigate = useNavigate()
+  const { toast } = useToast()
+  const bolehVoid = useCan('invoice:manage')
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [sibuk, setSibuk] = useState<'ingat' | 'void' | null>(null)
+  const terpilih = useMemo(() => invoices?.filter((i) => selected.has(i.id)) ?? [], [invoices, selected])
+  const allSelected = !!invoices?.length && terpilih.length === invoices.length
+  const pilihSemua = () => setSelected(allSelected ? new Set() : new Set(invoices?.map((i) => i.id)))
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+
+  // Pengingat dikirim satu per satu lewat Paper.id, sama seperti tombol per
+  // baris. Yang gagal tetap tercentang supaya bisa dicoba lagi.
+  const ingatkanTerpilih = async () => {
+    setSibuk('ingat')
+    const gagal: string[] = []
+    for (const inv of terpilih) {
+      try {
+        await invoiceService.resend(inv.id)
+      } catch {
+        gagal.push(inv.id)
+      }
+    }
+    const terkirim = terpilih.length - gagal.length
+    toast(
+      gagal.length ? `${terkirim} pengingat terkirim, ${gagal.length} gagal.` : `${terkirim} pengingat terkirim lewat Paper.id.`,
+      gagal.length ? 'error' : 'success',
+    )
+    setSelected(new Set(gagal))
+    setSibuk(null)
+  }
+
+  const voidTerpilih = async () => {
+    if (!window.confirm(`Void ${terpilih.length} invoice? Tautan bayarnya di Paper.id ikut dimatikan.`)) return
+    setSibuk('void')
+    try {
+      const hasil = await invoiceService.voidBulk(terpilih.map((i) => i.id))
+      toast(
+        hasil.gagal ? `${hasil.berhasil} di-void, ${hasil.gagal} gagal.` : `${hasil.berhasil} invoice di-void.`,
+        hasil.gagal ? 'error' : 'success',
+      )
+      setSelected(new Set(hasil.baris.filter((b) => !b.berhasil).map((b) => b.invoiceId)))
+      onBerubah()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Gagal void invoice.', 'error')
+    } finally {
+      setSibuk(null)
+    }
+  }
 
   return (
     <Card data-tour="urgent-overdue">
@@ -129,14 +186,48 @@ function OverdueSection({
         }
         subtitle="Tagihan yang sudah melewati jatuh tempo dan belum dibayar."
         action={
-          <button
-            onClick={() => navigate('/invoices?status=overdue')}
-            className="-my-1 inline-flex items-center gap-1 py-1 text-sm font-medium text-brand-500 hover:text-brand-600"
-          >
-            Lihat semua <ArrowRight className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-4">
+            {!loading && !!invoices?.length && (
+              <button onClick={pilihSemua} className="-my-1 py-1 text-sm font-medium text-brand-500 hover:text-brand-600">
+                {allSelected ? 'Batal semua' : 'Pilih semua'}
+              </button>
+            )}
+            <button
+              onClick={() => navigate('/invoices?status=overdue')}
+              className="-my-1 inline-flex items-center gap-1 py-1 text-sm font-medium text-brand-500 hover:text-brand-600"
+            >
+              Lihat semua <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
         }
       />
+
+      {terpilih.length > 0 && (
+        <div className="flex flex-col gap-3 border-b border-ink-100 bg-red-50/40 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-sm font-medium text-ink-700">
+            {terpilih.length} invoice dipilih · Total {formatCurrency(terpilih.reduce((a, i) => a + i.amount, 0))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
+              Batal
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => terpilih.forEach((i) => downloadInvoice(i))}>
+              <Download className="h-4 w-4" />
+              Unduh {terpilih.length}
+            </Button>
+            {bolehVoid && (
+              <Button variant="outline" size="sm" loading={sibuk === 'void'} disabled={!!sibuk} onClick={voidTerpilih}>
+                <Ban className="h-4 w-4" />
+                Void {terpilih.length}
+              </Button>
+            )}
+            <Button size="sm" loading={sibuk === 'ingat'} disabled={!!sibuk} onClick={ingatkanTerpilih}>
+              <BellRing className="h-4 w-4" />
+              Ingatkan {terpilih.length}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <TableSkeleton rows={4} cols={5} />
@@ -153,8 +244,17 @@ function OverdueSection({
             {potongan.map((inv) => (
               <div
                 key={inv.id}
-                className="flex items-center gap-3 px-4 py-3.5"
+                onClick={() => toggle(inv.id)}
+                className={cn('flex items-center gap-3 px-4 py-3.5 active:bg-ink-50', selected.has(inv.id) && 'bg-brand-50/50')}
               >
+                <input
+                  type="checkbox"
+                  aria-label={`Pilih ${inv.number}`}
+                  checked={selected.has(inv.id)}
+                  onChange={() => toggle(inv.id)}
+                  onClick={(e) => e.stopPropagation()}
+                  className="h-4 w-4 cursor-pointer rounded border-ink-300 text-brand-500 focus:ring-brand-400"
+                />
                 <Avatar name={inv.member?.name ?? '?'} size="sm" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
@@ -196,6 +296,15 @@ function OverdueSection({
             <Table>
               <THead>
                 <Tr>
+                  <Th className="w-10">
+                    <input
+                      type="checkbox"
+                      aria-label="Pilih semua invoice overdue"
+                      checked={allSelected}
+                      onChange={pilihSemua}
+                      className="h-4 w-4 cursor-pointer rounded border-ink-300 text-brand-500 focus:ring-brand-400"
+                    />
+                  </Th>
                   <Th>Member</Th>
                   <Th>Nominal</Th>
                   <Th>Jatuh Tempo</Th>
@@ -205,7 +314,16 @@ function OverdueSection({
               </THead>
               <TBody>
                 {potongan.map((inv) => (
-                  <Tr key={inv.id}>
+                  <Tr key={inv.id} className={cn(selected.has(inv.id) && 'bg-brand-50/50')}>
+                    <Td>
+                      <input
+                        type="checkbox"
+                        aria-label={`Pilih ${inv.number}`}
+                        checked={selected.has(inv.id)}
+                        onChange={() => toggle(inv.id)}
+                        className="h-4 w-4 cursor-pointer rounded border-ink-300 text-brand-500 focus:ring-brand-400"
+                      />
+                    </Td>
                     <Td>
                       <div className="flex items-center gap-3">
                         <Avatar name={inv.member?.name ?? '?'} size="sm" />
@@ -755,6 +873,7 @@ export function UrgentPage() {
   const {
     data: overdue,
     loading: loadingOverdue,
+    reload: reloadOverdue,
   } = useAsync<InvoiceWithRelations[]>(() => invoiceService.list({ status: 'overdue' }))
 
   const {
@@ -775,6 +894,7 @@ export function UrgentPage() {
 
   const { data: fees } = useAsync<FeeSettings>(() => settingsService.getFees())
   const { data: chapters } = useAsync<Chapter[]>(() => chapterService.list())
+  const kota = useKota(chapters)
 
   const q = search.trim().toLowerCase()
 
@@ -783,29 +903,32 @@ export function UrgentPage() {
       overdue?.filter(
         (i) =>
           (chapterId === 'all' || i.chapterId === chapterId) &&
+          kota.cocok(i.chapterId) &&
           (!q ||
             i.number.toLowerCase().includes(q) ||
             (i.member?.name ?? '').toLowerCase().includes(q)),
       ) ?? null,
-    [overdue, chapterId, q],
+    [overdue, chapterId, kota, q],
   )
   const filteredRenewal = useMemo(
     () =>
       renewalDue?.filter(
         (m) =>
           (chapterId === 'all' || m.chapterId === chapterId) &&
+          kota.cocok(m.chapterId) &&
           (!q || m.name.toLowerCase().includes(q) || (m.email ?? '').toLowerCase().includes(q)),
       ) ?? null,
-    [renewalDue, chapterId, q],
+    [renewalDue, chapterId, kota, q],
   )
   const filteredEligible = useMemo(
     () =>
       eligible?.filter(
         (m) =>
           (chapterId === 'all' || m.chapterId === chapterId) &&
+          kota.cocok(m.chapterId) &&
           (!q || m.name.toLowerCase().includes(q) || (m.email ?? '').toLowerCase().includes(q)),
       ) ?? null,
-    [eligible, chapterId, q],
+    [eligible, chapterId, kota, q],
   )
 
   const totalUrgent =
@@ -818,7 +941,7 @@ export function UrgentPage() {
   const exportHandlers = makeExportHandlers({
     filename: 'perlu-tindakan',
     title: 'Perlu Tindakan',
-    subtitle: `Chapter: ${chapterId === 'all' ? 'Semua' : (chapters?.find((c) => c.id === chapterId)?.displayName ?? chapterId)}`,
+    subtitle: `${kota.kota ? `Kota: ${kota.kota} · ` : ''}Chapter: ${chapterId === 'all' ? 'Semua' : (chapters?.find((c) => c.id === chapterId)?.displayName ?? chapterId)}`,
     meta: [`${totalUrgent} item`, `Dibuat ${formatDateTime(new Date())}`],
     columns: [
       { label: 'Jenis' },
@@ -860,12 +983,20 @@ export function UrgentPage() {
         description="Tagihan overdue, renewal jatuh tempo, dan pendaftaran yang belum diproses."
         action={
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <PilihKota
+              value={kota.kota}
+              daftar={kota.daftar}
+              onChange={(k) => {
+                kota.setKota(k)
+                setChapterId('all')
+              }}
+            />
             <Select
               value={chapterId}
               onChange={(e) => setChapterId(e.target.value)}
               className="w-full sm:w-44" aria-label="Filter chapter">
               <option value="all">Semua Chapter</option>
-              {chapters?.map((c) => (
+              {kota.saringChapter(chapters ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.displayName}
                 </option>
@@ -899,7 +1030,12 @@ export function UrgentPage() {
       </Card>
 
       <div className="space-y-5">
-        <OverdueSection invoices={filteredOverdue} loading={loadingOverdue} tampilan={tampilan} />
+        <OverdueSection
+          invoices={filteredOverdue}
+          loading={loadingOverdue}
+          tampilan={tampilan}
+          onBerubah={reloadOverdue}
+        />
         <RenewalSection
           members={filteredRenewal}
           loading={loadingRenewal}

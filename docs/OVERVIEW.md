@@ -454,10 +454,10 @@ Klien menetapkan alur ini pada 24 November 2026, lalu mengubah langkah 3 dan 4 p
 | # | Langkah | Di sistem |
 | --- | --- | --- |
 | 1 | BNI Global mengirim email ke MC dan ST berisi member yang jatuh tempo | Di luar sistem |
-| 2 | ST meminta daftar member yang disetujui MC | Konfirmasi Renewal: ST meminta, MC menjawab. ST hanya melihat jawabannya |
+| 2 | Daftar member yang disetujui MC | Konfirmasi Renewal: MC memasukkan daftar dari laporan BNI Connect lalu menjawab (sejak 30 November). ST hanya melihat |
 | 3 dan 4 | MC menerima, invoice terbit dan terkirim | Jawaban **Diterima** memanggil `renewal.PenagihDari`: server membuat invoice renewal lalu mengirimnya lewat Paper.id atas nama pribadi |
 | 5 | ST memberikan bukti bayar ke finance | **Kirim bukti bayar** di detail invoice (`/payment-proofs`). Admin menyetujui di **Bukti Bayar**, dan persetujuan itulah yang menandai lunas |
-| 6 | Finance mengajukan renewal ke BNI Global | Halaman **Pengajuan BNI Global** (`/invoices/renewal-submissions`) |
+| 6 | Finance mengajukan renewal ke BNI Global | Tab **Pengajuan BNI Global** di Konfirmasi Renewal (`/renewal?tab=pengajuan`, API `/invoices/renewal-submissions`) |
 
 - **Invoice otomatis.** Nominalnya `fee_settings.renewal_fee`. Masa keanggotaannya melanjutkan
   invoice terakhir yang tidak batal, atau mulai dari tanggal jatuh tempo member. Invoice tidak
@@ -499,6 +499,11 @@ Pengingat & Denda, dan Master Data (periode renewal dan bidang usaha).
 | `renewal_invoice_otomatis` | `kirim`, `draft`, `mati` | `kirim` |
 | `invoice_atas_nama_bawaan` | `personal`, `company` | `personal` |
 | `void_hapus_paperid` | `true`, `false` | `true` |
+
+Saringan kota memakai `chapters.city_name`. Server menerima `?city=` di `/invoices`,
+`/payments`, `/members`, `/payment-proofs`, `/reports/summary`, `/reports/detail`, dan
+`/reports/renewal`, lewat `domain.KlausaKota`. Di browser, `src/features/kota/useKota` menyusun
+daftar kota dari chapter yang terlihat pengguna dan menyempitkan saringan chapter.
 
 Saringan periode renewal ada di Dashboard, Laporan, Semua Invoice, Pembayaran, Bukti Bayar,
 Pengajuan BNI Global, Member, Lama Keanggotaan, dan Konfirmasi Renewal. Komponennya di

@@ -15,6 +15,7 @@ function paramFilter(f: MemberFilters | undefined) {
   return {
     q: f?.search?.trim() || undefined,
     chapterId: nilai(f?.chapterId),
+    city: f?.city || undefined,
     status: nilai(f?.status),
     kelompok: nilai(f?.kelompok),
     kontak: nilai(f?.kontak),

@@ -22,7 +22,7 @@ import { turunkanBiaya } from "@/lib/rincianBiaya";
 import { getAppSetting, setAppSetting } from "@/services/appSettings";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import { PaperProdukCard } from "./components/PaperProdukCard";
-import { RincianBiayaSection } from "./components/RincianBiayaSection";
+import { BagianBiaya, SakelarRincian } from "./components/RincianBiayaSection";
 import { ReminderCard } from "./components/ReminderCard";
 import { AlurRenewalCard } from "./components/AlurRenewalCard";
 import { MasterData } from "./components/MasterData";
@@ -45,6 +45,16 @@ const RINCIAN_KOSONG: RincianBiaya = {
   training: 0,
 };
 const NAMA_RINCIAN = Object.keys(RINCIAN_KOSONG) as (keyof RincianBiaya)[];
+
+/** Sub-tab kartu Biaya. Tab pertama membuka rincian biaya pendaftaran. */
+type TabBiaya = "registration" | "renewal" | "kurs" | "catatan";
+
+const TAB_BIAYA: { value: TabBiaya; label: string }[] = [
+  { value: "registration", label: "Biaya Pendaftaran" },
+  { value: "renewal", label: "Biaya Renewal" },
+  { value: "kurs", label: "Kurs" },
+  { value: "catatan", label: "Catatan" },
+];
 
 type TabPengaturan = "biaya" | "alur" | "invoice" | "pengingat" | "master";
 
@@ -101,6 +111,7 @@ export function SettingsPage() {
   });
   const { registrationFee, renewalFee } = harga;
   const [saving, setSaving] = useState(false);
+  const [tabBiaya, setTabBiaya] = useState<TabBiaya>("registration");
 
   // Invoice timing
   const [draftDaysBefore, setDraftDaysBefore] = useState(30);
@@ -219,35 +230,53 @@ export function SettingsPage() {
                 title="Nominal Biaya"
                 subtitle="Nilai ini otomatis terisi saat membuat invoice baru."
               />
+              <TabBar
+                tabs={TAB_BIAYA}
+                value={tabBiaya}
+                onChange={setTabBiaya}
+              />
               <CardBody className="space-y-5">
-                {!rincian.aktif && (
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                    <FeeInput
-                      icon={<UserPlus className="h-5 w-5" />}
-                      label="Biaya Pendaftaran"
-                      hint="Visitor → Member (berlaku 1 tahun)"
-                      usd={harga.registrationFeeUsd}
-                      onChange={setRegistrationFeeUsd}
-                      rupiah={registrationFee}
-                      dariRincian={rincian.aktif}
+                {(tabBiaya === "registration" || tabBiaya === "renewal") && (
+                  <>
+                    <SakelarRincian
+                      aktif={rincian.aktif}
+                      onChange={(aktif) => setRincian({ ...rincian, aktif })}
                     />
-                    <FeeInput
-                      icon={<RefreshCw className="h-5 w-5" />}
-                      label="Biaya Renewal"
-                      hint="Perpanjangan tahunan member"
-                      usd={harga.renewalFeeUsd}
-                      onChange={setRenewalFeeUsd}
-                      rupiah={renewalFee}
-                      dariRincian={rincian.aktif}
+                    {/* Rincian selalu tampil lebih dulu. Selama sakelarnya
+                      mati, invoice masih memakai harga satu angka di bawahnya. */}
+                    <BagianBiaya
+                      judul={
+                        tabBiaya === "registration"
+                          ? "Biaya Pendaftaran"
+                          : "Biaya Renewal"
+                      }
+                      tipe={tabBiaya}
+                      rincian={rincian}
+                      kurs={usdRate}
+                      ubah={(bagian) => setRincian({ ...rincian, ...bagian })}
                     />
-                  </div>
+                    {!rincian.aktif &&
+                      (tabBiaya === "registration" ? (
+                        <FeeInput
+                          icon={<UserPlus className="h-5 w-5" />}
+                          label="Harga pendaftaran yang berlaku sekarang"
+                          hint="Dipakai invoice selama rincian belum dinyalakan"
+                          usd={harga.registrationFeeUsd}
+                          onChange={setRegistrationFeeUsd}
+                          rupiah={registrationFee}
+                        />
+                      ) : (
+                        <FeeInput
+                          icon={<RefreshCw className="h-5 w-5" />}
+                          label="Harga renewal yang berlaku sekarang"
+                          hint="Dipakai invoice selama rincian belum dinyalakan"
+                          usd={harga.renewalFeeUsd}
+                          onChange={setRenewalFeeUsd}
+                          rupiah={renewalFee}
+                        />
+                      ))}
+                  </>
                 )}
-
-                <RincianBiayaSection
-                  rincian={rincian}
-                  onChange={setRincian}
-                  kurs={usdRate}
-                />
 
                 {/* Menyimpan rincian mengubah harga yang ditagihkan. Selisihnya
                   disebut sebelum Simpan ditekan, bukan ditemukan belakangan di
@@ -283,59 +312,63 @@ export function SettingsPage() {
                 {/* Satu kurs untuk kedua harga. Mengubahnya mengubah kedua
                   Rupiah sekaligus, dan itu memang maksudnya: BNI menetapkan
                   harga dalam Dollar, dan Rupiah hanya terjemahannya. */}
-                <Field
-                  label="Kurs USD → IDR"
-                  hint={
-                    kursOtomatis
-                      ? "Mengikuti kurs pajak KMK Kementerian Keuangan, diperiksa server setiap hari. Kedua harga Rupiah dihitung ulang setiap kurs berganti."
-                      : "Rupiah per satu dolar, diisi manual. Kedua harga Rupiah dihitung ulang dari kurs ini."
-                  }
-                >
-                  <div className="space-y-2">
-                    <div className="relative sm:w-64">
-                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-400">
-                        Rp
-                      </span>
-                      <MoneyInput
-                        value={usdRate}
-                        onChange={setUsdRate}
-                        disabled={kursOtomatis}
-                        className="pl-9 font-semibold"
-                      />
+                {tabBiaya === "kurs" && (
+                  <Field
+                    label="Kurs USD → IDR"
+                    hint={
+                      kursOtomatis
+                        ? "Mengikuti kurs pajak KMK Kementerian Keuangan, diperiksa server setiap hari. Kedua harga Rupiah dihitung ulang setiap kurs berganti."
+                        : "Rupiah per satu dolar, diisi manual. Kedua harga Rupiah dihitung ulang dari kurs ini."
+                    }
+                  >
+                    <div className="space-y-2">
+                      <div className="relative sm:w-64">
+                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-400">
+                          Rp
+                        </span>
+                        <MoneyInput
+                          value={usdRate}
+                          onChange={setUsdRate}
+                          disabled={kursOtomatis}
+                          className="pl-9 font-semibold"
+                        />
+                      </div>
+                      <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-700">
+                        <input
+                          type="checkbox"
+                          checked={kursOtomatis}
+                          onChange={(e) => ubahKursOtomatis(e.target.checked)}
+                          className="h-4 w-4 accent-bni-red"
+                        />
+                        Perbarui otomatis dari kurs pajak KMK
+                      </label>
+                      {kursOtomatis && (
+                        <p className="text-xs text-ink-500">
+                          {kmk
+                            ? `KMK Nomor ${kmk.nomor} · Rp ${kmk.usd.toLocaleString("id-ID")} per USD` +
+                              (kmk.berlakuDari &&
+                              !kmk.berlakuDari.startsWith("0001")
+                                ? ` · berlaku ${formatDate(kmk.berlakuDari)} – ${formatDate(kmk.berlakuSampai)}`
+                                : "") +
+                              ` · diperiksa ${formatDateTime(kmk.diperiksa)}`
+                            : "Belum pernah diperiksa. Server memeriksa saat start lalu setiap hari."}
+                        </p>
+                      )}
                     </div>
-                    <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-700">
-                      <input
-                        type="checkbox"
-                        checked={kursOtomatis}
-                        onChange={(e) => ubahKursOtomatis(e.target.checked)}
-                        className="h-4 w-4 accent-bni-red"
-                      />
-                      Perbarui otomatis dari kurs pajak KMK
-                    </label>
-                    {kursOtomatis && (
-                      <p className="text-xs text-ink-500">
-                        {kmk
-                          ? `KMK Nomor ${kmk.nomor} · Rp ${kmk.usd.toLocaleString("id-ID")} per USD` +
-                            (kmk.berlakuDari &&
-                            !kmk.berlakuDari.startsWith("0001")
-                              ? ` · berlaku ${formatDate(kmk.berlakuDari)} – ${formatDate(kmk.berlakuSampai)}`
-                              : "") +
-                            ` · diperiksa ${formatDateTime(kmk.diperiksa)}`
-                          : "Belum pernah diperiksa. Server memeriksa saat start lalu setiap hari."}
-                      </p>
-                    )}
-                  </div>
-                </Field>
+                  </Field>
+                )}
 
-                <Field
-                  label="Catatan"
-                  hint="Catatan internal mengenai kebijakan biaya."
-                >
-                  <Textarea
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                  />
-                </Field>
+                {tabBiaya === "catatan" && (
+                  <Field
+                    label="Catatan"
+                    hint="Catatan internal mengenai kebijakan biaya."
+                  >
+                    <Textarea
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                    />
+                  </Field>
+                )}
 
                 <div className="flex items-center justify-between border-t border-ink-100 pt-4">
                   <span className="text-xs text-ink-400">
@@ -483,7 +516,6 @@ function FeeInput({
   usd,
   onChange,
   rupiah,
-  dariRincian,
 }: {
   icon: React.ReactNode;
   label: string;
@@ -491,8 +523,6 @@ function FeeInput({
   usd: number;
   onChange: (v: number) => void;
   rupiah: number;
-  /** Harganya diturunkan dari rincian komponen, jadi tidak diketik di sini. */
-  dariRincian: boolean;
 }) {
   return (
     <div className="rounded-xl border border-ink-200 p-4">
@@ -521,15 +551,9 @@ function FeeInput({
           step="0.01"
           value={usd}
           onChange={(e) => onChange(Math.max(0, Number(e.target.value) || 0))}
-          disabled={dariRincian}
           className="pl-8 text-base font-semibold"
         />
       </div>
-      {dariRincian && (
-        <div className="mt-1 text-xs text-ink-400">
-          Dihitung dari rincian komponen.
-        </div>
-      )}
       <div className="mt-2 text-sm text-ink-600">
         ={" "}
         <span className="font-semibold text-ink-900">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { CalendarCog, CheckCircle2, FileText, FileUp, HelpCircle, Send, Trash2, Upload, XCircle } from 'lucide-react'
 import type { MemberWithChapter, RenewalAnswer, RenewalRequest, RenewalStage } from '@/types'
@@ -23,6 +23,7 @@ import {
   Tr,
   useToast,
   Pagination,
+  TabBar,
 } from '@/components/ui'
 import { useAsync } from '@/hooks/useAsync'
 import { chapterService, importService, memberService, periodService, renewalService, userService } from '@/services'
@@ -37,6 +38,9 @@ import { formatDate } from '@/lib/format'
 import { bolehDitagih } from '@/lib/status'
 import { cn } from '@/lib/cn'
 import { usePaginasi } from '@/hooks/usePaginasi'
+import { RenewalSubmissionPage } from './RenewalSubmissionPage'
+import { useKota } from '@/features/kota/useKota'
+import { PilihKota } from '@/features/kota/PilihKota'
 
 /**
  * Konfirmasi renewal — ST menanyakan, MC menjawab.
@@ -67,7 +71,47 @@ const TONE: Record<RenewalAnswer, 'gray' | 'green' | 'red' | 'amber'> = {
   unsure: 'amber',
 }
 
+type TabRenewal = 'konfirmasi' | 'pengajuan'
+
+/**
+ * Konfirmasi Renewal dan Pengajuan ke BNI Global dalam satu halaman
+ * (masukan klien 30 November 2026). Tab Pengajuan khusus admin; server juga
+ * menolaknya dari peran lain.
+ */
 export function RenewalPage() {
+  const [params, setParams] = useSearchParams()
+  const bolehPengajuan = useCan('invoice:manage')
+  const tab: TabRenewal = bolehPengajuan && params.get('tab') === 'pengajuan' ? 'pengajuan' : 'konfirmasi'
+  const pilih = (t: TabRenewal) =>
+    setParams(
+      (lama) => {
+        const p = new URLSearchParams(lama)
+        if (t === 'pengajuan') p.set('tab', t)
+        else p.delete('tab')
+        return p
+      },
+      { replace: true },
+    )
+  const navigasi = bolehPengajuan ? (
+    <Card className="mb-5">
+      <TabBar
+        tabs={[
+          { value: 'konfirmasi', label: 'Konfirmasi MC' },
+          { value: 'pengajuan', label: 'Pengajuan BNI Global' },
+        ]}
+        value={tab}
+        onChange={pilih}
+      />
+    </Card>
+  ) : null
+  return tab === 'pengajuan' ? (
+    <RenewalSubmissionPage navigasi={navigasi} />
+  ) : (
+    <KonfirmasiRenewal navigasi={navigasi} />
+  )
+}
+
+function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   const { toast } = useToast()
   const { user } = useAuth()
   // Email ke MC menautkan ?periode=, supaya halaman membuka periode yang ditanyakan.
@@ -113,9 +157,12 @@ export function RenewalPage() {
   const [memproses, setMemproses] = useState<string | null>(null)
 
   const bolehMenjawab = user?.role === 'mc' || user?.role === 'admin'
-  const bolehMeminta = user?.role === 'st' || user?.role === 'admin'
+  // MC menyusun daftarnya sendiri dari laporan BNI Connect lalu menjawab; ST
+  // hanya memantau (masukan klien 30 November 2026). Server menolak ST.
+  const bolehMeminta = user?.role === 'mc' || user?.role === 'admin'
 
   const chapters = useAsync(() => chapterService.list().catch(() => []), [])
+  const kota = useKota(chapters.data)
   const namaChapterDari = useMemo(() => {
     const map = new Map<string, string>()
     for (const c of chapters.data ?? []) map.set(c.id, c.displayName)
@@ -152,9 +199,12 @@ export function RenewalPage() {
   const tersaring = useMemo(
     () =>
       (permintaan.data ?? []).filter(
-        (r) => (chapterFilter === 'all' || r.chapterId === chapterFilter) && (tahap === 'all' || r.stage === tahap),
+        (r) =>
+          (chapterFilter === 'all' || r.chapterId === chapterFilter) &&
+          kota.cocok(r.chapterId) &&
+          (tahap === 'all' || r.stage === tahap),
       ),
-    [permintaan.data, chapterFilter, tahap],
+    [permintaan.data, chapterFilter, kota, tahap],
   )
   const { potongan, paginasi } = usePaginasi(tersaring)
 
@@ -191,7 +241,7 @@ export function RenewalPage() {
   // tampil tetap ikut terkirim saat tombol massal ditekan.
   useEffect(() => {
     setTerpilih(new Set())
-  }, [period, chapterFilter, tahap, permintaan.data])
+  }, [period, chapterFilter, kota.kota, tahap, permintaan.data])
 
   const jawabMassal = async (answer: RenewalAnswer) => {
     const daftar = bisaDipilih.filter((r) => terpilih.has(r.id))
@@ -287,7 +337,7 @@ export function RenewalPage() {
       )}
       <PageHeader
         title="Konfirmasi Renewal"
-        description="Sistem menyusun daftar member yang jatuh tempo; ST menyetujui dan menanyakannya; MC menjawab per member."
+        description="MC memasukkan daftar member dari laporan BNI Connect lalu menjawab per member. ST memantau hasilnya."
         action={
           bolehMeminta && periodeIni ? (
             <TombolMinta
@@ -298,6 +348,7 @@ export function RenewalPage() {
               lintasChapter={lintasChapter}
               chapterOptions={(chapters.data ?? []).map((c) => ({ id: c.id, displayName: c.displayName }))}
               namaChapter={(id) => namaChapterDari.get(id) ?? id}
+              chapterMc={user?.role === 'mc' ? (user.chapterId ?? null) : undefined}
               daftarMc={daftarMc.map((u) => ({
                 id: u.id,
                 nama: u.name,
@@ -312,6 +363,7 @@ export function RenewalPage() {
           ) : undefined
         }
       />
+      {navigasi}
 
       <Card>
         <CardHeader
@@ -358,6 +410,15 @@ export function RenewalPage() {
                   Kelola Periode
                 </Button>
               )}
+              <PilihKota
+                value={kota.kota}
+                daftar={kota.daftar}
+                onChange={(k) => {
+                  kota.setKota(k)
+                  setChapterFilter('all')
+                }}
+                className="w-40"
+              />
               <Select
                 value={chapterFilter}
                 onChange={(e) => setChapterFilter(e.target.value)}
@@ -365,7 +426,7 @@ export function RenewalPage() {
                 className="w-44"
               >
                 <option value="all">Semua Chapter</option>
-                {(chapters.data ?? []).map((c) => (
+                {kota.saringChapter(chapters.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>{c.displayName}</option>
                 ))}
               </Select>
@@ -447,13 +508,14 @@ export function RenewalPage() {
             // konfirmasi yang sebenarnya sudah ada.
             <EmptyState
               title="Tidak ada yang cocok dengan saringan"
-              description={`${permintaan.data.length} permintaan di periode ini tersembunyi oleh saringan chapter atau status.`}
+              description={`${permintaan.data.length} permintaan di periode ini tersembunyi oleh saringan kota, chapter, atau status.`}
               action={
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => {
                     setChapterFilter('all')
+                    kota.setKota('')
                     setTahap('all')
                   }}
                 >
@@ -466,8 +528,8 @@ export function RenewalPage() {
               title="Belum ada permintaan konfirmasi"
               description={
                 bolehMeminta
-                  ? 'Tekan "Minta Konfirmasi" untuk menanyakan ke MC siapa saja yang akan memperpanjang.'
-                  : 'ST belum meminta konfirmasi untuk periode ini.'
+                  ? 'Tekan "Masukkan Daftar" lalu unggah laporan BNI Connect atau centang member yang jatuh tempo.'
+                  : 'MC belum memasukkan daftar renewal untuk periode ini.'
               }
             />
           ) : (
@@ -671,8 +733,14 @@ function TombolMinta({
   lintasChapter,
   chapterOptions,
   namaChapter,
+  chapterMc,
   onDone,
 }: {
+  /**
+   * Terisi saat MC sendiri yang menyusun daftar: chapternya terkunci dan tidak
+   * ada MC lain untuk ditugaskan. undefined berarti admin.
+   */
+  chapterMc?: string | null
   period: string
   namaPeriode: string
   rentang: { dari: string; sampai: string }
@@ -686,7 +754,8 @@ function TombolMinta({
   const { toast } = useToast()
   const [buka, setBuka] = useState(false)
   const [assignedMc, setAssignedMc] = useState('')
-  const [chapterId, setChapterId] = useState('all')
+  const olehMc = chapterMc !== undefined
+  const [chapterId, setChapterId] = useState(chapterMc || 'all')
   const [berkas, setBerkas] = useState<File | null>(null)
   const [mengirim, setMengirim] = useState(false)
   const [anggota, setAnggota] = useState<MemberWithChapter[] | null>(null)
@@ -824,26 +893,36 @@ function TombolMinta({
     <>
       <Button onClick={() => setBuka(true)}>
         <Send className="h-4 w-4" />
-        Minta Konfirmasi
+        {olehMc ? 'Masukkan Daftar' : 'Minta Konfirmasi'}
       </Button>
 
-      <Modal open={buka} onClose={() => setBuka(false)} title={`Minta konfirmasi periode ${namaPeriode}`}>
+      <Modal
+        open={buka}
+        onClose={() => setBuka(false)}
+        title={olehMc ? `Daftar renewal periode ${namaPeriode}` : `Minta konfirmasi periode ${namaPeriode}`}
+      >
         <div className="space-y-4">
-          <Field
-            label="Chapter"
-            hint="Menentukan member siapa saja yang ditanyakan. Dengan Semua chapter, tiap MC menerima email untuk chapternya sendiri."
-          >
-            <Select value={chapterId} onChange={(e) => setChapterId(e.target.value)} aria-label="Filter chapter">
-              <option value="all">Semua chapter</option>
-              {chapterOptions.map((c) => (
-                <option key={c.id} value={c.id}>{c.displayName}</option>
-              ))}
-            </Select>
-          </Field>
+          {!olehMc && (
+            <Field
+              label="Chapter"
+              hint="Menentukan member siapa saja yang ditanyakan. Dengan Semua chapter, tiap MC menerima email untuk chapternya sendiri."
+            >
+              <Select value={chapterId} onChange={(e) => setChapterId(e.target.value)} aria-label="Filter chapter">
+                <option value="all">Semua chapter</option>
+                {chapterOptions.map((c) => (
+                  <option key={c.id} value={c.id}>{c.displayName}</option>
+                ))}
+              </Select>
+            </Field>
+          )}
 
           <Field
             label="Dari laporan Business Network International Connect (opsional)"
-            hint="Laporan Membership Dues (.xls) atau template jatuh tempo dari halaman Impor. Bila diisi, nama di laporan yang ditanyakan, menggantikan daftar di bawah."
+            hint={
+              olehMc
+                ? 'Laporan Membership Dues (.xls) chapter Anda. Bila diisi, nama di laporan yang masuk daftar, menggantikan centang di bawah.'
+                : 'Laporan Membership Dues (.xls) atau template jatuh tempo dari halaman Impor. Bila diisi, nama di laporan yang ditanyakan, menggantikan daftar di bawah.'
+            }
           >
             <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-dashed border-ink-300 px-4 py-3 text-sm transition-colors hover:bg-ink-50">
               <FileUp className="h-4 w-4 shrink-0 text-brand-500" />
@@ -926,6 +1005,7 @@ function TombolMinta({
             </div>
           )}
 
+          {!olehMc && (
           <Field
             label="Tugaskan ke MC"
             hint="Boleh dikosongkan — permintaan tetap terlihat oleh seluruh MC di chapter itu."
@@ -943,6 +1023,7 @@ function TombolMinta({
               ))}
             </Select>
           </Field>
+          )}
 
           {lintasChapter && assignedMc && (
             <p className="rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
@@ -953,7 +1034,7 @@ function TombolMinta({
             </p>
           )}
 
-          {daftarMc.length === 0 && (
+          {!olehMc && daftarMc.length === 0 && (
             <p className="rounded-lg bg-ink-50 p-3 text-xs leading-relaxed text-ink-600">
               Belum ada akun MC yang bisa ditugaskan. Permintaan tetap bisa dibuat — ia akan
               terlihat oleh MC mana pun yang ditambahkan kemudian.
@@ -966,7 +1047,7 @@ function TombolMinta({
             </Button>
             <Button onClick={minta} loading={mengirim}>
               <Send className="h-4 w-4" />
-              Kirim permintaan
+              {olehMc ? 'Simpan daftar' : 'Kirim permintaan'}
             </Button>
           </div>
         </div>

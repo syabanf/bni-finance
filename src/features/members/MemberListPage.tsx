@@ -40,6 +40,8 @@ import { cn } from '@/lib/cn'
 import { useHalamanServer, useTertunda } from '@/hooks/useHalamanServer'
 import { PilihPeriode } from '@/features/periode/PilihPeriode'
 import { usePeriode } from '@/features/periode/usePeriode'
+import { useKota } from '@/features/kota/useKota'
+import { PilihKota } from '@/features/kota/PilihKota'
 
 /** Kelengkapan kontak — menentukan siapa yang bisa dijangkau Paper.id. */
 type ContactFilter = 'all' | 'no-phone' | 'no-email' | 'no-contact'
@@ -84,6 +86,7 @@ export function MemberListPage() {
   const bolehImpor = can(user?.role, 'settings:manage')
   const { toast } = useToast()
   const { data: chapters } = useAsync<Chapter[]>(() => chapterService.list())
+  const kota = useKota(chapters)
 
   const [searchParams] = useSearchParams()
   // Nilai awal dibaca dari ?q= — pencarian di topbar mengirimkannya ke sini.
@@ -115,6 +118,7 @@ export function MemberListPage() {
     () => ({
       search: searchTertunda,
       chapterId,
+      city: kota.kota || undefined,
       status: memberStatus,
       kelompok: keanggotaan,
       kontak: contact,
@@ -123,7 +127,7 @@ export function MemberListPage() {
       dueTo: sampaiEfektif,
       summary: true,
     }),
-    [searchTertunda, chapterId, memberStatus, keanggotaan, contact, hideNoDueDate, dariEfektif, sampaiEfektif],
+    [searchTertunda, chapterId, kota.kota, memberStatus, keanggotaan, contact, hideNoDueDate, dariEfektif, sampaiEfektif],
   )
   const { halaman, loading, error, reload, paginasi } = useHalamanServer(
     (f: MemberFilters) => memberService.listPaged(f),
@@ -313,9 +317,17 @@ export function MemberListPage() {
                 </option>
               ))}
             </Select>
+            <PilihKota
+              value={kota.kota}
+              daftar={kota.daftar}
+              onChange={(k) => {
+                kota.setKota(k)
+                setChapterId('all')
+              }}
+            />
             <Select value={chapterId} onChange={(e) => setChapterId(e.target.value)} className="w-full sm:w-52" aria-label="Filter chapter">
               <option value="all">Semua Chapter</option>
-              {chapters?.map((c) => (
+              {kota.saringChapter(chapters ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.displayName}
                 </option>

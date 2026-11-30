@@ -40,6 +40,9 @@ export function hitungLaporan(
     return true
   }
   const cocokTipe = (t: InvoiceType | undefined) => !f.type || f.type === 'all' || t === f.type
+  const kotaDari = new Map(chapters.map((c) => [c.id, c.cityName?.trim()]))
+  const cocokChapter = (id: string | undefined) =>
+    (!f.chapterId || id === f.chapterId) && (!f.city || (!!id && kotaDari.get(id) === f.city))
   // Periode renewal memakai awal masa keanggotaan invoice, sama dengan server.
   const cocokMasa = (mulai?: string) =>
     (!f.periodFrom || (!!mulai && mulai >= f.periodFrom)) && (!f.periodTo || (!!mulai && mulai <= f.periodTo))
@@ -50,10 +53,15 @@ export function hitungLaporan(
       i.status !== 'draft' &&
       dalamPeriode(i.createdAt) &&
       cocokTipe(i.type) &&
+      cocokChapter(i.chapterId) &&
       cocokMasa(i.periodStart),
   )
   const pays = payments.filter(
-    (p) => dalamPeriode(p.paidAt) && cocokTipe(p.invoice?.type) && cocokMasa(p.invoice?.periodStart),
+    (p) =>
+      dalamPeriode(p.paidAt) &&
+      cocokTipe(p.invoice?.type) &&
+      cocokChapter(p.invoice?.chapterId) &&
+      cocokMasa(p.invoice?.periodStart),
   )
 
   const ditagih = sum(invs.map((i) => i.amount))
@@ -72,7 +80,7 @@ export function hitungLaporan(
     }
     return row
   }
-  for (const c of chapters) pastikan(c.id, c.displayName)
+  for (const c of chapters) if (cocokChapter(c.id)) pastikan(c.id, c.displayName)
 
   for (const i of invs) {
     const row = pastikan(i.chapterId, i.chapter?.displayName ?? namaChapter(i.chapterId))

@@ -40,8 +40,10 @@ import { INVOICE_STATUS_LABEL } from '@/lib/status'
 import { downloadXlsx } from '@/lib/xlsx'
 import { printTableReport } from '@/lib/pdfReport'
 import { useTampilan } from '@/hooks/useTampilan'
+import { useKota } from '@/features/kota/useKota'
+import { PilihKota } from '@/features/kota/PilihKota'
 
-type StatusFilter = InvoiceStatus | 'all' | 'outstanding'
+type StatusFilter = InvoiceStatus | 'all' | 'outstanding' | 'void'
 
 /**
  * Satu tab per status, tidak ada yang saling memuat.
@@ -56,13 +58,16 @@ type StatusFilter = InvoiceStatus | 'all' | 'outstanding'
  * karena dashboard dan kartu chapter masih menautkannya. Ia menyaring sent
  * dan overdue sekaligus, dan menyalakan kedua tabnya.
  */
-const STATUS_TABS: { value: InvoiceStatus | 'all'; label: string; dot?: string }[] = [
+const STATUS_TABS: { value: InvoiceStatus | 'all' | 'void'; label: string; dot?: string }[] = [
   { value: 'all', label: 'Semua' },
   { value: 'sent', label: 'Belum Dibayar', dot: 'bg-amber-400' },
   { value: 'overdue', label: 'Terlambat', dot: 'bg-red-500' },
   { value: 'paid', label: 'Lunas', dot: 'bg-emerald-500' },
   { value: 'draft', label: 'Draft', dot: 'bg-ink-300' },
   { value: 'cancelled', label: 'Dibatalkan' },
+  // Void dipisah dari pembatalan biasa: finance mencarinya untuk memastikan
+  // tautan bayarnya di Paper.id sudah mati.
+  { value: 'void', label: 'Void', dot: 'bg-ink-500' },
   // Dibedakan dari "Dibatalkan" sampai ke tabnya sendiri. Menyatukannya di satu
   // tab akan menghapus perbedaan yang justru jadi alasan statusnya ditambahkan:
   // tagihan yang ditarik kembali versus keanggotaan yang berakhir.
@@ -76,7 +81,7 @@ function labelStatus(status: StatusFilter): string {
 }
 
 /** Tab dianggap aktif juga saat alamat membawa nilai gabungan yang memuatnya. */
-function tabAktif(status: StatusFilter, tab: InvoiceStatus | 'all'): boolean {
+function tabAktif(status: StatusFilter, tab: StatusFilter): boolean {
   if (status === tab) return true
   return status === 'outstanding' && (tab === 'sent' || tab === 'overdue')
 }
@@ -106,6 +111,7 @@ export function InvoiceListPage() {
   const initialChapter = searchParams.get('chapter') ?? 'all'
 
   const { data: chapters } = useAsync<Chapter[]>(() => chapterService.list())
+  const kota = useKota(chapters)
 
   const canCreate = useCan('invoice:create')
   const canManage = useCan('invoice:manage')
@@ -150,6 +156,7 @@ export function InvoiceListPage() {
       status,
       type,
       chapterId,
+      city: kota.kota || undefined,
       search: searchTertunda,
       aging,
       dueFrom,
@@ -159,7 +166,7 @@ export function InvoiceListPage() {
       periodFrom: periode.dari,
       periodTo: periode.sampai,
     }),
-    [status, type, chapterId, searchTertunda, aging, dueFrom, dueTo, issuedFrom, issuedTo, periode.dari, periode.sampai],
+    [status, type, chapterId, kota.kota, searchTertunda, aging, dueFrom, dueTo, issuedFrom, issuedTo, periode.dari, periode.sampai],
   )
 
   // Filter berubah, halaman kembali ke satu. Tanpa ini, menyaring dari 300 baris
@@ -627,9 +634,17 @@ export function InvoiceListPage() {
                 </option>
               ))}
             </Select>
+            <PilihKota
+              value={kota.kota}
+              daftar={kota.daftar}
+              onChange={(k) => {
+                kota.setKota(k)
+                setChapterId('all')
+              }}
+            />
             <Select value={chapterId} onChange={(e) => setChapterId(e.target.value)} className="w-full sm:w-44" aria-label="Filter chapter">
               <option value="all">Semua Chapter</option>
-              {chapters?.map((c) => (
+              {kota.saringChapter(chapters ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.displayName}
                 </option>

@@ -91,6 +91,7 @@ type ProofFilter struct {
 	Status    string
 	InvoiceID string
 	ChapterID string
+	City      string
 	// PeriodFrom dan PeriodTo menyaring menurut awal masa keanggotaan invoice.
 	PeriodFrom string
 	PeriodTo   string

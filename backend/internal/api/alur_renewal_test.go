@@ -36,8 +36,15 @@ func TestAlurRenewalKlien(t *testing.T) {
 
 	periode := "uji-alur"
 	testdb.Periode(t, s.pool, periode)
-	s.reqAs(t, st, http.MethodPost, "/api/v1/renewal-requests",
-		`{"memberIds":["`+m.ID+`"],"period":"`+periode+`"}`, http.StatusCreated)
+	// MC menyusun daftar konfirmasi chapternya; ST hanya memantau. MC boleh
+	// membaca laporan BNI Connect tetapi tidak menerapkan impor.
+	s.reqAs(t, st, http.MethodPost, "/api/v1/import/members", "x", http.StatusForbidden)
+	s.reqAs(t, mc, http.MethodPost, "/api/v1/import/members?terapkan=true", "x", http.StatusForbidden)
+	s.reqAs(t, mc, http.MethodPost, "/api/v1/import/chapters", "x", http.StatusForbidden)
+	s.reqAs(t, mc, http.MethodPost, "/api/v1/import/members", "id,name,chapter_id\nm-lain,Orang Lain,ch-lain\n", http.StatusForbidden)
+	daftar := `{"memberIds":["` + m.ID + `"],"period":"` + periode + `"}`
+	s.reqAs(t, st, http.MethodPost, "/api/v1/renewal-requests", daftar, http.StatusForbidden)
+	s.reqAs(t, mc, http.MethodPost, "/api/v1/renewal-requests", daftar, http.StatusCreated)
 
 	permintaan := func() domain.RenewalRequest {
 		t.Helper()
@@ -539,4 +546,92 @@ func TestPengaturanAlurRenewal(t *testing.T) {
 	if hasil.Berhasil != 1 {
 		t.Fatalf("void tanpa hapus Paper.id: %+v", hasil)
 	}
+}
+
+// Pelunasan memperpanjang keanggotaan: pendaftaran lunas mengisi tanggal
+// bergabung dan jatuh tempo, renewal lunas memajukan jatuh temponya setahun.
+func TestLunasMemperpanjangKeanggotaan(t *testing.T) {
+	s := newLiveServer(t)
+	s.req(t, http.MethodPost, "/api/v1/chapters", `{"id":"ch-lunas","name":"Lunas"}`, http.StatusCreated)
+	var m domain.Member
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members",
+		`{"chapterId":"ch-lunas","name":"Calon Member","status":"visitor"}`, http.StatusCreated), &m)
+
+	bayar := func(tipe, mulai, akhir string) {
+		var inv domain.Invoice
+		mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices",
+			`{"memberId":"`+m.ID+`","chapterId":"ch-lunas","type":"`+tipe+`","amount":1000,`+
+				`"dueDate":"`+mulai+`","periodStart":"`+mulai+`","periodEnd":"`+akhir+`"}`,
+			http.StatusCreated), &inv)
+		s.req(t, http.MethodPost, "/api/v1/payments", `{"invoiceId":"`+inv.ID+`","amount":1000}`, http.StatusCreated)
+	}
+	cek := func(status, bergabung, jatuhTempo string) {
+		t.Helper()
+		var gabung, tempo string
+		var st string
+		err := s.pool.QueryRow(context.Background(),
+			`SELECT status::text, coalesce(joined_date::text,''), coalesce(renewal_date::text,'') FROM members WHERE id = $1`,
+			m.ID).Scan(&st, &gabung, &tempo)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st != status || gabung != bergabung || tempo != jatuhTempo {
+			t.Errorf("member = %s/%s/%s, mau %s/%s/%s", st, gabung, tempo, status, bergabung, jatuhTempo)
+		}
+	}
+
+	bayar("registration", "2026-01-10", "2027-01-10")
+	cek("new_member", "2026-01-10", "2027-01-10")
+
+	konfirmasiRenewal(t, s.pool, m.ID)
+	bayar("renewal", "2027-01-11", "2028-01-10")
+	cek("active", "2026-01-10", "2028-01-10")
+}
+
+// Saringan kota memilih chapter lewat chapters.city_name di setiap daftar dan
+// laporan yang juga menyaring chapter.
+func TestSaringKota(t *testing.T) {
+	s := newLiveServer(t)
+	buat := func(chapter, kota string) {
+		s.req(t, http.MethodPost, "/api/v1/chapters",
+			`{"id":"`+chapter+`","name":"`+chapter+`","cityName":"`+kota+`"}`, http.StatusCreated)
+		var m domain.Member
+		mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members",
+			`{"chapterId":"`+chapter+`","name":"Anggota `+chapter+`","status":"pending"}`, http.StatusCreated), &m)
+		var inv domain.Invoice
+		mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices",
+			`{"memberId":"`+m.ID+`","chapterId":"`+chapter+`","type":"registration","amount":1000,`+
+				`"dueDate":"2026-07-10","periodStart":"2026-07-15","periodEnd":"2027-07-15"}`, http.StatusCreated), &inv)
+		s.req(t, http.MethodPost, "/api/v1/payments", `{"invoiceId":"`+inv.ID+`","amount":1000}`, http.StatusCreated)
+	}
+	buat("ch-jkt-1", "Jakarta")
+	buat("ch-jkt-2", "Jakarta")
+	buat("ch-bdg", "Bandung")
+
+	jumlah := func(path string) int {
+		t.Helper()
+		var out struct{ Meta struct{ Total int } }
+		mustJSON(t, s.req(t, http.MethodGet, path, "", http.StatusOK), &out)
+		return out.Meta.Total
+	}
+	for _, k := range []struct {
+		kota string
+		mau  int
+	}{{"Jakarta", 2}, {"Bandung", 1}, {"Medan", 0}} {
+		for _, daftar := range []string{"invoices", "payments", "members"} {
+			if n := jumlah("/api/v1/" + daftar + "?city=" + k.kota); n != k.mau {
+				t.Errorf("%s kota %s: dapat %d, mau %d", daftar, k.kota, n, k.mau)
+			}
+		}
+		var lap struct {
+			Count    int
+			Chapters []struct{ ID string }
+		}
+		mustJSON(t, s.req(t, http.MethodGet, "/api/v1/reports/summary?city="+k.kota, "", http.StatusOK), &lap)
+		if lap.Count != k.mau || len(lap.Chapters) != k.mau {
+			t.Errorf("laporan kota %s: %d invoice, %d chapter, mau %d", k.kota, lap.Count, len(lap.Chapters), k.mau)
+		}
+	}
+	s.req(t, http.MethodGet, "/api/v1/payment-proofs?city=Jakarta", "", http.StatusOK)
+	s.req(t, http.MethodGet, "/api/v1/reports/renewal?city=Jakarta", "", http.StatusOK)
 }

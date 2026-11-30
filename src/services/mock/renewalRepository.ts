@@ -1,7 +1,7 @@
 import type { RenewalRepository } from '@/services/types'
 import type { HasilTagih, RenewalAnswer, RenewalRequest, RenewalStage, RingkasanRenewal } from '@/types'
 import { addDays, addYear, todayISO } from '@/lib/date'
-import { delay, nextId, nowISO, store } from './store'
+import { delay, diKota, nextId, nowISO, store } from './store'
 import { mockUserRepository } from './userRepository'
 // Kedua modul saling mengimpor. Aman karena tidak ada yang memanggil fungsi
 // modul lain saat dimuat, hanya saat repository dipakai.
@@ -220,6 +220,7 @@ export const mockRenewalRepository: RenewalRepository = {
     const daftar = requests
       .map(isiRelasi)
       .filter((r) => !params?.chapterId || r.chapterId === params.chapterId)
+      .filter((r) => diKota(r.chapterId, params?.city))
     const ringkas = (kunci: string, nama: string, baris: RenewalRequest[], startDate?: string): RingkasanRenewal => {
       const inv = baris.map(invoiceKonfirmasi)
       const belum = inv.filter((i) => i && ['draft', 'sent', 'overdue'].includes(i.status))

@@ -118,10 +118,15 @@ func klausaFilter(ctx context.Context, f domain.InvoiceFilter) (string, []any) {
 	}
 
 	if f.Status != "" {
-		if f.Status == "outstanding" {
+		switch f.Status {
+		case "outstanding":
 			// Sama seperti UI: outstanding = sent + overdue.
 			where = append(where, "status IN ('sent','overdue')")
-		} else {
+		case "void", "cancelled":
+			// Void adalah pembatalan beralasan 'Void' (paperid.VoidBulk). Ia
+			// punya tab sendiri, jadi Dibatalkan tidak ikut memuatnya.
+			where = append(where, "status = 'cancelled' AND "+klausaVoid(f.Status == "void"))
+		default:
 			add("status = $%d", domain.InvoiceStatus(f.Status))
 		}
 	}
@@ -130,6 +135,9 @@ func klausaFilter(ctx context.Context, f domain.InvoiceFilter) (string, []any) {
 	}
 	if f.ChapterID != "" {
 		add("chapter_id = $%d", f.ChapterID)
+	}
+	if f.City != "" {
+		add(domain.KlausaKota("chapter_id"), f.City)
 	}
 	// Batas chapter pemanggil, DI ATAS filter apa pun yang ia kirim.
 	//
@@ -833,6 +841,17 @@ func (r *Repository) LateFeeRule(ctx context.Context) (domain.LateFeeRule, error
 // Satu query, dikelompokkan per status. Menghitungnya di klien dari halaman yang
 // sedang tampil akan menampilkan angka yang jauh lebih kecil daripada
 // kenyataannya — dan tidak ada satu pun tanda bahwa itu keliru.
+// statusTampil adalah status per baris seperti yang dihitung tab: pembatalan
+// beralasan Void dipisah dari pembatalan biasa.
+const statusTampil = `CASE WHEN status = 'cancelled' AND cancel_reason = 'Void' THEN 'void' ELSE status::text END`
+
+func klausaVoid(void bool) string {
+	if void {
+		return "cancel_reason = 'Void'"
+	}
+	return "cancel_reason IS DISTINCT FROM 'Void'"
+}
+
 // cocokStatus melaporkan satu baris masuk ke filter status yang diminta.
 //
 // Aturannya SENGAJA meniru klausaFilter, termasuk arti "outstanding" sebagai
@@ -867,8 +886,8 @@ func (r *Repository) Summary(ctx context.Context, f domain.InvoiceFilter) (*doma
 	// adalah tempat keduanya perlahan tidak lagi cocok. Matriksnya dijumlahkan
 	// di sini, jadi angka tab dan angka kartu berasal dari baris yang sama.
 	rows, err := r.db.Query(ctx,
-		"SELECT status::text, type::text, COUNT(*), COALESCE(SUM(amount),0) FROM invoices WHERE "+
-			clause+" GROUP BY status, type", args...)
+		"SELECT "+statusTampil+", type::text, COUNT(*), COALESCE(SUM(amount),0) FROM invoices WHERE "+
+			clause+" GROUP BY 1, 2", args...)
 	if err != nil {
 		return nil, fmt.Errorf("ringkas invoice: %w", err)
 	}
@@ -900,7 +919,7 @@ func (r *Repository) Summary(ctx context.Context, f domain.InvoiceFilter) (*doma
 			tambah(out.ByType, tipe, b)
 		}
 
-		// cancelled dan terminated TIDAK masuk total: tagihan yang ditarik
+		// cancelled, void, dan terminated TIDAK masuk total: tagihan yang ditarik
 		// kembali atau gugur karena keanggotaan diputus bukan pendapatan, dan
 		// memasukkannya menggelembungkan angka yang dibaca sebagai total
 		// tertagih.
@@ -908,7 +927,7 @@ func (r *Repository) Summary(ctx context.Context, f domain.InvoiceFilter) (*doma
 		// Dijumlahkan dari bucket BARIS INI, bukan dari agregat berjalan di
 		// ByStatus — satu status muncul sekali per tipe, jadi memakai agregatnya
 		// akan menghitung status bertipe ganda dua kali.
-		if status != string(domain.StatusCancelled) && status != string(domain.StatusTerminated) {
+		if status != string(domain.StatusCancelled) && status != string(domain.StatusTerminated) && status != "void" {
 			out.Total.Count += b.Count
 			out.Total.Amount += b.Amount
 		}

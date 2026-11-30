@@ -344,7 +344,7 @@ func (r *Repository) Answer(ctx context.Context, id string, in domain.AnswerRene
 // Ringkasan menghitung konfirmasi dan tagihannya per kelompok, di dalam lingkup
 // chapter pemanggil. kunci menentukan kelompoknya: "periode" atau "chapter".
 // period yang terisi membatasi ke satu periode.
-func (r *Repository) Ringkasan(ctx context.Context, kunci, period, chapterID string) ([]domain.RingkasanRenewal, error) {
+func (r *Repository) Ringkasan(ctx context.Context, kunci, period, chapterID, city string) ([]domain.RingkasanRenewal, error) {
 	kelompok := map[string]struct{ kolom, gabung, urut string }{
 		"periode": {"r.period, p.name, p.start_date", "JOIN renewal_periods p ON p.id = r.period", "p.start_date DESC"},
 		"chapter": {"r.chapter_id, c.display_name, NULL::date", "", "c.display_name"},
@@ -364,6 +364,10 @@ func (r *Repository) Ringkasan(ctx context.Context, kunci, period, chapterID str
 	if chapterID != "" {
 		args = append(args, chapterID)
 		where = append(where, fmt.Sprintf("r.chapter_id = $%d", len(args)))
+	}
+	if city != "" {
+		args = append(args, city)
+		where = append(where, fmt.Sprintf(domain.KlausaKota("r.chapter_id"), len(args)))
 	}
 	q := `SELECT ` + kelompok.kolom + `,
 		count(*)::int,

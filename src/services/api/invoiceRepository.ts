@@ -135,6 +135,7 @@ function paramFilter(f: InvoiceFilters | undefined) {
     status: nilai(f?.status),
     type: nilai(f?.type),
     chapterId: nilai(f?.chapterId),
+    city: f?.city || undefined,
     aging: nilai(f?.aging),
     submission: f?.submission,
     periodFrom: f?.periodFrom || undefined,

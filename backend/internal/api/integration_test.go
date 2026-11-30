@@ -23,6 +23,7 @@ import (
 	"github.com/syabanf/bni-finance/backend/internal/config"
 	"github.com/syabanf/bni-finance/backend/internal/dashboard"
 	"github.com/syabanf/bni-finance/backend/internal/domain"
+	"github.com/syabanf/bni-finance/backend/internal/importer"
 	"github.com/syabanf/bni-finance/backend/internal/invoice"
 	"github.com/syabanf/bni-finance/backend/internal/member"
 	"github.com/syabanf/bni-finance/backend/internal/paperid"
@@ -145,10 +146,11 @@ func newLiveServer(t *testing.T) *liveStack {
 		Report:    report.NewService(report.NewRepository(pool)),
 		Renewal: renewal.NewService(renewal.NewRepository(pool), suratMati{}, "").
 			SetelahDiterima(renewal.PenagihDari(invoiceSvc, paperSvc)),
-		PaperID: paperSvc,
-		Period:  period.NewService(period.NewRepository(pool)),
-		Proof:   proof.NewService(proof.NewRepository(pool)),
-		Bidang:  businessfield.NewService(businessfield.NewRepository(pool)),
+		PaperID:  paperSvc,
+		Period:   period.NewService(period.NewRepository(pool)),
+		Proof:    proof.NewService(proof.NewRepository(pool)),
+		Bidang:   businessfield.NewService(businessfield.NewRepository(pool)),
+		Importer: importer.NewService(importer.NewRepository(pool)),
 	}, pool.Ping)
 
 	srv := httptest.NewServer(h)

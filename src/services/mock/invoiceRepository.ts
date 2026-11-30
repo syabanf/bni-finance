@@ -12,7 +12,7 @@ import type {
 } from '@/types'
 import { addDays, daysUntil, todayISO } from '@/lib/date'
 import { getMockAppSetting } from './appSettings'
-import { delay, nextId, nowISO, store } from './store'
+import { delay, diKota, nextId, nowISO, store } from './store'
 
 /** Mark sent invoices past their due date as overdue. Called lazily before reads. */
 function syncOverdueStatus() {
@@ -68,6 +68,10 @@ function selisihHari(dari: string, sampai: string): number {
  * Mock yang menyaring lain dari server membuat bug hanya muncul di produksi,
  * dan justru di sanalah bug paling mahal untuk ditemukan.
  */
+/** Cermin statusTampil di server: pembatalan beralasan Void punya tab sendiri. */
+const statusTampil = (i: Invoice): string =>
+  i.status === 'cancelled' && i.cancelReason === 'Void' ? 'void' : i.status
+
 function saring(semua: InvoiceWithRelations[], filters?: InvoiceFilters) {
   let hasil = semua
 
@@ -75,11 +79,12 @@ function saring(semua: InvoiceWithRelations[], filters?: InvoiceFilters) {
     hasil =
       filters.status === 'outstanding'
         ? hasil.filter((i) => i.status === 'sent' || i.status === 'overdue')
-        : hasil.filter((i) => i.status === filters.status)
+        : hasil.filter((i) => statusTampil(i) === filters.status)
   }
   if (filters?.type && filters.type !== 'all') {
     hasil = hasil.filter((i) => i.type === filters.type)
   }
+  if (filters?.city) hasil = hasil.filter((i) => diKota(i.chapterId, filters.city))
   if (filters?.chapterId && filters.chapterId !== 'all') {
     hasil = hasil.filter((i) => i.chapterId === filters.chapterId)
   }
@@ -137,7 +142,8 @@ function saring(semua: InvoiceWithRelations[], filters?: InvoiceFilters) {
 /**
  * Cermin member.NaikkanStatusSetelahLunas di server: pendaftaran lunas
  * menjadikan visitor atau pending New Member, renewal lunas menjadikan New
- * Member atau Inactive Active. Keduanya memajukan renewal_date ke akhir
+ * Member atau Inactive Active. Pendaftaran lunas mengisi joinedDate yang
+ * masih kosong. Keduanya memajukan renewal_date ke akhir
  * periode invoice tanpa memundurkan tanggal yang lebih jauh.
  */
 function naikkanStatusSetelahLunas(invoice: Invoice) {
@@ -146,6 +152,7 @@ function naikkanStatusSetelahLunas(invoice: Invoice) {
   if (invoice.type === 'registration') {
     if (!['visitor', 'pending', 'new_member'].includes(member.status)) return
     if (member.status !== 'new_member') member.status = 'new_member'
+    member.joinedDate ??= invoice.periodStart
   } else if (member.status === 'new_member' || member.status === 'inactive') {
     member.status = 'active'
   }
@@ -184,10 +191,11 @@ export const mockInvoiceRepository: InvoiceRepository = {
       (diminta === 'outstanding' ? st === 'sent' || st === 'overdue' : st === diminta)
 
     for (const i of semua) {
-      const b = (byStatus[i.status] ??= { count: 0, amount: 0 })
+      const st = statusTampil(i)
+      const b = (byStatus[st] ??= { count: 0, amount: 0 })
       b.count += 1
       b.amount += i.amount
-      if (cocokStatus(i.status)) {
+      if (cocokStatus(st)) {
         const t = (byType[i.type] ??= { count: 0, amount: 0 })
         t.count += 1
         t.amount += i.amount

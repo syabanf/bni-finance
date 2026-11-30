@@ -24,6 +24,8 @@ import { usePaginasi } from '@/hooks/usePaginasi'
 import { dalamRentang } from '@/lib/date'
 import { PilihPeriode } from '@/features/periode/PilihPeriode'
 import { usePeriode } from '@/features/periode/usePeriode'
+import { useKota } from '@/features/kota/useKota'
+import { PilihKota } from '@/features/kota/PilihKota'
 
 /**
  * Lama keanggotaan tiap member, meniru laporan "Membership Length" BNI Connect.
@@ -75,6 +77,7 @@ function cocokLama(bulan: number | null, rentang: string): boolean {
 export function MembershipLengthPage() {
   const { data: members, loading } = useAsync<MemberWithChapter[]>(() => memberService.list())
   const { data: chapters } = useAsync<Chapter[]>(() => chapterService.list())
+  const kota = useKota(chapters)
   const [chapterId, setChapterId] = useState('all')
   const [search, setSearch] = useState('')
   // Aktif mencakup New Member: keduanya anggota yang keanggotaannya berjalan.
@@ -87,7 +90,7 @@ export function MembershipLengthPage() {
     if (!members) return []
     const q = search.trim().toLowerCase()
     return members
-      .filter((m) => chapterId === 'all' || m.chapterId === chapterId)
+      .filter((m) => (chapterId === 'all' || m.chapterId === chapterId) && kota.cocok(m.chapterId))
       .filter((m) => !q || m.name.toLowerCase().includes(q))
       .filter(
         (m) =>
@@ -100,7 +103,7 @@ export function MembershipLengthPage() {
       // Terlama di atas. Yang tanpa tanggal bergabung di bawah, bukan dibuang:
       // merekalah yang paling perlu dilengkapi lewat impor laporan Length.
       .sort((a, b) => (b.bulan ?? -1) - (a.bulan ?? -1) || a.m.name.localeCompare(b.m.name))
-  }, [members, chapterId, search, status, lama, periode.dari, periode.sampai])
+  }, [members, chapterId, kota, search, status, lama, periode.dari, periode.sampai])
   const { potongan, paginasi } = usePaginasi(rows)
 
   const tanpaTanggal = rows.filter((r) => r.bulan === null).length
@@ -126,9 +129,17 @@ export function MembershipLengthPage() {
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <PilihKota
+              value={kota.kota}
+              daftar={kota.daftar}
+              onChange={(k) => {
+                kota.setKota(k)
+                setChapterId('all')
+              }}
+            />
             <Select value={chapterId} onChange={(e) => setChapterId(e.target.value)} className="w-full sm:w-52" aria-label="Filter chapter">
               <option value="all">Semua Chapter</option>
-              {chapters?.map((c) => (
+              {kota.saringChapter(chapters ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.displayName}
                 </option>

@@ -780,7 +780,7 @@
           {
             "name": "status",
             "in": "query",
-            "description": "Salah satu status, atau `outstanding` sebagai jalan pintas untuk\n`sent` + `overdue` — sama seperti tab di UI.\n",
+            "description": "Salah satu status, atau `outstanding` sebagai jalan pintas untuk\n`sent` + `overdue` — sama seperti tab di UI. `void` memilih invoice\nyang dibatalkan lewat Void; `cancelled` memilih pembatalan lainnya.\nRingkasannya juga memisahkan keduanya di `byStatus.void`.\n",
             "schema": {
               "type": "string",
               "enum": [
@@ -789,6 +789,8 @@
                 "paid",
                 "overdue",
                 "cancelled",
+                "void",
+                "terminated",
                 "outstanding"
               ]
             }
@@ -806,6 +808,9 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/Kota"
           },
           {
             "name": "memberId",
@@ -1327,6 +1332,9 @@
             }
           },
           {
+            "$ref": "#/components/parameters/Kota"
+          },
+          {
             "name": "type",
             "in": "query",
             "description": "Tipe invoice yang dibayar.",
@@ -1561,6 +1569,9 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/Kota"
           },
           {
             "name": "status",
@@ -2392,6 +2403,12 @@
             "$ref": "#/components/parameters/LaporanType"
           },
           {
+            "$ref": "#/components/parameters/LaporanChapter"
+          },
+          {
+            "$ref": "#/components/parameters/Kota"
+          },
+          {
             "$ref": "#/components/parameters/MasaDari"
           },
           {
@@ -2427,6 +2444,12 @@
           },
           {
             "$ref": "#/components/parameters/LaporanType"
+          },
+          {
+            "$ref": "#/components/parameters/LaporanChapter"
+          },
+          {
+            "$ref": "#/components/parameters/Kota"
           },
           {
             "$ref": "#/components/parameters/MasaDari"
@@ -4520,6 +4543,9 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/Kota"
           }
         ],
         "responses": {
@@ -4584,6 +4610,9 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/Kota"
           },
           {
             "$ref": "#/components/parameters/MasaDari"
@@ -5715,6 +5744,22 @@
             "registration",
             "renewal"
           ]
+        }
+      },
+      "Kota": {
+        "name": "city",
+        "in": "query",
+        "description": "Saring ke chapter di satu kota (`city_name` chapter). Lingkup chapter ST dan MC tetap berlaku.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "LaporanChapter": {
+        "name": "chapterId",
+        "in": "query",
+        "description": "Saring ke satu chapter. ST dan MC tetap dibatasi ke chapternya sendiri.",
+        "schema": {
+          "type": "string"
         }
       },
       "Limit": {

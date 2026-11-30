@@ -38,11 +38,14 @@ import { useTampilan } from '@/hooks/useTampilan'
 import { useHalamanServer, useTertunda } from '@/hooks/useHalamanServer'
 import { PilihPeriode } from '@/features/periode/PilihPeriode'
 import { usePeriode } from '@/features/periode/usePeriode'
+import { useKota } from '@/features/kota/useKota'
+import { PilihKota } from '@/features/kota/PilihKota'
 
 export function PaymentListPage() {
   const navigate = useNavigate()
   const { toast } = useToast()
   const { data: chapters } = useAsync<Chapter[]>(() => chapterService.list())
+  const kota = useKota(chapters)
 
   const [searchParams] = useSearchParams()
   // Nilai awal dibaca dari ?q= — pencarian di topbar mengirimkannya ke sini.
@@ -103,6 +106,7 @@ export function PaymentListPage() {
       search: searchTertunda,
       method,
       chapterId,
+      city: kota.kota || undefined,
       type: tipe,
       paidFrom: dueFrom,
       paidTo: dueTo,
@@ -110,7 +114,7 @@ export function PaymentListPage() {
       periodTo: periode.sampai,
       summary: true,
     }),
-    [searchTertunda, method, chapterId, tipe, dueFrom, dueTo, periode.dari, periode.sampai],
+    [searchTertunda, method, chapterId, kota.kota, tipe, dueFrom, dueTo, periode.dari, periode.sampai],
   )
   const { halaman, loading, error, reload, paginasi } = useHalamanServer(
     (f: PaymentFilters) => paymentService.listPaged(f),
@@ -121,7 +125,7 @@ export function PaymentListPage() {
   const ringkas = halaman?.summary
   const methodOptions = ringkas?.methods ?? []
   const adaSaringan =
-    Boolean(searchTertunda.trim() || dueFrom || dueTo || periode.id) || method !== 'all' || chapterId !== 'all' || tipe !== 'all'
+    Boolean(searchTertunda.trim() || dueFrom || dueTo || periode.id) || method !== 'all' || chapterId !== 'all' || !!kota.kota || tipe !== 'all'
   const [tampilan, setTampilan] = useTampilan('pembayaran')
   const kelas = kelasTampilan(tampilan)
 
@@ -263,6 +267,14 @@ export function PaymentListPage() {
                   </option>
                 ))}
               </Select>
+              <PilihKota
+                value={kota.kota}
+                daftar={kota.daftar}
+                onChange={(k) => {
+                  kota.setKota(k)
+                  setChapterId('all')
+                }}
+              />
               <Select
                 value={chapterId}
                 onChange={(e) => setChapterId(e.target.value)}
@@ -270,7 +282,7 @@ export function PaymentListPage() {
                 aria-label="Filter chapter"
               >
                 <option value="all">Semua Chapter</option>
-                {chapters?.map((c) => (
+                {kota.saringChapter(chapters ?? []).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.displayName}
                   </option>

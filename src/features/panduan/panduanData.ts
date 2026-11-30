@@ -55,11 +55,11 @@ export const ALUR: AlurPanduan[] = [
   {
     id: 'konfirmasi-renewal',
     judul: 'Konfirmasi renewal sampai invoice',
-    ringkas: 'ST meminta konfirmasi, MC menjawab, dan jawaban Diterima langsung menerbitkan invoice.',
+    ringkas: 'MC memasukkan daftar dan menjawabnya, ST memantau, dan jawaban Diterima langsung menerbitkan invoice.',
     langkah: [
-      'Buka Konfirmasi Renewal, pilih periode, lalu tekan Minta Konfirmasi.',
-      'Pilih chapter, periksa member yang dicentang, lalu tekan Kirim permintaan. MC menerima email.',
-      'MC membuka halaman yang sama, lalu menjawab Diterima, Tolak, atau Belum pasti.',
+      'MC membuka Konfirmasi Renewal, memilih periode, lalu menekan Masukkan Daftar.',
+      'Unggah laporan Membership Dues dari BNI Connect, atau centang member yang jatuh tempo, lalu tekan Simpan daftar.',
+      'MC menjawab tiap member: Diterima, Tolak, atau Belum pasti. ST melihat hasilnya di halaman yang sama.',
       'Jawaban Diterima membuat invoice renewal dan mengirimnya lewat Paper.id atas nama pribadi. Bila gagal terkirim, invoice tetap draft dan alasannya muncul di layar.',
       'Kolom Status renewal menunjukkan tahap tiap member sampai lunas. Ringkasannya ada di Laporan Renewal.',
     ],
@@ -71,7 +71,7 @@ export const ALUR: AlurPanduan[] = [
     langkah: [
       'ST membuka detail invoice yang sudah terkirim, lalu tekan Kirim bukti bayar ke finance.',
       'Finance membuka Bukti Bayar, lalu tekan Setujui. Invoice menjadi lunas. Tolak dengan alasan bila buktinya salah.',
-      'Setelah mengajukan renewal ke BNI Global, finance membuka Pengajuan BNI Global, mencentang membernya, lalu tekan Tandai sudah diajukan.',
+      'Setelah mengajukan renewal ke BNI Global, finance membuka tab Pengajuan BNI Global di Konfirmasi Renewal, mencentang membernya, lalu tekan Tandai sudah diajukan.',
     ],
   },
   {

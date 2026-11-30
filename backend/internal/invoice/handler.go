@@ -69,6 +69,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		Status:     httpx.Query(r, "status"),
 		Type:       httpx.Query(r, "type"),
 		ChapterID:  httpx.Query(r, "chapterId"),
+		City:       httpx.Query(r, "city"),
 		MemberID:   httpx.Query(r, "memberId"),
 		Search:     httpx.Query(r, "q"),
 		DueFrom:    httpx.Query(r, "dueFrom"),

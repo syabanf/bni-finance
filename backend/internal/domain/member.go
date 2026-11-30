@@ -153,6 +153,7 @@ func (in UpdateMemberInput) Validate() error {
 // MemberFilter drives GET /members.
 type MemberFilter struct {
 	ChapterID   string
+	City        string
 	Status      string
 	Search      string
 	RenewalFrom string
