@@ -26,25 +26,27 @@ menunggu keputusan, dan menelusuri masukan mana yang menghasilkan perubahan apa.
 Sumber: daftar masukan klien dan lembar rincian biaya dari Bu Noni. Keputusan atas butir yang
 berbenturan dengan putaran sebelumnya diambil pada hari yang sama.
 
+Butir berstatus `selesai` masuk lewat [PR #120](https://github.com/syabanf/bni-finance/pull/120).
+
 ### Ringkasan
 
 | No | Masukan | Status |
 | --- | --- | --- |
-| F-13 | Tambah member dengan dropdown chapter dan bidang usaha, dari master data | `dikerjakan` |
+| F-13 | Tambah member dengan dropdown chapter dan bidang usaha, dari master data | `selesai` |
 | F-14 | Konfirmasi MC bisa untuk beberapa chapter | `sudah ada` |
-| F-15 | Laporan ST: mana yang sudah dan belum bayar | `dikerjakan` |
-| F-16 | Laporan MC: approval | `dikerjakan` |
+| F-15 | Laporan ST: mana yang sudah dan belum bayar | `selesai` |
+| F-16 | Laporan MC: approval | `selesai` |
 | F-17 | MC yang mencentang, ST hanya melihat | `sudah ada` |
-| F-18 | MC klik Diterima, invoice otomatis dibuat dan dikirim | `dikerjakan` |
+| F-18 | MC klik Diterima, invoice otomatis dibuat dan dikirim | `selesai` |
 | F-19 | Peran Admin, MC, ST: ada yang nasional, ada yang per chapter | `sudah ada` |
-| F-20 | Ringkasan renewal dan tolak per periode | `dikerjakan` |
-| F-21 | Void invoice yang belum dibayar, massal, tanpa alasan, ikut dihapus di Paper.id | `dikerjakan` |
-| F-22 | Filter periode di pembayaran dan invoice | `dikerjakan` |
-| F-23 | Filter lama keanggotaan: aktif atau tidak, dan lamanya | `dikerjakan` |
-| F-24 | Invoice atas nama PT atau perseorangan, dipilih saat kirim, bawaan pribadi | `dikerjakan` |
+| F-20 | Ringkasan renewal dan tolak per periode | `selesai` |
+| F-21 | Void invoice yang belum dibayar, massal, tanpa alasan, ikut dihapus di Paper.id | `selesai` |
+| F-22 | Filter periode di pembayaran dan invoice | `selesai` |
+| F-23 | Filter lama keanggotaan: aktif atau tidak, dan lamanya | `selesai` |
+| F-24 | Invoice atas nama PT atau perseorangan, dipilih saat kirim, bawaan pribadi | `selesai` |
 | F-25 | Nominal dirinci sesuai lembar rincian Bu Noni | `sudah ada` |
 
-**F-13. Dropdown chapter dan bidang usaha.** `dikerjakan`
+**F-13. Dropdown chapter dan bidang usaha.** `selesai`
 
 Chapter sudah berupa dropdown dari master data chapter. Bidang usaha sekarang juga dropdown,
 diisi dari master data baru di **Pengaturan → Bidang Usaha**. Admin bisa menambah, mengganti
@@ -56,7 +58,7 @@ memakainya. Isi awalnya diambil dari bidang usaha yang sudah dipakai member.
 Keputusan 30 November 2026: akun MC tetap satu chapter atau nasional. MC nasional melihat dan
 menjawab konfirmasi semua chapter dari satu halaman, dan bisa menyaringnya per chapter.
 
-**F-15, F-16, dan F-20. Laporan.** `dikerjakan`
+**F-15, F-16, dan F-20. Laporan.** `selesai`
 
 Halaman baru **Laporan Renewal** berisi ringkasan per periode (semua periode) dan per chapter
 (periode terpilih). Kolomnya mengikuti peran:
@@ -74,7 +76,7 @@ Angkanya dibatasi chapter pengguna, dan bisa diunduh sebagai Excel.
 ST meminta konfirmasi dan melihat jawabannya, tetapi tidak bisa menjawab. Server menolak
 jawaban dari ST.
 
-**F-18. Invoice otomatis saat MC menerima.** `dikerjakan`
+**F-18. Invoice otomatis saat MC menerima.** `selesai`
 
 Keputusan 30 November 2026: menggantikan langkah "ST meminta invoice ke finance" dari putaran
 24 November. Saat MC menekan **Diterima**, sistem membuat invoice renewal dan mengirimnya lewat
@@ -92,7 +94,7 @@ melanjutkan invoice terakhir.
 Setiap akun ST, MC, dan User bisa nasional atau terikat ke satu chapter. Admin selalu
 nasional. Pengaturannya di **Pengaturan → Pengguna**.
 
-**F-21. Void invoice.** `dikerjakan`
+**F-21. Void invoice.** `selesai`
 
 Keputusan 30 November 2026: menggantikan keputusan F-05. Di **Semua Invoice**, admin mencentang
 invoice yang belum dibayar lalu menekan **Void**, tanpa alasan. Sistem menghapus dokumennya di
@@ -100,20 +102,20 @@ Paper.id lebih dulu sehingga tautan bayarnya mati, lalu membatalkan invoice di s
 Paper.id menolak, invoice itu tidak di-void dan alasannya ditampilkan. Barisnya tetap tersimpan
 sebagai riwayat dengan status Dibatalkan.
 
-**F-22. Filter periode.** `dikerjakan`
+**F-22. Filter periode.** `selesai`
 
 Semua Invoice dan Pembayaran punya dropdown periode renewal dari master data yang sama dengan
 Konfirmasi Renewal. Saringan ini memakai awal masa keanggotaan invoice. Semua Invoice juga
 punya pintasan tanggal: bulan ini, bulan lalu, kuartal ini, dan tahun ini. Pembayaran sudah
 punya pintasan bulan dan tahun berjalan.
 
-**F-23. Filter lama keanggotaan.** `dikerjakan`
+**F-23. Filter lama keanggotaan.** `selesai`
 
 Halaman **Lama Keanggotaan** punya saringan status (aktif atau tidak aktif) dan rentang lama:
 kurang dari 1 tahun, 1 sampai 2 tahun, 2 sampai 5 tahun, 5 tahun atau lebih, dan tanpa tanggal
 bergabung.
 
-**F-24. Atas nama PT atau perseorangan.** `dikerjakan`
+**F-24. Atas nama PT atau perseorangan.** `selesai`
 
 Saat mengirim invoice, admin memilih **Pribadi** (nama member) atau **Perusahaan** (nama
 perusahaan di data member). Bawaannya pribadi, termasuk invoice yang terbit otomatis. Detail
