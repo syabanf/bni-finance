@@ -350,3 +350,7 @@ func (s *fakePaymentStore) count() int {
 	defer s.mu.RUnlock()
 	return len(s.items)
 }
+
+func (s *fakeInvoiceStore) DataRenewal(context.Context, string) (string, int64, time.Time, error) {
+	return "", 0, time.Time{}, httpx.ErrNotFound
+}

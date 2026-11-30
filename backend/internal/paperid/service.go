@@ -29,6 +29,8 @@ type Store interface {
 	SettleByRef(ctx context.Context, paperInvoiceID, number, method, status string, amount int64, paidAt time.Time) (bool, error)
 	GetSetting(ctx context.Context, key string) (string, error)
 	PaperInvoiceID(ctx context.Context, invoiceID string) (string, error)
+	SimpanAtasNama(ctx context.Context, invoiceID, atasNama string) error
+	TandaiVoid(ctx context.Context, invoiceID, actor, catatan string) (*domain.Invoice, error)
 }
 
 var _ Store = (*Repository)(nil)
@@ -37,6 +39,7 @@ var _ Store = (*Repository)(nil)
 // without a live upstream.
 type Gateway interface {
 	CreateInvoice(ctx context.Context, in CreateInput) (*CreateResult, error)
+	DeleteInvoice(ctx context.Context, paperInvoiceID string) error
 }
 
 var _ Gateway = (*Client)(nil)
@@ -136,6 +139,28 @@ const (
 type SendOptions struct {
 	Email    *bool `json:"sendEmail"`
 	WhatsApp *bool `json:"sendWhatsApp"`
+	// BilledTo memilih nama di invoice: "personal" (bawaan) memakai nama
+	// member, "company" memakai nama perusahaannya.
+	BilledTo string `json:"billedTo"`
+}
+
+const (
+	AtasNamaPribadi    = "personal"
+	AtasNamaPerusahaan = "company"
+)
+
+// namaTagihan mengembalikan nama pelanggan di Paper.id untuk pilihan atas nama.
+func namaTagihan(inv *Sendable, atasNama string) (string, error) {
+	switch atasNama {
+	case "", AtasNamaPribadi:
+		return inv.Name, nil
+	case AtasNamaPerusahaan:
+		if strings.TrimSpace(inv.Company) == "" {
+			return "", httpx.BadRequest("member belum punya nama perusahaan; isi di data member atau kirim atas nama pribadi")
+		}
+		return strings.TrimSpace(inv.Company), nil
+	}
+	return "", httpx.BadRequest("billedTo harus 'personal' atau 'company'")
 }
 
 // resolve fills the unset channels from app_settings.
@@ -247,6 +272,19 @@ func (s *Service) Send(ctx context.Context, invoiceID string, opts SendOptions) 
 	if strings.TrimSpace(inv.Phone) == "" {
 		return nil, httpx.BadRequest("member belum punya nomor telepon — Paper.id mewajibkannya")
 	}
+
+	atasNama := opts.BilledTo
+	if atasNama == "" {
+		atasNama = AtasNamaPribadi
+	}
+	nama, err := namaTagihan(inv, atasNama)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.SimpanAtasNama(ctx, invoiceID, atasNama); err != nil {
+		return nil, err
+	}
+	inv.Name = nama
 
 	now := s.now()
 	dueDate := now.AddDate(0, 0, s.dueDays(ctx))
@@ -651,6 +689,10 @@ func (s *Service) Remind(ctx context.Context, invoiceID string, opts SendOptions
 
 	if strings.TrimSpace(inv.Phone) == "" {
 		return nil, httpx.BadRequest("member belum punya nomor telepon — Paper.id mewajibkannya")
+	}
+	// Pengingat memakai nama yang sama dengan invoicenya.
+	if inv.Name, err = namaTagihan(inv, inv.BilledTo); err != nil {
+		return nil, err
 	}
 
 	now := s.now()

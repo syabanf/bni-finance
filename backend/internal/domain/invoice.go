@@ -136,6 +136,10 @@ type Invoice struct {
 	RenewalSubmittedAt *time.Time `json:"renewalSubmittedAt,omitempty"`
 	RenewalSubmittedBy *string    `json:"renewalSubmittedBy,omitempty"`
 
+	// BilledTo: invoice dikirim atas nama pribadi ("personal") atau
+	// perusahaan member ("company"). Bawaannya pribadi.
+	BilledTo string `json:"billedTo"`
+
 	// LateFee DIHITUNG saat dibaca, tidak pernah tersimpan. Nil bila fiturnya
 	// dimatikan atau tagihannya belum telat — lihat latefee.go.
 	//

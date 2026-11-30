@@ -21,6 +21,9 @@ func (h *Handler) RegisterProtected(mux *http.ServeMux) {
 	// Hanya admin: dalam alur renewal klien, finance nasional yang menerbitkan
 	// dan mengirim invoice. ST memintanya lewat Konfirmasi Renewal.
 	mux.HandleFunc("POST /api/v1/invoices/send-bulk", auth.RequireAdmin(h.sendBulk))
+	// Void massal: invoice belum dibayar dibatalkan tanpa alasan dan dihapus
+	// di Paper.id. Hanya admin.
+	mux.HandleFunc("POST /api/v1/invoices/void", auth.RequireAdmin(h.voidBulk))
 	mux.HandleFunc("POST /api/v1/invoices/{id}/remind", auth.RequireAdmin(h.remind))
 	mux.HandleFunc("GET /api/v1/paperid/status", auth.RequireAdmin(h.status))
 	mux.HandleFunc("POST /api/v1/paperid/test-invoice", auth.RequireAdmin(h.testInvoice))
@@ -212,4 +215,18 @@ func (h *Handler) sendBulk(w http.ResponseWriter, r *http.Request) {
 	// menjawab 4xx/5xx akan membuat klien mengira tidak ada satu pun yang
 	// terkirim — padahal nomornya sudah terbakar.
 	httpx.JSON(w, http.StatusOK, hasil)
+}
+
+func (h *Handler) voidBulk(w http.ResponseWriter, r *http.Request) {
+	var in VoidInput
+	if err := httpx.Decode(r, &in); err != nil {
+		httpx.Fail(w, err)
+		return
+	}
+	out, err := h.svc.VoidBulk(r.Context(), in)
+	if err != nil {
+		httpx.Fail(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, out)
 }

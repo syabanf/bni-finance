@@ -25,7 +25,7 @@ const columns = `
 	payment_provider, xendit_external_id, xendit_payment_id, xendit_payment_method,
 	xendit_va_bank, xendit_va_number, xendit_qris_string, xendit_payment_status, xendit_expires_at,
 	paid_at, paid_amount, notes, created_by, cancelled_by, cancelled_at, cancel_reason,
-	created_at, updated_at, rincian, renewal_submitted_at, renewal_submitted_by`
+	created_at, updated_at, rincian, renewal_submitted_at, renewal_submitted_by, billed_to`
 
 type Repository struct {
 	db *pgxpool.Pool
@@ -85,7 +85,7 @@ func scan(row scannable) (*domain.Invoice, error) {
 		&inv.PaymentProvider, &inv.XenditExternalID, &inv.XenditPaymentID, &inv.XenditPaymentMethod,
 		&inv.XenditVaBank, &inv.XenditVaNumber, &inv.XenditQrisString, &inv.XenditPaymentStatus, &inv.XenditExpiresAt,
 		&inv.PaidAt, &inv.PaidAmount, &inv.Notes, &inv.CreatedBy, &inv.CancelledBy, &inv.CancelledAt, &inv.CancelReason,
-		&inv.CreatedAt, &inv.UpdatedAt, &inv.Rincian, &inv.RenewalSubmittedAt, &inv.RenewalSubmittedBy,
+		&inv.CreatedAt, &inv.UpdatedAt, &inv.Rincian, &inv.RenewalSubmittedAt, &inv.RenewalSubmittedBy, &inv.BilledTo,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -1049,4 +1049,29 @@ func (r *Repository) BatalkanPengajuan(ctx context.Context, id string,
 		return nil, fmt.Errorf("batalkan pengajuan renewal: %w", err)
 	}
 	return inv, nil
+}
+
+// DataRenewal menyusun bahan invoice renewal berikutnya untuk seorang member:
+// chapternya, nominal renewal yang berlaku, dan awal masa keanggotaannya.
+//
+// Awal masa sama dengan aturan halaman Buat Invoice (mulaiRenewal di
+// InvoiceNewPage.tsx): sehari setelah invoice terakhir yang tidak batal, atau
+// tanggal jatuh tempo member bila belum pernah ditagih, atau hari ini.
+func (r *Repository) DataRenewal(ctx context.Context, memberID string) (chapterID string, nominal int64, mulai time.Time, err error) {
+	err = r.db.QueryRow(ctx, `
+		SELECT m.chapter_id,
+		       (SELECT renewal_fee FROM fee_settings WHERE id = 'default'),
+		       COALESCE(
+		         (SELECT max(i.period_end) + 1 FROM invoices i
+		           WHERE i.member_id = m.id AND i.status NOT IN ('cancelled', 'terminated')),
+		         m.renewal_date,
+		         current_date)
+		  FROM members m WHERE m.id = $1`, memberID).Scan(&chapterID, &nominal, &mulai)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", 0, time.Time{}, httpx.NotFound("member tidak ditemukan")
+	}
+	if err != nil {
+		return "", 0, time.Time{}, fmt.Errorf("baca bahan invoice renewal: %w", err)
+	}
+	return chapterID, nominal, mulai, nil
 }

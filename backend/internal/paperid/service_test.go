@@ -457,3 +457,9 @@ func TestPartnerMismatchBecomesActionableConflict(t *testing.T) {
 		t.Errorf("pesan harus menyebut penyebabnya: %v", err)
 	}
 }
+
+func (s *stubStore) SimpanAtasNama(context.Context, string, string) error { return nil }
+func (s *stubStore) TandaiVoid(_ context.Context, id, _, _ string) (*domain.Invoice, error) {
+	return &domain.Invoice{ID: id, Status: domain.StatusCancelled}, nil
+}
+func (g *stubGateway) DeleteInvoice(context.Context, string) error { return nil }

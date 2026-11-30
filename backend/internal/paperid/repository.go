@@ -34,6 +34,9 @@ type Sendable struct {
 	Name     string
 	Email    string
 	Phone    string
+	Company  string
+	// BilledTo adalah pilihan atas nama yang tersimpan saat invoice dikirim.
+	BilledTo string
 
 	// ReminderCount menentukan sufiks nomor pengingat berikutnya.
 	ReminderCount int
@@ -47,15 +50,15 @@ type Sendable struct {
 func (r *Repository) GetSendable(ctx context.Context, invoiceID string) (*Sendable, error) {
 	const q = `
 		SELECT i.id, i.number, i.amount, i.type, i.status, i.due_date,
-		       m.id, m.name, coalesce(m.email,''), coalesce(m.phone,''),
-		       i.paper_id_reminder_count, i.rincian
+		       m.id, m.name, coalesce(m.email,''), coalesce(m.phone,''), coalesce(m.company,''),
+		       i.billed_to, i.paper_id_reminder_count, i.rincian
 		FROM invoices i JOIN members m ON m.id = i.member_id
 		WHERE i.id = $1`
 
 	var s Sendable
 	err := r.db.QueryRow(ctx, q, invoiceID).Scan(
 		&s.ID, &s.Number, &s.Amount, &s.Type, &s.Status, &s.DueDate,
-		&s.MemberID, &s.Name, &s.Email, &s.Phone, &s.ReminderCount, &s.Rincian,
+		&s.MemberID, &s.Name, &s.Email, &s.Phone, &s.Company, &s.BilledTo, &s.ReminderCount, &s.Rincian,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -347,4 +350,58 @@ func (r *Repository) ReserveReminder(ctx context.Context, invoiceID string) (int
 		return 0, fmt.Errorf("pesan nomor pengingat: %w", err)
 	}
 	return n, nil
+}
+
+// SimpanAtasNama mencatat pilihan atas nama sebelum invoice dikirim.
+func (r *Repository) SimpanAtasNama(ctx context.Context, invoiceID, atasNama string) error {
+	if _, err := r.db.Exec(ctx,
+		"UPDATE invoices SET billed_to = $2 WHERE id = $1 AND status = 'draft'", invoiceID, atasNama); err != nil {
+		return fmt.Errorf("simpan atas nama: %w", err)
+	}
+	return nil
+}
+
+// TandaiVoid membatalkan invoice yang belum dibayar tanpa alasan dari
+// pengguna, beserta baris auditnya, dalam satu transaksi.
+func (r *Repository) TandaiVoid(ctx context.Context, invoiceID, actor, catatan string) (*domain.Invoice, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("mulai transaksi: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var status domain.InvoiceStatus
+	switch err := tx.QueryRow(ctx,
+		"SELECT status FROM invoices WHERE id = $1 FOR UPDATE", invoiceID).Scan(&status); {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil, httpx.NotFound("invoice tidak ditemukan")
+	case err != nil:
+		return nil, fmt.Errorf("kunci invoice: %w", err)
+	case !bolehVoid(status):
+		return nil, httpx.Conflict("invoice berstatus " + string(status) + " tidak bisa di-void")
+	}
+
+	inv, err := scanInvoice(tx.QueryRow(ctx, `
+		UPDATE invoices SET status = 'cancelled', cancelled_at = now(), cancelled_by = $2,
+		       cancel_reason = 'Void', updated_at = now()
+		WHERE id = $1
+		RETURNING `+invoiceColumns, invoiceID, actor))
+	if err != nil {
+		return nil, err
+	}
+	batal := domain.StatusCancelled
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO invoice_audit_log (invoice_id, action, old_status, new_status, actor_name, notes)
+		VALUES ($1, 'cancelled', $2, $3, $4, $5)`, invoiceID, status, batal, actor, catatan); err != nil {
+		return nil, fmt.Errorf("catat audit log: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("simpan void: %w", err)
+	}
+	return inv, nil
+}
+
+// bolehVoid: hanya invoice yang belum dibayar.
+func bolehVoid(s domain.InvoiceStatus) bool {
+	return s == domain.StatusDraft || s == domain.StatusSent || s == domain.StatusOverdue
 }

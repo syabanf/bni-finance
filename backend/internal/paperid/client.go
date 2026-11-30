@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -194,27 +195,44 @@ func (c *Client) CreateInvoice(ctx context.Context, in CreateInput) (*CreateResu
 	}, nil
 }
 
+// DeleteInvoice menghapus sales invoice di Paper.id, sehingga tautan bayarnya
+// mati. paperInvoiceID adalah data.id dari store-invoice.
+func (c *Client) DeleteInvoice(ctx context.Context, paperInvoiceID string) error {
+	return c.do(ctx, http.MethodDelete, "/api/v1/sales-invoice/"+url.PathEscape(paperInvoiceID), nil, nil)
+}
+
 func (c *Client) post(ctx context.Context, path string, body, out any) error {
-	payload, err := json.Marshal(body)
-	if err != nil {
-		return fmt.Errorf("encode permintaan Paper.id: %w", err)
+	return c.do(ctx, http.MethodPost, path, body, out)
+}
+
+// do mengirim satu permintaan ke Paper.id dan mencatatnya di blackbox. body dan
+// out boleh nil untuk permintaan tanpa isi dan balasan yang tidak dibaca.
+func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
+	var payload []byte
+	if body != nil {
+		var err error
+		if payload, err = json.Marshal(body); err != nil {
+			return fmt.Errorf("encode permintaan Paper.id: %w", err)
+		}
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+path, bytes.NewReader(payload))
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, bytes.NewReader(payload))
 	if err != nil {
 		return fmt.Errorf("buat permintaan Paper.id: %w", err)
 	}
 	// Paper.id authenticates on two custom headers, not Authorization.
 	req.Header.Set("client_id", c.clientID)
 	req.Header.Set("client_secret", c.clientSecret)
-	req.Header.Set("Content-Type", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 
 	started := time.Now()
 	resp, err := c.http.Do(req)
 	if err != nil {
 		c.rec.Record(blackbox.Call{
 			Integration: "paper_id", Direction: blackbox.Outbound,
-			Method: http.MethodPost, URL: c.baseURL + path,
+			Method: method, URL: c.baseURL + path,
 			Request: payload, Success: false, Duration: time.Since(started), Err: err,
 		})
 		return fmt.Errorf("hubungi Paper.id: %w", err)
@@ -225,7 +243,7 @@ func (c *Client) post(ctx context.Context, path string, body, out any) error {
 	raw, readErr := io.ReadAll(resp.Body)
 	c.rec.Record(blackbox.Call{
 		Integration: "paper_id", Direction: blackbox.Outbound,
-		Method: http.MethodPost, URL: c.baseURL + path,
+		Method: method, URL: c.baseURL + path,
 		Request: payload, Response: raw,
 		Status: resp.StatusCode, Success: resp.StatusCode < 300,
 		Duration: time.Since(started),
@@ -236,6 +254,9 @@ func (c *Client) post(ctx context.Context, path string, body, out any) error {
 
 	if resp.StatusCode >= 300 {
 		return &apiError{Status: resp.StatusCode, Message: extractMessage(bytes.NewReader(raw), resp.StatusCode)}
+	}
+	if out == nil {
+		return nil
 	}
 	if err := json.Unmarshal(raw, out); err != nil {
 		return fmt.Errorf("baca balasan Paper.id: %w", err)
