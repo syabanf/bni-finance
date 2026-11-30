@@ -29,8 +29,6 @@ const IntegrasiPage = halaman(() => import('@/features/settings/IntegrasiPage'),
 const ImportPage = halaman(() => import('@/features/import/ImportPage'), 'ImportPage')
 const RenewalPage = halaman(() => import('@/features/renewal/RenewalPage'), 'RenewalPage')
 const RenewalSubmissionPage = halaman(() => import('@/features/renewal/RenewalSubmissionPage'), 'RenewalSubmissionPage')
-const RenewalReportPage = halaman(() => import('@/features/renewal/RenewalReportPage'), 'RenewalReportPage')
-const BusinessFieldsPage = halaman(() => import('@/features/settings/BusinessFieldsPage'), 'BusinessFieldsPage')
 const UsersPage = halaman(() => import('@/features/users/UsersPage'), 'UsersPage')
 const BlackboxPage = halaman(() => import('@/features/blackbox/BlackboxPage'), 'BlackboxPage')
 const ApiConsolePage = halaman(() => import('@/features/apiconsole/ApiConsolePage'), 'ApiConsolePage')
@@ -98,8 +96,8 @@ export const router = createBrowserRouter([
             path: '/renewal',
             element: <RenewalPage />,
           },
-          // Semua peran: kolomnya mengikuti peran, dan server membatasi chapternya.
-          { path: '/renewal/report', element: <RenewalReportPage /> },
+          // Laporan Renewal pindah ke tab Renewal di halaman Laporan.
+          { path: '/renewal/report', element: <Navigate to="/reports?tab=renewal" replace /> },
           {
             // Admin saja: menandai pengajuan ke BNI Global adalah pekerjaan
             // finance nasional, dan server menolaknya dari peran lain.
@@ -110,14 +108,7 @@ export const router = createBrowserRouter([
               </RequirePermission>
             ),
           },
-          {
-            path: '/settings/business-fields',
-            element: (
-              <RequirePermission permission="settings:manage">
-                <BusinessFieldsPage />
-              </RequirePermission>
-            ),
-          },
+          { path: '/settings/business-fields', element: <Navigate to="/settings?tab=master" replace /> },
           {
             // Admin saja. Impor menulis lintas chapter sekaligus — mengizinkan
             // ST berarti memberi jalan mengubah data chapter lain lewat satu

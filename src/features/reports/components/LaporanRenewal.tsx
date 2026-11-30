@@ -8,7 +8,6 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  PageHeader,
   Select,
   TBody,
   THead,
@@ -19,12 +18,14 @@ import {
 } from '@/components/ui'
 import { useAsync } from '@/hooks/useAsync'
 import { useAuth } from '@/features/auth/AuthContext'
-import { chapterService, periodService, renewalService } from '@/services'
+import { chapterService, renewalService } from '@/services'
+import { usePeriode } from '@/features/periode/usePeriode'
 import { formatCurrency } from '@/lib/format'
 import { downloadXlsx } from '@/lib/xlsx'
 
 /**
- * Laporan renewal per periode dan per chapter (masukan klien 30 November 2026).
+ * Tab Renewal di halaman Laporan: per periode dan per chapter (masukan klien
+ * 30 November 2026).
  *
  * Satu halaman, kolomnya mengikuti peran:
  *   - MC melihat jawabannya: diminta, diterima, ditolak, belum pasti.
@@ -51,17 +52,17 @@ const KOLOM_ST: Kolom[] = [
   { label: 'Nominal belum', ambil: (r) => r.unpaidAmount, uang: true },
 ]
 
-export function RenewalReportPage() {
+export function LaporanRenewal() {
   const { user } = useAuth()
   const kolom = useMemo(
     () => (user?.role === 'mc' ? KOLOM_MC : user?.role === 'st' ? KOLOM_ST : [...KOLOM_MC, ...KOLOM_ST]),
     [user?.role],
   )
-  const [period, setPeriod] = useState('')
+  // Periode yang sama dengan saringan di atas halaman Laporan.
+  const { id: period, terpilih } = usePeriode()
   const [chapterId, setChapterId] = useState('')
-  const periode = useAsync(() => periodService.list().catch(() => []), [])
   const chapters = useAsync(() => chapterService.list().catch(() => []), [])
-  const laporan = useAsync(() => renewalService.report({ period, chapterId }), [period, chapterId])
+  const laporan = useAsync(() => renewalService.report({ period: period ?? '', chapterId }), [period, chapterId])
 
   const unduh = () => {
     if (!laporan.data) return
@@ -73,28 +74,22 @@ export function RenewalReportPage() {
     downloadXlsx('laporan-renewal', 'Laporan Renewal', kepala, baris)
   }
 
-  const namaPeriode = periode.data?.find((p) => p.id === period)?.name
+  const namaPeriode = terpilih?.name
 
   return (
     <div>
-      <PageHeader
-        title="Laporan Renewal"
-        description={
-          user?.role === 'mc'
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <p className="mr-auto text-sm text-ink-500">
+          {user?.role === 'mc'
             ? 'Jawaban konfirmasi renewal per periode dan per chapter.'
             : user?.role === 'st'
               ? 'Member yang sudah dan belum membayar renewal, per periode dan per chapter.'
-              : 'Konfirmasi dan pembayaran renewal per periode dan per chapter.'
-        }
-        action={
-          <Button variant="outline" onClick={unduh} disabled={!laporan.data}>
-            <Download className="h-4 w-4" />
-            Unduh Excel
-          </Button>
-        }
-      />
-
-      <div className="mb-5 flex flex-wrap gap-2">
+              : 'Konfirmasi dan pembayaran renewal per periode dan per chapter.'}
+        </p>
+        <Button variant="outline" size="sm" onClick={unduh} disabled={!laporan.data}>
+          <Download className="h-4 w-4" />
+          Unduh Excel
+        </Button>
         {(chapters.data?.length ?? 0) > 1 && (
           <Select value={chapterId} onChange={(e) => setChapterId(e.target.value)} className="w-full sm:w-56" aria-label="Chapter">
             <option value="">Semua chapter</option>
@@ -121,16 +116,6 @@ export function RenewalReportPage() {
             <CardHeader
               title="Per chapter"
               subtitle={namaPeriode ? `Periode ${namaPeriode}` : 'Semua periode'}
-              action={
-                <Select value={period} onChange={(e) => setPeriod(e.target.value)} className="w-52" aria-label="Periode">
-                  <option value="">Semua periode</option>
-                  {(periode.data ?? []).map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </Select>
-              }
             />
             <TabelRingkasan baris={laporan.data?.perChapter ?? []} kolom={kolom} judul="Chapter" />
           </Card>

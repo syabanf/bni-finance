@@ -40,11 +40,21 @@ export function hitungLaporan(
     return true
   }
   const cocokTipe = (t: InvoiceType | undefined) => !f.type || f.type === 'all' || t === f.type
+  // Periode renewal memakai awal masa keanggotaan invoice, sama dengan server.
+  const cocokMasa = (mulai?: string) =>
+    (!f.periodFrom || (!!mulai && mulai >= f.periodFrom)) && (!f.periodTo || (!!mulai && mulai <= f.periodTo))
 
   const invs = invoices.filter(
-    (i) => i.status !== 'cancelled' && i.status !== 'draft' && dalamPeriode(i.createdAt) && cocokTipe(i.type),
+    (i) =>
+      i.status !== 'cancelled' &&
+      i.status !== 'draft' &&
+      dalamPeriode(i.createdAt) &&
+      cocokTipe(i.type) &&
+      cocokMasa(i.periodStart),
   )
-  const pays = payments.filter((p) => dalamPeriode(p.paidAt) && cocokTipe(p.invoice?.type))
+  const pays = payments.filter(
+    (p) => dalamPeriode(p.paidAt) && cocokTipe(p.invoice?.type) && cocokMasa(p.invoice?.periodStart),
+  )
 
   const ditagih = sum(invs.map((i) => i.amount))
   const diterima = sum(pays.map((p) => p.amount))

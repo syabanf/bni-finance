@@ -8,6 +8,7 @@ import { mockUserRepository } from './userRepository'
 import { mockPeriodRepository, periodeTerdaftar } from './periodRepository'
 import { mockInvoiceRepository } from './invoiceRepository'
 import { mockSettingsRepository } from './settingsRepository'
+import { getMockAppSetting } from './appSettings'
 import { buktiMenunggu } from './proofRepository'
 
 /**
@@ -56,7 +57,10 @@ function tahap(r: RenewalRequest): RenewalStage {
  * renewal lalu mengirimnya atas nama pribadi. Kegagalan dilaporkan, jawaban
  * MC tetap tersimpan.
  */
-async function tagih(r: RenewalRequest): Promise<HasilTagih> {
+async function tagih(r: RenewalRequest): Promise<HasilTagih | undefined> {
+  const setelan = await getMockAppSetting('renewal_invoice_otomatis')
+  if (setelan === 'mati') return undefined
+  const mode = setelan === 'draft' ? 'draft' : 'kirim'
   // Sama dengan server: invoice renewal yang belum dibayar, termasuk yang
   // terbit sebelum konfirmasinya diminta, menahan invoice otomatis.
   const terbuka = store.invoices
@@ -64,6 +68,7 @@ async function tagih(r: RenewalRequest): Promise<HasilTagih> {
     .map((i) => i.number)
   if (terbuka.length > 0) {
     return {
+      mode,
       terkirim: false,
       pesan: `invoice tidak dibuat: member ini masih punya invoice renewal yang belum dibayar (${terbuka.join(', ')}); kirim atau void invoice itu`,
     }
@@ -84,14 +89,17 @@ async function tagih(r: RenewalRequest): Promise<HasilTagih> {
       periodEnd: addYear(mulai),
     })
     try {
+      if (mode === 'draft') {
+        return { invoiceId: inv.id, number: inv.number, mode, terkirim: false, pesan: `invoice ${inv.number} dibuat sebagai draft; admin yang mengirimnya` }
+      }
       await mockInvoiceRepository.send(inv.id)
-      return { invoiceId: inv.id, number: inv.number, terkirim: true }
+      return { invoiceId: inv.id, number: inv.number, mode, terkirim: true }
     } catch (err) {
       const alasan = err instanceof Error ? err.message : 'gagal dikirim'
-      return { invoiceId: inv.id, number: inv.number, terkirim: false, pesan: `invoice ${inv.number} tersimpan sebagai draft, belum terkirim: ${alasan}` }
+      return { invoiceId: inv.id, number: inv.number, mode, terkirim: false, pesan: `invoice ${inv.number} tersimpan sebagai draft, belum terkirim: ${alasan}` }
     }
   } catch (err) {
-    return { terkirim: false, pesan: `invoice tidak dibuat: ${err instanceof Error ? err.message : err}` }
+    return { mode, terkirim: false, pesan: `invoice tidak dibuat: ${err instanceof Error ? err.message : err}` }
   }
 }
 

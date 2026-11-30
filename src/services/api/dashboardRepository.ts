@@ -7,6 +7,8 @@ import type { DashboardSummary } from '@/types'
 
 export const apiDashboardRepository: DashboardRepository = {
   summary(params) {
-    return api.get<DashboardSummary>(`/dashboard/summary${query({ months: 6, type: params?.type })}`)
+    return api.get<DashboardSummary>(
+      `/dashboard/summary${query({ months: 6, type: params?.type, periodFrom: params?.periodFrom, periodTo: params?.periodTo })}`,
+    )
   },
 }

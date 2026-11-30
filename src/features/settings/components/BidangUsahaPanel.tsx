@@ -9,7 +9,6 @@ import {
   ErrorState,
   Input,
   LoadingState,
-  PageHeader,
   useToast,
 } from '@/components/ui'
 import { useAsync } from '@/hooks/useAsync'
@@ -22,7 +21,7 @@ import type { BusinessField } from '@/types'
  * Menghapus hanya mencabut pilihannya; member yang sudah memakainya tetap
  * menyimpan namanya.
  */
-export function BusinessFieldsPage() {
+export function BidangUsahaPanel() {
   const { toast } = useToast()
   const daftar = useAsync(() => businessFieldService.list(), [])
   const [baru, setBaru] = useState('')
@@ -59,12 +58,11 @@ export function BusinessFieldsPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Bidang Usaha"
-        description="Pilihan bidang usaha di formulir member. Mengganti nama ikut mengganti bidang usaha member yang memakainya."
-      />
       <Card>
-        <CardHeader title="Tambah bidang usaha" />
+        <CardHeader
+          title="Bidang usaha"
+          subtitle="Pilihan bidang usaha di formulir member. Mengganti nama ikut mengganti bidang usaha member yang memakainya."
+        />
         <CardBody>
           <form
             className="flex flex-wrap gap-2"

@@ -36,7 +36,8 @@ import { printTableReport } from '@/lib/pdfReport'
 import { paymentMethodLabel } from '@/lib/paymentMethod'
 import { useTampilan } from '@/hooks/useTampilan'
 import { useHalamanServer, useTertunda } from '@/hooks/useHalamanServer'
-import { PilihPeriode, TANPA_PERIODE, type RentangPeriode } from '@/features/invoices/components/SaringPeriode'
+import { PilihPeriode } from '@/features/periode/PilihPeriode'
+import { usePeriode } from '@/features/periode/usePeriode'
 
 export function PaymentListPage() {
   const navigate = useNavigate()
@@ -56,7 +57,7 @@ export function PaymentListPage() {
   const [dueFrom, setDueFrom] = useState('')
   const [dueTo, setDueTo] = useState('')
   const [tipe, setTipe] = useState<'all' | 'renewal' | 'registration'>('all')
-  const [periode, setPeriode] = useState<RentangPeriode>(TANPA_PERIODE)
+  const periode = usePeriode()
 
   /**
    * Pintasan rentang tanggal.
@@ -109,7 +110,7 @@ export function PaymentListPage() {
       periodTo: periode.sampai,
       summary: true,
     }),
-    [searchTertunda, method, chapterId, tipe, dueFrom, dueTo, periode],
+    [searchTertunda, method, chapterId, tipe, dueFrom, dueTo, periode.dari, periode.sampai],
   )
   const { halaman, loading, error, reload, paginasi } = useHalamanServer(
     (f: PaymentFilters) => paymentService.listPaged(f),
@@ -120,7 +121,7 @@ export function PaymentListPage() {
   const ringkas = halaman?.summary
   const methodOptions = ringkas?.methods ?? []
   const adaSaringan =
-    Boolean(searchTertunda.trim() || dueFrom || dueTo) || method !== 'all' || chapterId !== 'all' || tipe !== 'all'
+    Boolean(searchTertunda.trim() || dueFrom || dueTo || periode.id) || method !== 'all' || chapterId !== 'all' || tipe !== 'all'
   const [tampilan, setTampilan] = useTampilan('pembayaran')
   const kelas = kelasTampilan(tampilan)
 
@@ -275,7 +276,7 @@ export function PaymentListPage() {
                   </option>
                 ))}
               </Select>
-              <PilihPeriode value={periode.id} onChange={setPeriode} />
+              <PilihPeriode value={periode.id ?? ''} daftar={periode.daftar} onChange={periode.pilih} />
               {/* Filter waktu bayar (rentang tanggal) */}
               {/* Pintasan rentang. Mengisi kolom tanggal di sebelahnya, bukan
                   menjadi mode tersendiri — lihat catatan di setRentang. */}

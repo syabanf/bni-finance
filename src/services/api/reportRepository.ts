@@ -9,6 +9,8 @@ function paramFilter(f: ReportFilters | undefined) {
     from: f?.from || undefined,
     to: f?.to || undefined,
     type: f?.type && f.type !== 'all' ? f.type : undefined,
+    periodFrom: f?.periodFrom || undefined,
+    periodTo: f?.periodTo || undefined,
   }
 }
 

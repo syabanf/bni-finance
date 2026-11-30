@@ -21,6 +21,9 @@ import { useAsync } from '@/hooks/useAsync'
 import { chapterService, memberService } from '@/services'
 import { formatDate } from '@/lib/format'
 import { usePaginasi } from '@/hooks/usePaginasi'
+import { dalamRentang } from '@/lib/date'
+import { PilihPeriode } from '@/features/periode/PilihPeriode'
+import { usePeriode } from '@/features/periode/usePeriode'
 
 /**
  * Lama keanggotaan tiap member, meniru laporan "Membership Length" BNI Connect.
@@ -77,6 +80,8 @@ export function MembershipLengthPage() {
   // Aktif mencakup New Member: keduanya anggota yang keanggotaannya berjalan.
   const [status, setStatus] = useState<'all' | 'aktif' | 'inactive'>('all')
   const [lama, setLama] = useState('all')
+  // Periode renewal menyaring jatuh tempo keanggotaan.
+  const periode = usePeriode()
 
   const rows = useMemo(() => {
     if (!members) return []
@@ -89,12 +94,13 @@ export function MembershipLengthPage() {
           status === 'all' ||
           (status === 'aktif' ? m.status === 'active' || m.status === 'new_member' : m.status === 'inactive'),
       )
+      .filter((m) => dalamRentang(m.renewalDate, periode.dari, periode.sampai))
       .map((m) => ({ m, bulan: bulanKeanggotaan(m.joinedDate) }))
       .filter((r) => cocokLama(r.bulan, lama))
       // Terlama di atas. Yang tanpa tanggal bergabung di bawah, bukan dibuang:
       // merekalah yang paling perlu dilengkapi lewat impor laporan Length.
       .sort((a, b) => (b.bulan ?? -1) - (a.bulan ?? -1) || a.m.name.localeCompare(b.m.name))
-  }, [members, chapterId, search, status, lama])
+  }, [members, chapterId, search, status, lama, periode.dari, periode.sampai])
   const { potongan, paginasi } = usePaginasi(rows)
 
   const tanpaTanggal = rows.filter((r) => r.bulan === null).length
@@ -128,6 +134,7 @@ export function MembershipLengthPage() {
                 </option>
               ))}
             </Select>
+            <PilihPeriode value={periode.id ?? ''} daftar={periode.daftar} onChange={periode.pilih} />
             <Select
               value={status}
               onChange={(e) => setStatus(e.target.value as typeof status)}

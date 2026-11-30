@@ -12,7 +12,6 @@ import {
   TerminalSquare,
   BookOpen,
   FileCheck2,
-  ClipboardList,
   Globe2,
   type LucideIcon,
 } from 'lucide-react'
@@ -63,7 +62,6 @@ export const NAV: NavNode[] = [
   { kind: 'item', to: '/members/lama-keanggotaan', label: 'Lama Keanggotaan', icon: CalendarClock },
   { kind: 'item', to: '/chapters', label: 'Chapter', icon: Building2 },
   { kind: 'item', to: '/renewal', label: 'Konfirmasi Renewal', icon: CalendarCheck },
-  { kind: 'item', to: '/renewal/report', label: 'Laporan Renewal', icon: ClipboardList },
   {
     kind: 'item',
     to: '/renewal/submissions',
@@ -81,9 +79,8 @@ export const NAV: NavNode[] = [
     icon: Settings,
     permission: 'settings:manage',
     children: [
-      { to: '/settings', label: 'Biaya Keanggotaan', end: true },
+      { to: '/settings', label: 'Pengaturan Umum', end: true },
       { to: '/settings/users', label: 'Pengguna' },
-      { to: '/settings/business-fields', label: 'Bidang Usaha' },
       { to: '/settings/import', label: 'Impor Data' },
     ],
   },

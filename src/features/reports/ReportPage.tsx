@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, CreditCard, Percent, Wallet } from 'lucide-react'
 import type { ReportDetailRow, ReportFilters, ReportSummary } from '@/types'
 import {
@@ -17,6 +17,7 @@ import {
   type DonutSegment,
   useToast,
   Pagination,
+  TabBar,
 } from '@/components/ui'
 import { useAsync } from '@/hooks/useAsync'
 import { reportService } from '@/services'
@@ -29,6 +30,10 @@ import { printTableReport } from '@/lib/pdfReport'
 import { cn } from '@/lib/cn'
 import { InvoiceTypeFilter, type InvoiceTypeFilterValue } from '@/features/invoices/components/InvoiceTypeFilter'
 import { KonfirmasiPembayaranCard } from './components/KonfirmasiPembayaranCard'
+import { LaporanOperasional } from './components/LaporanOperasional'
+import { LaporanRenewal } from './components/LaporanRenewal'
+import { PilihPeriode } from '@/features/periode/PilihPeriode'
+import { usePeriode } from '@/features/periode/usePeriode'
 import { INVOICE_STATUS_LABEL } from '@/lib/status'
 import { usePaginasi } from '@/hooks/usePaginasi'
 import { useHalamanServer } from '@/hooks/useHalamanServer'
@@ -81,8 +86,58 @@ const KOSONG: ReportSummary = {
 
 const TIPE_LABEL = { registration: 'Pendaftaran', renewal: 'Renewal' } as const
 
+type Tab = 'keuangan' | 'renewal' | 'operasional'
+
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'keuangan', label: 'Keuangan' },
+  { value: 'renewal', label: 'Renewal' },
+  { value: 'operasional', label: 'Operasional' },
+]
+
+/**
+ * Halaman Laporan: Keuangan (penagihan dan penerimaan), Renewal (konfirmasi
+ * MC dan pembayarannya per periode), dan Operasional (pekerjaan yang masih
+ * terbuka). Saringan periode renewal di atasnya berlaku untuk ketiganya dan
+ * sama dengan halaman lain.
+ */
 export function ReportPage() {
+  const [params, setParams] = useSearchParams()
+  const tab = (TABS.some((t) => t.value === params.get('tab')) ? params.get('tab') : 'keuangan') as Tab
+  const periode = usePeriode()
+  const pilihTab = (t: Tab) =>
+    setParams(
+      (lama) => {
+        const p = new URLSearchParams(lama)
+        if (t === 'keuangan') p.delete('tab')
+        else p.set('tab', t)
+        return p
+      },
+      { replace: true },
+    )
+
+  return (
+    <div>
+      <PageHeader title="Laporan" description="Keuangan, renewal, dan pekerjaan yang masih terbuka, per periode." />
+      <Card className="mb-5">
+        <TabBar tabs={TABS} value={tab} onChange={pilihTab} />
+        <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+          <span className="text-[13px] font-medium text-ink-600">Periode renewal</span>
+          <PilihPeriode value={periode.id ?? ''} daftar={periode.daftar} onChange={periode.pilih} />
+          <span className="text-xs text-ink-400">
+            {periode.terpilih
+              ? `Invoice dengan masa keanggotaan mulai di ${periode.terpilih.name}.`
+              : 'Semua masa keanggotaan.'}
+          </span>
+        </div>
+      </Card>
+      {tab === 'renewal' ? <LaporanRenewal /> : tab === 'operasional' ? <LaporanOperasional /> : <LaporanKeuangan />}
+    </div>
+  )
+}
+
+function LaporanKeuangan() {
   const navigate = useNavigate()
+  const periode = usePeriode()
   const { toast } = useToast()
   const [preset, setPreset] = useState<Preset>('this-year')
   const [tipe, setTipe] = useState<InvoiceTypeFilterValue>('all')
@@ -94,8 +149,8 @@ export function ReportPage() {
   // Stabil antar-render: useHalamanServer membaca identitas baru sebagai
   // saringan baru dan mengembalikan tabel detail ke halaman satu.
   const filter = useMemo<ReportFilters>(
-    () => ({ from: range.from, to: range.to, type: tipe }),
-    [range.from, range.to, tipe],
+    () => ({ from: range.from, to: range.to, type: tipe, periodFrom: periode.dari, periodTo: periode.sampai }),
+    [range.from, range.to, tipe, periode.dari, periode.sampai],
   )
 
   // Seluruh angka dihitung server dari view v_laporan_invoice dan
@@ -273,33 +328,24 @@ export function ReportPage() {
 
   if (error) {
     return (
-      <div>
-        <PageHeader
-          title="Laporan Keuangan"
-          description="Ringkasan penagihan dan penerimaan per periode."
-        />
-        <Card>
-          <ErrorState message={error} onRetry={reloadAll} />
-        </Card>
-      </div>
+      <Card>
+        <ErrorState message={error} onRetry={reloadAll} />
+      </Card>
     )
   }
 
   return (
     <div>
-      <PageHeader
-        title="Laporan Keuangan"
-        description="Ringkasan penagihan dan penerimaan per periode."
-        action={
-          <span data-tour="report-export">
-            <ExportMenu
-              onExcel={() => void ekspor('excel')}
-              onPdf={() => void ekspor('pdf')}
-              disabled={report.chapterRows.length === 0 || mengekspor}
-            />
-          </span>
-        }
-      />
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-ink-500">Ringkasan penagihan dan penerimaan per tanggal terbit dan tanggal bayar.</p>
+        <span data-tour="report-export">
+          <ExportMenu
+            onExcel={() => void ekspor('excel')}
+            onPdf={() => void ekspor('pdf')}
+            disabled={report.chapterRows.length === 0 || mengekspor}
+          />
+        </span>
+      </div>
 
       {/* Period filter */}
       <Card data-tour="report-range" className="mb-5">

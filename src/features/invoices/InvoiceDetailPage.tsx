@@ -21,7 +21,7 @@ import { BellRing,
   UserMinus,
   Globe2,
 } from 'lucide-react'
-import type { AuditAction, AuditLogEntry, BilledTo, InvoiceWithRelations, PaymentWithInvoice } from '@/types'
+import type { AuditAction, AuditLogEntry, InvoiceWithRelations, PaymentWithInvoice } from '@/types'
 import {
   Avatar,
   Badge,
@@ -50,6 +50,7 @@ import { addYear, todayISO } from '@/lib/date'
 import { cn } from '@/lib/cn'
 import { InvoicePreview } from './components/InvoicePreview'
 import { PilihAtasNama } from './components/PilihAtasNama'
+import { useAtasNamaBawaan } from './components/useAtasNamaBawaan'
 import { BuktiBayarCard } from '@/features/payments/components/BuktiBayarCard'
 import { PengajuanCard } from '@/features/renewal/components/PengajuanCard'
 import { downloadInvoice } from './lib/invoiceDocument'
@@ -107,7 +108,7 @@ export function InvoiceDetailPage() {
   const [cancelReason, setCancelReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
-  const [atasNama, setAtasNama] = useState<BilledTo>('personal')
+  const [atasNama, setAtasNama] = useAtasNamaBawaan()
 
   // Manual payment form
   const [mpAmount, setMpAmount] = useState(0)

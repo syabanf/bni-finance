@@ -1427,6 +1427,8 @@ paths:
         - $ref: "#/components/parameters/LaporanFrom"
         - $ref: "#/components/parameters/LaporanTo"
         - $ref: "#/components/parameters/LaporanType"
+        - $ref: "#/components/parameters/MasaDari"
+        - $ref: "#/components/parameters/MasaSampai"
       responses:
         "200":
           description: Angka laporan
@@ -1446,6 +1448,8 @@ paths:
         - $ref: "#/components/parameters/LaporanFrom"
         - $ref: "#/components/parameters/LaporanTo"
         - $ref: "#/components/parameters/LaporanType"
+        - $ref: "#/components/parameters/MasaDari"
+        - $ref: "#/components/parameters/MasaSampai"
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
       responses:
@@ -1487,6 +1491,8 @@ paths:
             Saring seluruh angka invoice ke satu tipe. Kosong = semua.
             `renewalDue` tidak ikut tersaring karena menghitung keanggotaan.
           schema: { type: string, enum: [renewal, registration] }
+        - $ref: "#/components/parameters/MasaDari"
+        - $ref: "#/components/parameters/MasaSampai"
       responses:
         "200":
           description: Ringkasan
@@ -2583,7 +2589,10 @@ paths:
         **Diterima menerbitkan invoice** (masukan klien 30 November 2026): server
         membuat invoice renewal (nominal dari pengaturan biaya, masa keanggotaan
         melanjutkan invoice terakhir atau tanggal jatuh tempo member) lalu
-        mengirimnya lewat Paper.id atas nama pribadi. Hasilnya ada di `tagihan`.
+        mengirimnya lewat Paper.id dengan atas nama bawaan. Hasilnya ada di
+        `tagihan`. Pengaturan `renewal_invoice_otomatis` di app_settings memilih
+        `kirim` (bawaan), `draft` (dibuat tanpa dikirim), atau `mati` (tanpa
+        `tagihan`).
         Kegagalan membuat atau mengirim tidak menggagalkan jawaban: invoice yang
         gagal dikirim tetap draft, dan `tagihan.pesan` menyebut alasannya.
       parameters:
@@ -2630,6 +2639,7 @@ paths:
                       invoiceId: { type: string }
                       number: { type: string }
                       terkirim: { type: boolean }
+                      mode: { type: string, enum: [kirim, draft], description: "Pengaturan renewal_invoice_otomatis yang berlaku" }
                       pesan: { type: string }
         "400": { description: "answer tidak sah atau 'pending'" }
         "403": { description: Peran tidak boleh menjawab }
@@ -2745,6 +2755,8 @@ paths:
           schema: { type: string, enum: [pending, approved, rejected] }
         - { name: invoiceId, in: query, schema: { type: string, format: uuid } }
         - { name: chapterId, in: query, schema: { type: string } }
+        - $ref: "#/components/parameters/MasaDari"
+        - $ref: "#/components/parameters/MasaSampai"
         - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 200 } }
         - { name: offset, in: query, schema: { type: integer, default: 0 } }
       responses:
@@ -3461,6 +3473,18 @@ components:
       description: Token dari `POST /api/v1/auth/login`.
 
   parameters:
+    MasaDari:
+      name: periodFrom
+      in: query
+      description: >
+        Saringan periode renewal: awal masa keanggotaan invoice (period_start)
+        paling awal, inklusif. Format YYYY-MM-DD; format lain dijawab 400.
+      schema: { type: string, format: date }
+    MasaSampai:
+      name: periodTo
+      in: query
+      description: Awal masa keanggotaan invoice paling akhir, inklusif.
+      schema: { type: string, format: date }
     LaporanFrom:
       name: from
       in: query

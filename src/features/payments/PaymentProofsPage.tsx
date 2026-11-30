@@ -26,6 +26,7 @@ import { paymentMethodLabel } from '@/lib/paymentMethod'
 import { dalamRentang } from '@/lib/date'
 import { AksiBukti, BadgeBukti } from './components/AksiBukti'
 import { Saringan } from './components/Saringan'
+import { usePeriode } from '@/features/periode/usePeriode'
 
 const TABS: { value: ProofStatus; label: string }[] = [
   { value: 'pending', label: 'Menunggu verifikasi' },
@@ -47,7 +48,11 @@ export function PaymentProofsPage() {
   const [chapterId, setChapterId] = useState('all')
   const [dari, setDari] = useState('')
   const [sampai, setSampai] = useState('')
-  const daftar = useAsync(() => proofService.list(), [])
+  const periode = usePeriode()
+  const daftar = useAsync(
+    () => proofService.list({ periodFrom: periode.dari || undefined, periodTo: periode.sampai || undefined }),
+    [periode.dari, periode.sampai],
+  )
   const chapters = useAsync(() => chapterService.list().catch(() => []), [])
 
   // Pencarian dan chapter menyaring semua tab, jadi angka di tab ikut berubah.

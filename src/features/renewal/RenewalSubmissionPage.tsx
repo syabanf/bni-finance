@@ -24,6 +24,7 @@ import { useAsync } from '@/hooks/useAsync'
 import { usePaginasi } from '@/hooks/usePaginasi'
 import { chapterService, invoiceService } from '@/services'
 import { Saringan } from '@/features/payments/components/Saringan'
+import { usePeriode } from '@/features/periode/usePeriode'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { dalamRentang, todayISO } from '@/lib/date'
 
@@ -46,8 +47,10 @@ export function RenewalSubmissionPage() {
   const [dari, setDari] = useState('')
   const [sampai, setSampai] = useState('')
   const chapters = useAsync(() => chapterService.list().catch(() => []), [])
-  const belum = useAsync(() => invoiceService.list({ submission: 'pending' }), [])
-  const sudah = useAsync(() => invoiceService.list({ submission: 'done' }), [])
+  const periode = usePeriode()
+  const masa = { periodFrom: periode.dari || undefined, periodTo: periode.sampai || undefined }
+  const belum = useAsync(() => invoiceService.list({ submission: 'pending', ...masa }), [periode.dari, periode.sampai])
+  const sudah = useAsync(() => invoiceService.list({ submission: 'done', ...masa }), [periode.dari, periode.sampai])
   const aktif = tab === 'pending' ? belum : sudah
   const cocok = useMemo(() => {
     const q = cari.trim().toLowerCase()
