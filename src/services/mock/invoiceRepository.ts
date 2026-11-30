@@ -291,7 +291,8 @@ export const mockInvoiceRepository: InvoiceRepository = {
     return delay(invoice, 400)
   },
 
-  async send(id, billedTo = 'personal') {
+  async send(id, pilihan) {
+    const billedTo = pilihan ?? ((await getMockAppSetting('invoice_atas_nama_bawaan')) === 'company' ? 'company' : 'personal')
     const invoice = store.invoices.find((i) => i.id === id)
     if (!invoice) throw new Error('Invoice tidak ditemukan.')
     if (invoice.status !== 'draft') throw new Error('Hanya invoice draft yang bisa dikirim.')
@@ -492,6 +493,7 @@ export const mockInvoiceRepository: InvoiceRepository = {
   },
 
   async voidBulk(ids) {
+    const hapusPaperId = (await getMockAppSetting('void_hapus_paperid')) !== 'false'
     const baris = [...new Set(ids)].map((id) => {
       const inv = store.invoices.find((i) => i.id === id)
       if (!inv) return { invoiceId: id, berhasil: false, alasan: 'invoice tidak ditemukan' }
@@ -511,7 +513,11 @@ export const mockInvoiceRepository: InvoiceRepository = {
         newStatus: 'cancelled',
         actorId: 'admin-national',
         actorName: 'Admin Nasional',
-        notes: inv.paperIdInvoiceId ? 'Void, dokumen Paper.id dihapus' : 'Void',
+        notes: !inv.paperIdInvoiceId
+          ? 'Void'
+          : hapusPaperId
+            ? 'Void, dokumen Paper.id dihapus'
+            : 'Void, dokumen Paper.id tidak dihapus (dimatikan di Pengaturan)',
       })
       return { invoiceId: id, number: inv.number, berhasil: true }
     })

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/syabanf/bni-finance/backend/internal/dashboard"
 	"github.com/syabanf/bni-finance/backend/internal/domain"
 	"github.com/syabanf/bni-finance/backend/internal/httpx"
 
@@ -406,7 +407,7 @@ func (fakeReportStore) Detail(context.Context, domain.ReportFilter, int, int) ([
 
 type fakeDashboardStore struct{}
 
-func (fakeDashboardStore) Summary(_ context.Context, months int, _ domain.InvoiceType) (*domain.DashboardSummary, error) {
+func (fakeDashboardStore) Summary(_ context.Context, months int, _ dashboard.Saring) (*domain.DashboardSummary, error) {
 	monthly := make([]domain.MonthlyPoint, months)
 	for i := range monthly {
 		monthly[i] = domain.MonthlyPoint{Month: fmt.Sprintf("2026-%02d", i+1)}

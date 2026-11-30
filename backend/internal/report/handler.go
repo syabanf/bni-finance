@@ -20,9 +20,11 @@ func (h *Handler) Register(mux *http.ServeMux) {
 
 func filter(r *http.Request) domain.ReportFilter {
 	return domain.ReportFilter{
-		From: httpx.Query(r, "from"),
-		To:   httpx.Query(r, "to"),
-		Type: httpx.Query(r, "type"),
+		From:       httpx.Query(r, "from"),
+		To:         httpx.Query(r, "to"),
+		Type:       httpx.Query(r, "type"),
+		PeriodFrom: httpx.Query(r, "periodFrom"),
+		PeriodTo:   httpx.Query(r, "periodTo"),
 	}
 }
 

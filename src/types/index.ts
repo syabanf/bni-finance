@@ -403,6 +403,9 @@ export interface ReportFilters {
   from?: string
   to?: string
   type?: InvoiceType | 'all'
+  /** Awal masa keanggotaan invoice, untuk saringan periode renewal. */
+  periodFrom?: string
+  periodTo?: string
   limit?: number
   offset?: number
 }
@@ -580,6 +583,8 @@ export interface HasilTagih {
   invoiceId?: string
   number?: string
   terkirim: boolean
+  /** Pengaturan yang berlaku: langsung kirim, atau draft saja. */
+  mode: 'kirim' | 'draft'
   pesan?: string
 }
 

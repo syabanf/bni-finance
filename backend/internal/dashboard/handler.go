@@ -13,7 +13,7 @@ import (
 )
 
 type Store interface {
-	Summary(ctx context.Context, months int, tipe domain.InvoiceType) (*domain.DashboardSummary, error)
+	Summary(ctx context.Context, months int, sr Saring) (*domain.DashboardSummary, error)
 }
 
 var _ Store = (*Repository)(nil)
@@ -51,18 +51,19 @@ const ttlRingkasan = 15 * time.Second
 //
 // Kuncinya memuat lingkup pengguna. Tanpa itu angka nasional milik admin yang
 // tersimpan lebih dulu akan disajikan ke ST.
-func (s *Service) Summary(ctx context.Context, months int, tipe domain.InvoiceType) (*domain.DashboardSummary, error) {
+func (s *Service) Summary(ctx context.Context, months int, sr Saring) (*domain.DashboardSummary, error) {
 	lim := scope.Chapter(ctx)
 	if s.cache == nil || lim.Buntu {
-		return s.repo.Summary(ctx, months, tipe)
+		return s.repo.Summary(ctx, months, sr)
 	}
 	lingkup := "semua"
 	if lim.Terbatas {
 		lingkup = "chapter=" + lim.ChapterID
 	}
-	key := fmt.Sprintf("dashboard:%d:%s:%d:%q", s.cache.Generasi(ctx, kunciGenerasi), lingkup, months, tipe)
+	key := fmt.Sprintf("dashboard:%d:%s:%d:%q:%s:%s", s.cache.Generasi(ctx, kunciGenerasi), lingkup, months,
+		sr.Tipe, sr.Dari, sr.Sampai)
 	return cache.Ingat(ctx, s.cache, key, ttlRingkasan, func() (*domain.DashboardSummary, error) {
-		return s.repo.Summary(ctx, months, tipe)
+		return s.repo.Summary(ctx, months, sr)
 	})
 }
 
@@ -91,7 +92,12 @@ func (h *Handler) summary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sum, err := h.svc.Summary(r.Context(), months, tipe)
+	sr := Saring{Tipe: tipe, Dari: httpx.Query(r, "periodFrom"), Sampai: httpx.Query(r, "periodTo")}
+	if !domain.TanggalSah(sr.Dari, sr.Sampai) {
+		httpx.Fail(w, httpx.BadRequest("periodFrom dan periodTo harus berformat YYYY-MM-DD"))
+		return
+	}
+	sum, err := h.svc.Summary(r.Context(), months, sr)
 	if err != nil {
 		httpx.Fail(w, err)
 		return

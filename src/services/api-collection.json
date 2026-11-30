@@ -1197,6 +1197,20 @@
           "description": ""
         },
         {
+          "name": "periodFrom",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Saringan periode renewal: awal masa keanggotaan invoice (period_start) paling awal, inklusif. Format YYYY-MM-DD; format lain dijawab 400."
+        },
+        {
+          "name": "periodTo",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Awal masa keanggotaan invoice paling akhir, inklusif."
+        },
+        {
           "name": "limit",
           "in": "query",
           "required": false,
@@ -2448,7 +2462,7 @@
       "path": "/api/v1/renewal-requests/{id}",
       "tag": "Member",
       "summary": "MC menjawab konfirmasi renewal",
-      "description": "**MC dan admin saja.** ST tidak boleh menjawab — ia yang menanyakan,\njadi membiarkannya menjawab sendiri membuat konfirmasinya tidak berarti\napa-apa: ia hanya mencatat dugaannya sendiri sebagai jawaban orang lain.\n\nMC dari chapter lain dijawab **404**, bukan 403 — \"tidak boleh\"\nmengonfirmasi bahwa permintaannya ada.\n\n`pending` **ditolak** sebagai jawaban: itu keadaan awal, bukan jawaban.\n\n**Diterima menerbitkan invoice** (masukan klien 30 November 2026): server\nmembuat invoice renewal (nominal dari pengaturan biaya, masa keanggotaan\nmelanjutkan invoice terakhir atau tanggal jatuh tempo member) lalu\nmengirimnya lewat Paper.id atas nama pribadi. Hasilnya ada di `tagihan`.\nKegagalan membuat atau mengirim tidak menggagalkan jawaban: invoice yang\ngagal dikirim tetap draft, dan `tagihan.pesan` menyebut alasannya.\n",
+      "description": "**MC dan admin saja.** ST tidak boleh menjawab — ia yang menanyakan,\njadi membiarkannya menjawab sendiri membuat konfirmasinya tidak berarti\napa-apa: ia hanya mencatat dugaannya sendiri sebagai jawaban orang lain.\n\nMC dari chapter lain dijawab **404**, bukan 403 — \"tidak boleh\"\nmengonfirmasi bahwa permintaannya ada.\n\n`pending` **ditolak** sebagai jawaban: itu keadaan awal, bukan jawaban.\n\n**Diterima menerbitkan invoice** (masukan klien 30 November 2026): server\nmembuat invoice renewal (nominal dari pengaturan biaya, masa keanggotaan\nmelanjutkan invoice terakhir atau tanggal jatuh tempo member) lalu\nmengirimnya lewat Paper.id dengan atas nama bawaan. Hasilnya ada di\n`tagihan`. Pengaturan `renewal_invoice_otomatis` di app_settings memilih\n`kirim` (bawaan), `draft` (dibuat tanpa dikirim), atau `mati` (tanpa\n`tagihan`).\nKegagalan membuat atau mengirim tidak menggagalkan jawaban: invoice yang\ngagal dikirim tetap draft, dan `tagihan.pesan` menyebut alasannya.\n",
       "params": [
         {
           "name": "id",
@@ -2922,6 +2936,20 @@
             "registration"
           ],
           "description": "Saring seluruh angka invoice ke satu tipe. Kosong = semua."
+        },
+        {
+          "name": "periodFrom",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Saringan periode renewal: awal masa keanggotaan invoice (period_start) paling awal, inklusif. Format YYYY-MM-DD; format lain dijawab 400."
+        },
+        {
+          "name": "periodTo",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Awal masa keanggotaan invoice paling akhir, inklusif."
         }
       ],
       "bodyRequired": false,
@@ -2961,6 +2989,20 @@
             "renewal"
           ],
           "description": "Saring ke satu tipe invoice. Pembayaran ikut tersaring lewat tipe invoicenya."
+        },
+        {
+          "name": "periodFrom",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Saringan periode renewal: awal masa keanggotaan invoice (period_start) paling awal, inklusif. Format YYYY-MM-DD; format lain dijawab 400."
+        },
+        {
+          "name": "periodTo",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Awal masa keanggotaan invoice paling akhir, inklusif."
         },
         {
           "name": "limit",
@@ -3044,6 +3086,20 @@
             "renewal"
           ],
           "description": "Saring ke satu tipe invoice. Pembayaran ikut tersaring lewat tipe invoicenya."
+        },
+        {
+          "name": "periodFrom",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Saringan periode renewal: awal masa keanggotaan invoice (period_start) paling awal, inklusif. Format YYYY-MM-DD; format lain dijawab 400."
+        },
+        {
+          "name": "periodTo",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Awal masa keanggotaan invoice paling akhir, inklusif."
         }
       ],
       "bodyRequired": false,

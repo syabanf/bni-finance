@@ -38,6 +38,8 @@ import { makeExportHandlers } from '@/lib/exporters'
 import { useTampilan } from '@/hooks/useTampilan'
 import { cn } from '@/lib/cn'
 import { useHalamanServer, useTertunda } from '@/hooks/useHalamanServer'
+import { PilihPeriode } from '@/features/periode/PilihPeriode'
+import { usePeriode } from '@/features/periode/usePeriode'
 
 /** Kelengkapan kontak — menentukan siapa yang bisa dijangkau Paper.id. */
 type ContactFilter = 'all' | 'no-phone' | 'no-email' | 'no-contact'
@@ -104,6 +106,11 @@ export function MemberListPage() {
   // lalu disaring di sini, jadi member ke-201 tidak pernah tampil dan hitungan
   // di kartu berhenti tumbuh di angka itu.
   const searchTertunda = useTertunda(search)
+  // Periode renewal menyaring jatuh tempo keanggotaan, digabung dengan
+  // rentang jatuh tempo yang diketik: yang berlaku adalah irisan keduanya.
+  const periode = usePeriode()
+  const dariEfektif = [dueFrom, periode.dari].filter(Boolean).sort().pop() ?? ''
+  const sampaiEfektif = [dueTo, periode.sampai].filter(Boolean).sort()[0] ?? ''
   const filterAktif = useMemo<MemberFilters>(
     () => ({
       search: searchTertunda,
@@ -112,11 +119,11 @@ export function MemberListPage() {
       kelompok: keanggotaan,
       kontak: contact,
       punyaJatuhTempo: hideNoDueDate,
-      dueFrom,
-      dueTo,
+      dueFrom: dariEfektif,
+      dueTo: sampaiEfektif,
       summary: true,
     }),
-    [searchTertunda, chapterId, memberStatus, keanggotaan, contact, hideNoDueDate, dueFrom, dueTo],
+    [searchTertunda, chapterId, memberStatus, keanggotaan, contact, hideNoDueDate, dariEfektif, sampaiEfektif],
   )
   const { halaman, loading, error, reload, paginasi } = useHalamanServer(
     (f: MemberFilters) => memberService.listPaged(f),
@@ -326,6 +333,7 @@ export function MemberListPage() {
                 </option>
               ))}
             </Select>
+            <PilihPeriode value={periode.id ?? ''} daftar={periode.daftar} onChange={periode.pilih} />
             {/* Filter jatuh tempo (rentang tanggal renewal) */}
             <DateRangeFilter
               label="Jatuh tempo"

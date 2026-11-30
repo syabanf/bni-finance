@@ -46,6 +46,11 @@ Butir berstatus `selesai` masuk lewat [PR #120](https://github.com/syabanf/bni-f
 | F-24 | Invoice atas nama PT atau perseorangan, dipilih saat kirim, bawaan pribadi | `selesai` |
 | F-25 | Nominal dirinci sesuai lembar rincian Bu Noni | `sudah ada` |
 
+Tambahan pada hari yang sama: klien meminta setiap fitur ini punya pengaturan, halaman
+Pengaturan dipisah per tab, filter periode di semua halaman, rincian biaya disusun seperti
+lembar Bu Noni, dan Laporan yang lebih lengkap. Semuanya masuk lewat PR berikutnya; lihat
+bagian "Pengaturan alur renewal dan saringan periode" di `docs/OVERVIEW.md`.
+
 **F-13. Dropdown chapter dan bidang usaha.** `selesai`
 
 Chapter sudah berupa dropdown dari master data chapter. Bidang usaha sekarang juga dropdown,

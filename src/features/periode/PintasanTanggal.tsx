@@ -1,42 +1,5 @@
 import { Select } from '@/components/ui'
-import { useAsync } from '@/hooks/useAsync'
-import { periodService } from '@/services'
 import { todayISO } from '@/lib/date'
-
-export interface RentangPeriode {
-  id: string
-  dari: string
-  sampai: string
-}
-
-export const TANPA_PERIODE: RentangPeriode = { id: '', dari: '', sampai: '' }
-
-/**
- * Pilihan periode renewal dari master data yang sama dengan Konfirmasi
- * Renewal. Server menyaring invoice yang awal masa keanggotaannya jatuh di
- * dalam rentang periode itu.
- */
-export function PilihPeriode({ value, onChange }: { value: string; onChange: (p: RentangPeriode) => void }) {
-  const periode = useAsync(() => periodService.list().catch(() => []), [])
-  return (
-    <Select
-      value={value}
-      onChange={(e) => {
-        const p = periode.data?.find((x) => x.id === e.target.value)
-        onChange(p ? { id: p.id, dari: p.startDate, sampai: p.endDate } : TANPA_PERIODE)
-      }}
-      className="w-full sm:w-48"
-      aria-label="Periode renewal"
-    >
-      <option value="">Semua periode</option>
-      {(periode.data ?? []).map((p) => (
-        <option key={p.id} value={p.id}>
-          {p.name}
-        </option>
-      ))}
-    </Select>
-  )
-}
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`

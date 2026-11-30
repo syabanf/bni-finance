@@ -26,7 +26,13 @@ export const mockDashboardRepository: DashboardRepository = {
     const prevMonth = monthKey(prev.toISOString())
 
     // Saringan tipe berlaku untuk seluruh angka invoice, seperti di server.
-    const all = params?.type ? store.invoices.filter((i) => i.type === params.type) : store.invoices
+    // Periode renewal memakai awal masa keanggotaan invoice, sama dengan server.
+    const all = store.invoices.filter(
+      (i) =>
+        (!params?.type || i.type === params.type) &&
+        (!params?.periodFrom || i.periodStart >= params.periodFrom) &&
+        (!params?.periodTo || i.periodStart <= params.periodTo),
+    )
     const active = all.filter((i) => i.status !== 'cancelled')
     const issuedThis = active.filter((i) => monthKey(i.dueDate) === thisMonth)
     const issuedPrev = active.filter((i) => monthKey(i.dueDate) === prevMonth)

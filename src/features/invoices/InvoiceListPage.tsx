@@ -2,7 +2,6 @@ import { useMemo, useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Ban, FileText, Plus, Search, Send, X } from 'lucide-react'
 import type {
-  BilledTo,
   Chapter,
   InvoicePage,
   InvoiceStatus,
@@ -31,7 +30,10 @@ import { useCan } from '@/features/auth/usePermission'
 import { chapterService, invoiceService } from '@/services'
 import { InvoiceTable } from './components/InvoiceTable'
 import { PilihAtasNama } from './components/PilihAtasNama'
-import { PilihPeriode, PintasanTanggal, TANPA_PERIODE, type RentangPeriode } from './components/SaringPeriode'
+import { useAtasNamaBawaan } from './components/useAtasNamaBawaan'
+import { PilihPeriode } from '@/features/periode/PilihPeriode'
+import { PintasanTanggal } from '@/features/periode/PintasanTanggal'
+import { usePeriode } from '@/features/periode/usePeriode'
 import { cn } from '@/lib/cn'
 import { formatCurrency, formatCurrencyCompact, formatDate, formatDateTime } from '@/lib/format'
 import { INVOICE_STATUS_LABEL } from '@/lib/status'
@@ -122,8 +124,8 @@ export function InvoiceListPage() {
   const [voidBuka, setVoidBuka] = useState(false)
   const [membatalkan, setMembatalkan] = useState(false)
   const [kirimBuka, setKirimBuka] = useState(false)
-  const [atasNama, setAtasNama] = useState<BilledTo>('personal')
-  const [periode, setPeriode] = useState<RentangPeriode>(TANPA_PERIODE)
+  const [atasNama, setAtasNama] = useAtasNamaBawaan()
+  const periode = usePeriode()
   const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null)
   const [page, setPage] = useState(1)
   const PAGE_SIZE = 25
@@ -157,7 +159,7 @@ export function InvoiceListPage() {
       periodFrom: periode.dari,
       periodTo: periode.sampai,
     }),
-    [status, type, chapterId, searchTertunda, aging, dueFrom, dueTo, issuedFrom, issuedTo, periode],
+    [status, type, chapterId, searchTertunda, aging, dueFrom, dueTo, issuedFrom, issuedTo, periode.dari, periode.sampai],
   )
 
   // Filter berubah, halaman kembali ke satu. Tanpa ini, menyaring dari 300 baris
@@ -634,7 +636,7 @@ export function InvoiceListPage() {
               ))}
             </Select>
             {/* Umur tunggakan (aging) */}
-            <PilihPeriode value={periode.id} onChange={setPeriode} />
+            <PilihPeriode value={periode.id ?? ''} daftar={periode.daftar} onChange={periode.pilih} />
             <Select
               value={aging}
               onChange={(e) => setAging(e.target.value as Aging)}

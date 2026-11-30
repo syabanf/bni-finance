@@ -31,6 +31,8 @@ import { dashboardService, invoiceService } from '@/services'
 import { formatCurrency, formatCurrencyCompact } from '@/lib/format'
 import { InvoiceTable } from '@/features/invoices/components/InvoiceTable'
 import { InvoiceTypeFilter, type InvoiceTypeFilterValue } from '@/features/invoices/components/InvoiceTypeFilter'
+import { PilihPeriode } from '@/features/periode/PilihPeriode'
+import { usePeriode } from '@/features/periode/usePeriode'
 import { INVOICE_STATUS_COLOR, INVOICE_STATUS_LABEL } from '@/lib/status'
 import { cn } from '@/lib/cn'
 import { usePaginasi } from '@/hooks/usePaginasi'
@@ -154,10 +156,19 @@ function ChapterStatsCard({ stats }: { stats: ChapterStat[] }) {
 export function DashboardPage() {
   const navigate = useNavigate()
   const [tipe, setTipe] = useState<InvoiceTypeFilterValue>('all')
-  const tipeQuery = tipe === 'all' ? '' : `type=${tipe}`
+  const periode = usePeriode()
+  // Tautan ke daftar invoice membawa tipe dan periode yang sama.
+  const tipeQuery = [tipe === 'all' ? '' : `type=${tipe}`, periode.id ? `periode=${periode.id}` : '']
+    .filter(Boolean)
+    .join('&')
   const { data: summary, loading, error, reload } = useAsync<DashboardSummary>(
-    () => dashboardService.summary(tipe === 'all' ? undefined : { type: tipe }),
-    [tipe],
+    () =>
+      dashboardService.summary({
+        type: tipe === 'all' ? undefined : tipe,
+        periodFrom: periode.dari || undefined,
+        periodTo: periode.sampai || undefined,
+      }),
+    [tipe, periode.dari, periode.sampai],
   )
   // Enam invoice terbaru saja. Sebelumnya seluruh daftar invoice ditarik lalu
   // lima dari enam ratus barisnya dibuang di sini.
@@ -223,8 +234,18 @@ export function DashboardPage() {
       {/* Saringan tipe: berlaku untuk kartu, statistik chapter, donat, dan tren. */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <InvoiceTypeFilter value={tipe} onChange={setTipe} />
-        {tipe !== 'all' && (
-          <span className="text-xs text-ink-400">Angka di bawah hanya invoice {tipe === 'renewal' ? 'renewal' : 'pendaftaran'}.</span>
+        <PilihPeriode value={periode.id ?? ''} daftar={periode.daftar} onChange={periode.pilih} />
+        {(tipe !== 'all' || periode.terpilih) && (
+          <span className="text-xs text-ink-400">
+            {[
+              'Angka di bawah hanya invoice',
+              tipe === 'renewal' ? 'renewal' : tipe === 'registration' ? 'pendaftaran' : null,
+              periode.terpilih ? `dengan masa keanggotaan mulai di ${periode.terpilih.name}` : null,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            .
+          </span>
         )}
       </div>
 

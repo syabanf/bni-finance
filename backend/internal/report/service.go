@@ -37,7 +37,7 @@ func (s *Service) Detail(ctx context.Context, f domain.ReportFilter, limit, offs
 // validasi menolak tanggal dan tipe yang salah bentuk dengan 400. Tanpa ini
 // Postgres yang menolaknya, dan pemanggil hanya melihat 500.
 func validasi(f domain.ReportFilter) error {
-	for nama, v := range map[string]string{"from": f.From, "to": f.To} {
+	for nama, v := range map[string]string{"from": f.From, "to": f.To, "periodFrom": f.PeriodFrom, "periodTo": f.PeriodTo} {
 		if v == "" {
 			continue
 		}

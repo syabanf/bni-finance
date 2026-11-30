@@ -489,6 +489,26 @@ Klien menetapkan alur ini pada 24 November 2026, lalu mengubah langkah 3 dan 4 p
   memilihnya saat mengirim, bawaannya pribadi, dan pengingat memakai pilihan yang sama.
   Nama perusahaan diambil dari `members.company`.
 
+### Pengaturan alur renewal dan saringan periode
+
+Pengaturan dipisah per tab (`/settings?tab=`): Biaya, Alur Renewal, Invoice & Paper.id,
+Pengingat & Denda, dan Master Data (periode renewal dan bidang usaha).
+
+| Kunci app_settings | Nilai | Bawaan |
+| --- | --- | --- |
+| `renewal_invoice_otomatis` | `kirim`, `draft`, `mati` | `kirim` |
+| `invoice_atas_nama_bawaan` | `personal`, `company` | `personal` |
+| `void_hapus_paperid` | `true`, `false` | `true` |
+
+Saringan periode renewal ada di Dashboard, Laporan, Semua Invoice, Pembayaran, Bukti Bayar,
+Pengajuan BNI Global, Member, Lama Keanggotaan, dan Konfirmasi Renewal. Komponennya di
+`src/features/periode/`, dan `usePeriode` menyimpan pilihannya di `?periode=` serta
+sessionStorage supaya sama di semua halaman. Invoice dan pembayaran disaring menurut awal masa
+keanggotaan (`periodFrom`, `periodTo`), sedangkan member menurut tanggal jatuh temponya.
+
+Halaman Laporan punya tab Keuangan, Renewal (dulu halaman Laporan Renewal), dan Operasional
+(status invoice, umur piutang, bukti bayar, pengajuan BNI Global).
+
 ### Master data bidang usaha
 
 `business_fields` berisi pilihan bidang usaha untuk formulir member, dikelola admin di

@@ -14,7 +14,14 @@ export const apiProofRepository: ProofRepository = {
     const semua: PaymentProof[] = []
     for (;;) {
       const res = await api.get<ListResponse<PaymentProof>>(
-        `/payment-proofs${query({ status: params?.status, invoiceId: params?.invoiceId, limit: 200, offset: semua.length })}`,
+        `/payment-proofs${query({
+          status: params?.status,
+          invoiceId: params?.invoiceId,
+          periodFrom: params?.periodFrom || undefined,
+          periodTo: params?.periodTo || undefined,
+          limit: 200,
+          offset: semua.length,
+        })}`,
       )
       semua.push(...res.data)
       if (res.data.length === 0 || semua.length >= res.meta.total) return semua.map(tampilkan)

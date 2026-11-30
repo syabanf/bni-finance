@@ -30,6 +30,7 @@ import type { HasilEmailMC } from '@/services/types'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useCan } from '@/features/auth/usePermission'
 import { TAHAP, TahapBadge } from './components/TahapBadge'
+import { usePeriode } from '@/features/periode/usePeriode'
 import { KelolaPeriode } from './components/KelolaPeriode'
 import { periodeAwal } from '@/lib/periode'
 import { formatDate } from '@/lib/format'
@@ -71,7 +72,17 @@ export function RenewalPage() {
   const { user } = useAuth()
   // Email ke MC menautkan ?periode=, supaya halaman membuka periode yang ditanyakan.
   const [params] = useSearchParams()
-  const [period, setPeriod] = useState(params.get('periode') ?? '')
+  // Periode yang sama dengan halaman lain (usePeriode). "Semua periode" di
+  // halaman lain berarti SEMUA_PERIODE di sini; belum pernah dipilih berarti
+  // periode berjalan.
+  const bersama = usePeriode()
+  const [period, setPeriodLokal] = useState(
+    params.get('periode') ?? (bersama.id === '' ? SEMUA_PERIODE : (bersama.id ?? '')),
+  )
+  const setPeriod = (id: string) => {
+    setPeriodLokal(id)
+    bersama.pilih(id === SEMUA_PERIODE ? '' : id)
+  }
   // Tautan ke halaman ini boleh membawa ?tahap= untuk membuka satu status.
   const [tahap, setTahap] = useState<RenewalStage | 'all'>((params.get('tahap') as RenewalStage | null) ?? 'all')
   // Daftar periode datang dari master data yang dikelola admin. Tanpa tautan,
@@ -80,7 +91,8 @@ export function RenewalPage() {
   const [kelolaPeriode, setKelolaPeriode] = useState(false)
   const bolehKelolaPeriode = useCan('settings:manage')
   useEffect(() => {
-    if (!period && periode.data) setPeriod(periodeAwal(periode.data) ?? '')
+    // Bawaan halaman ini saja: tidak ditulis ke pilihan bersama.
+    if (!period && periode.data) setPeriodLokal(periodeAwal(periode.data) ?? '')
   }, [period, periode.data])
   const periodeIni = periode.data?.find((p) => p.id === period)
   const [chapterFilter, setChapterFilter] = useState('all')
@@ -187,6 +199,7 @@ export function RenewalPage() {
     setMassalSibuk(true)
     let berhasil = 0
     let terkirim = 0
+    let draft = 0
     const gagal: string[] = []
     const belumTerkirim: string[] = []
     // Satu per satu, dan SATU KEGAGALAN TIDAK MEMBATALKAN SISANYA. Melempar di
@@ -197,6 +210,7 @@ export function RenewalPage() {
         const hasil = await renewalService.answer(r.id, answer)
         berhasil += 1
         if (hasil.tagihan?.terkirim) terkirim += 1
+        else if (hasil.tagihan?.mode === 'draft' && hasil.tagihan.invoiceId) draft += 1
         else if (hasil.tagihan) belumTerkirim.push(r.memberName ?? r.memberId)
       } catch {
         gagal.push(r.memberName ?? r.memberId)
@@ -210,6 +224,7 @@ export function RenewalPage() {
       [
         `${berhasil} konfirmasi diperbarui`,
         terkirim > 0 ? `${terkirim} invoice terkirim` : null,
+        draft > 0 ? `${draft} invoice dibuat sebagai draft` : null,
         belumTerkirim.length > 0 ? `invoice ${daftarNama(belumTerkirim)} belum terkirim, cek di halaman invoice` : null,
         gagal.length > 0 ? `${gagal.length} gagal: ${daftarNama(gagal)}` : null,
       ]
@@ -240,7 +255,9 @@ export function RenewalPage() {
       const { tagihan } = await renewalService.answer(r.id, answer)
       // Jawaban Diterima menerbitkan invoice. Pesan server dipakai apa adanya
       // bila invoicenya gagal dibuat atau dikirim, supaya MC tahu sebabnya.
-      if (tagihan && !tagihan.terkirim) {
+      if (tagihan?.mode === 'draft' && tagihan.invoiceId) {
+        toast(`${r.memberName ?? r.memberId}: Diterima, invoice ${tagihan.number} dibuat sebagai draft.`)
+      } else if (tagihan && !tagihan.terkirim) {
         toast(`${r.memberName ?? r.memberId}: Diterima, tetapi ${tagihan.pesan ?? 'invoice belum terkirim'}.`, 'error')
       } else {
         toast(

@@ -73,11 +73,22 @@ type HasilTagih struct {
 	InvoiceID string `json:"invoiceId,omitempty"`
 	Number    string `json:"number,omitempty"`
 	Terkirim  bool   `json:"terkirim"`
-	Pesan     string `json:"pesan,omitempty"`
+	// Mode adalah pengaturan yang berlaku: "kirim" atau "draft".
+	Mode  string `json:"mode"`
+	Pesan string `json:"pesan,omitempty"`
 }
 
-// Penagih menerbitkan dan mengirim invoice renewal seorang member.
-type Penagih func(ctx context.Context, memberID string) HasilTagih
+// Penagih menerbitkan dan mengirim invoice renewal seorang member. Nil berarti
+// invoice otomatis dimatikan di Pengaturan.
+type Penagih func(ctx context.Context, memberID string) *HasilTagih
+
+// Pengaturan invoice otomatis saat MC menerima.
+const (
+	SetelanInvoiceOtomatis = "renewal_invoice_otomatis"
+	OtomatisKirim          = "kirim" // bawaan: buat lalu kirim lewat Paper.id
+	OtomatisDraft          = "draft" // buat draft saja, admin yang mengirim
+	OtomatisMati           = "mati"  // tidak membuat apa pun
+)
 
 // batasTagih membatasi pembuatan dan pengiriman satu invoice ke Paper.id.
 const batasTagih = 45 * time.Second
@@ -86,12 +97,25 @@ const batasTagih = 45 * time.Second
 // nama pribadi member. Invoice yang gagal dikirim tetap tersimpan sebagai
 // draft, dan alasannya sampai ke MC.
 func PenagihDari(inv *invoice.Service, paper *paperid.Service) Penagih {
-	return func(ctx context.Context, memberID string) HasilTagih {
+	return func(ctx context.Context, memberID string) *HasilTagih {
+		mode := paper.Setelan(ctx, SetelanInvoiceOtomatis)
+		switch mode {
+		case OtomatisMati:
+			return nil
+		case OtomatisDraft:
+		default:
+			mode = OtomatisKirim
+		}
 		baru, err := inv.TerbitkanRenewal(ctx, memberID)
 		if err != nil {
-			return HasilTagih{Pesan: "invoice tidak dibuat: " + err.Error()}
+			return &HasilTagih{Mode: mode, Pesan: "invoice tidak dibuat: " + err.Error()}
 		}
-		h := HasilTagih{InvoiceID: baru.ID, Number: baru.Number}
+		h := &HasilTagih{InvoiceID: baru.ID, Number: baru.Number, Mode: mode}
+		if mode == OtomatisDraft {
+			h.Pesan = "invoice " + baru.Number + " dibuat sebagai draft; admin yang mengirimnya"
+			return h
+		}
+		// Atas nama mengikuti pengaturan bawaan.
 		if _, err := paper.Send(ctx, baru.ID, paperid.SendOptions{}); err != nil {
 			h.Pesan = "invoice " + baru.Number + " tersimpan sebagai draft, belum terkirim: " + err.Error()
 			return h
@@ -293,7 +317,7 @@ func (s *Service) Jawab(ctx context.Context, id string, in domain.AnswerRenewalI
 	if r2, err := s.repo.GetByID(ctx, id); err == nil {
 		r = r2
 	}
-	return &HasilJawab{RenewalRequest: r, Tagihan: &tagihan}, nil
+	return &HasilJawab{RenewalRequest: r, Tagihan: tagihan}, nil
 }
 
 // Laporan merangkum konfirmasi renewal per periode (semua periode) dan per

@@ -19,7 +19,7 @@ type storePalsu struct {
 	tanya int
 }
 
-func (s *storePalsu) Summary(ctx context.Context, _ int, _ domain.InvoiceType) (*domain.DashboardSummary, error) {
+func (s *storePalsu) Summary(ctx context.Context, _ int, _ Saring) (*domain.DashboardSummary, error) {
 	s.tanya++
 	jumlah := 100
 	if scope.Chapter(ctx).Terbatas {
@@ -53,15 +53,15 @@ func TestCacheRingkasanDipisahPerLingkup(t *testing.T) {
 	admin := scope.WithoutLimit(context.Background())
 	st := scope.WithChapter(context.Background(), "ch-b")
 
-	if s, err := svc.Summary(admin, 6, ""); err != nil || s.Total.Count != 100 {
+	if s, err := svc.Summary(admin, 6, Saring{}); err != nil || s.Total.Count != 100 {
 		t.Fatalf("admin: %v, jumlah %d", err, s.Total.Count)
 	}
-	if s, err := svc.Summary(st, 6, ""); err != nil || s.Total.Count != 7 {
+	if s, err := svc.Summary(st, 6, Saring{}); err != nil || s.Total.Count != 7 {
 		t.Fatalf("ST mendapat jumlah %d, ingin 7 (angka chapternya sendiri)", s.Total.Count)
 	}
 	// Panggilan kedua dari masing-masing dijawab cache.
-	_, _ = svc.Summary(admin, 6, "")
-	_, _ = svc.Summary(st, 6, "")
+	_, _ = svc.Summary(admin, 6, Saring{})
+	_, _ = svc.Summary(st, 6, Saring{})
 	if store.tanya != 2 {
 		t.Errorf("repository ditanya %d kali, ingin 2", store.tanya)
 	}
@@ -73,16 +73,16 @@ func TestCacheRingkasanGugurSetelahTulis(t *testing.T) {
 	svc, store := layananLive(t)
 	admin := scope.WithoutLimit(context.Background())
 
-	_, _ = svc.Summary(admin, 6, "")
-	_, _ = svc.Summary(admin, 6, domain.TypeRenewal)
-	_, _ = svc.Summary(admin, 12, "")
+	_, _ = svc.Summary(admin, 6, Saring{})
+	_, _ = svc.Summary(admin, 6, Saring{Tipe: domain.TypeRenewal})
+	_, _ = svc.Summary(admin, 12, Saring{})
 	if store.tanya != 3 {
 		t.Fatalf("tiga variasi seharusnya tiga kali bertanya, dapat %d", store.tanya)
 	}
 
 	svc.Kedaluwarsakan(admin)
-	_, _ = svc.Summary(admin, 6, "")
-	_, _ = svc.Summary(admin, 6, domain.TypeRenewal)
+	_, _ = svc.Summary(admin, 6, Saring{})
+	_, _ = svc.Summary(admin, 6, Saring{Tipe: domain.TypeRenewal})
 	if store.tanya != 5 {
 		t.Errorf("setelah digugurkan repository ditanya %d kali, ingin 5", store.tanya)
 	}
@@ -94,7 +94,7 @@ func TestRingkasanTanpaCache(t *testing.T) {
 	svc := NewService(store)
 	svc.Kedaluwarsakan(context.Background())
 	for i := 0; i < 2; i++ {
-		if _, err := svc.Summary(scope.WithoutLimit(context.Background()), 6, ""); err != nil {
+		if _, err := svc.Summary(scope.WithoutLimit(context.Background()), 6, Saring{}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CalendarPlus, Pencil, Trash2, Wand2 } from 'lucide-react'
 import type { RenewalPeriod } from '@/types'
-import { Badge, Button, Field, Input, Modal, useToast } from '@/components/ui'
+import { Badge, Button, Card, CardBody, CardHeader, Field, Input, Modal, useToast } from '@/components/ui'
 import { periodService } from '@/services'
 import { formatDate } from '@/lib/format'
 import { hariIni, namaDariRentang, periodeBeririsan, rentangBerikutnya } from '@/lib/periode'
@@ -39,9 +39,12 @@ export function KelolaPeriode({
   onClose,
   periode,
   onBerubah,
+  sebagaiHalaman = false,
 }: {
   open: boolean
   onClose: () => void
+  /** Tampil sebagai kartu di halaman Pengaturan, bukan modal. */
+  sebagaiHalaman?: boolean
   periode: RenewalPeriod[]
   /** Dipanggil sesudah tiap perubahan. `pilih` adalah periode yang baru dibuat. */
   onBerubah: (pilih?: string) => void
@@ -135,14 +138,10 @@ export function KelolaPeriode({
     }
   }
 
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      size="lg"
-      title="Kelola Periode"
-      description="Periode yang bisa dipilih di Konfirmasi Renewal. Berlaku untuk semua chapter."
-    >
+  const judul = 'Periode renewal'
+  const keterangan = 'Periode yang bisa dipilih di Konfirmasi Renewal dan saringan periode. Berlaku untuk semua chapter.'
+  const isi = (
+    <>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -322,6 +321,17 @@ export function KelolaPeriode({
           dasar invoice renewal. Namanya dan tanggalnya tetap bisa diubah.
         </p>
       </div>
+    </>
+  )
+
+  return sebagaiHalaman ? (
+    <Card>
+      <CardHeader title={judul} subtitle={keterangan} />
+      <CardBody>{isi}</CardBody>
+    </Card>
+  ) : (
+    <Modal open={open} onClose={onClose} size="lg" title="Kelola Periode" description={keterangan}>
+      {isi}
     </Modal>
   )
 }

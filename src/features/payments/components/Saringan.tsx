@@ -1,5 +1,7 @@
 import { Search } from 'lucide-react'
 import { DateRangeFilter, Input, Select } from '@/components/ui'
+import { PilihPeriode } from '@/features/periode/PilihPeriode'
+import { usePeriode } from '@/features/periode/usePeriode'
 
 export interface RentangTanggal {
   label: string
@@ -9,7 +11,11 @@ export interface RentangTanggal {
   onSampai: (v: string) => void
 }
 
-/** Pencarian nomor invoice atau nama member, saring chapter, dan rentang tanggal. */
+/**
+ * Pencarian nomor invoice atau nama member, saring chapter, periode renewal,
+ * dan rentang tanggal. Periode dibaca dari usePeriode, jadi pilihannya sama
+ * dengan halaman lain.
+ */
 export function Saringan({
   cari,
   onCari,
@@ -47,6 +53,7 @@ export function Saringan({
           </option>
         ))}
       </Select>
+      <PilihPeriodeBersama />
       <DateRangeFilter
         label={tanggal.label}
         from={tanggal.dari}
@@ -60,4 +67,9 @@ export function Saringan({
       />
     </div>
   )
+}
+
+function PilihPeriodeBersama() {
+  const periode = usePeriode()
+  return <PilihPeriode value={periode.id ?? ''} daftar={periode.daftar} onChange={periode.pilih} />
 }

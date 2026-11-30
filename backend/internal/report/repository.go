@@ -57,6 +57,16 @@ func saringan(ctx context.Context, f domain.ReportFilter) (invoice, bayar, chapt
 		inv = append(inv, "created_at < (@sampai::date + 1)")
 		pay = append(pay, "paid_at < (@sampai::date + 1)")
 	}
+	if f.PeriodFrom != "" {
+		args["pdari"] = f.PeriodFrom
+		inv = append(inv, "period_start >= @pdari::date")
+		pay = append(pay, "period_start >= @pdari::date")
+	}
+	if f.PeriodTo != "" {
+		args["psampai"] = f.PeriodTo
+		inv = append(inv, "period_start <= @psampai::date")
+		pay = append(pay, "period_start <= @psampai::date")
+	}
 	if f.Type != "" {
 		args["tipe"] = f.Type
 		inv = append(inv, "type = @tipe::invoice_type")
