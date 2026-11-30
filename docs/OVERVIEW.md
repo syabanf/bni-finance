@@ -448,27 +448,53 @@ mengelolanya lewat tombol **Kelola Periode** di halaman itu (`/api/v1/renewal-pe
 
 ### Alur renewal dari klien
 
-Klien menetapkan alur ini pada 24 November 2026:
+Klien menetapkan alur ini pada 24 November 2026, lalu mengubah langkah 3 dan 4 pada
+30 November 2026:
 
 | # | Langkah | Di sistem |
 | --- | --- | --- |
 | 1 | BNI Global mengirim email ke MC dan ST berisi member yang jatuh tempo | Di luar sistem |
-| 2 | ST meminta daftar member yang disetujui MC | Konfirmasi Renewal: ST meminta, MC menjawab |
-| 3 | ST meminta invoice ke finance nasional | Tombol **Minta invoice** (`POST /renewal-requests/invoice-requests`), email ke semua admin |
-| 4 | Finance mengirim invoice ke member | Admin membuat dan mengirim invoice. ST tidak bisa (403) |
+| 2 | ST meminta daftar member yang disetujui MC | Konfirmasi Renewal: ST meminta, MC menjawab. ST hanya melihat jawabannya |
+| 3 dan 4 | MC menerima, invoice terbit dan terkirim | Jawaban **Diterima** memanggil `renewal.PenagihDari`: server membuat invoice renewal lalu mengirimnya lewat Paper.id atas nama pribadi |
 | 5 | ST memberikan bukti bayar ke finance | **Kirim bukti bayar** di detail invoice (`/payment-proofs`). Admin menyetujui di **Bukti Bayar**, dan persetujuan itulah yang menandai lunas |
 | 6 | Finance mengajukan renewal ke BNI Global | Halaman **Pengajuan BNI Global** (`/invoices/renewal-submissions`) |
 
-- ST kehilangan `invoice:create`, `invoice:manage`, dan `payment:record`, dan mendapat
-  `invoice:request` serta `payment:submit`. `POST /invoices/send-bulk` kini khusus admin,
-  dan `POST /uploads` terbuka untuk ST supaya ST bisa mengunggah bukti.
+- **Invoice otomatis.** Nominalnya `fee_settings.renewal_fee`. Masa keanggotaannya melanjutkan
+  invoice terakhir yang tidak batal, atau mulai dari tanggal jatuh tempo member. Invoice tidak
+  dibuat bila member masih punya invoice renewal yang belum dibayar, termasuk yang terbit
+  sebelum konfirmasinya diminta, supaya member tidak tertagih dua kali. Invoice yang gagal
+  dikirim tetap draft, dan alasannya kembali ke MC di `tagihan.pesan`.
+- Permintaan invoice oleh ST (24 November) dihapus. Kolom `renewal_requests.invoice_requested_*`
+  dibiarkan supaya migrasi tidak membuang data, tetapi tidak dibaca lagi.
+- ST tidak punya `invoice:create`, `invoice:manage`, dan `payment:record`, dan punya
+  `payment:submit`. `POST /invoices/send-bulk` khusus admin, dan `POST /uploads` terbuka untuk
+  ST supaya ST bisa mengunggah bukti.
 - Bukti bayar belum menjadi pembayaran. Baris `payments` baru tercatat saat admin menyetujui,
   dalam satu transaksi dengan status buktinya (`payment.CatatDalamTx`). Satu invoice hanya
   boleh punya satu bukti yang menunggu. Pembayaran lewat Paper.id tetap lunas otomatis.
 - Setiap baris Konfirmasi Renewal membawa `stage`, tahap yang dihitung server dari jawaban
-  MC, permintaan invoice, invoice terbaru sejak konfirmasi diminta, dan bukti yang menunggu.
-  Urutan tahapnya ada di konstanta `tahap` di `backend/internal/renewal/repository.go`, dan
-  mock menirunya di `src/services/mock/renewalRepository.ts`.
+  MC, invoice terbaru sejak konfirmasi diminta, dan bukti yang menunggu. Urutan tahapnya ada
+  di konstanta `tahap` di `backend/internal/renewal/repository.go`, dan mock menirunya di
+  `src/services/mock/renewalRepository.ts`. Laporan Renewal (`GET /reports/renewal`) menghitung
+  dari query yang sama.
+
+### Void invoice dan atas nama
+
+- `POST /invoices/void` membatalkan invoice yang belum dibayar tanpa alasan dan menghapus
+  dokumennya di Paper.id (`DELETE /api/v1/sales-invoice/{id}`) lebih dulu. Bila Paper.id menolak
+  atau tidak bisa dihubungi, invoice itu tidak di-void. Jawaban 404 dari Paper.id dianggap sudah
+  terhapus. Dokumen pengingat lama (`-R1`, `-R2`) tidak ikut terhapus, karena id-nya tidak
+  disimpan.
+- `invoices.billed_to` (`personal` atau `company`) memilih nama pelanggan di Paper.id. Admin
+  memilihnya saat mengirim, bawaannya pribadi, dan pengingat memakai pilihan yang sama.
+  Nama perusahaan diambil dari `members.company`.
+
+### Master data bidang usaha
+
+`business_fields` berisi pilihan bidang usaha untuk formulir member, dikelola admin di
+**Pengaturan → Bidang Usaha** (`/api/v1/business-fields`). `members.business_field` tetap teks:
+nilai lama yang tidak ada di master data tetap tersimpan dan tampil. Mengganti nama bidang
+usaha ikut mengganti bidang usaha member yang memakainya.
 
 ---
 

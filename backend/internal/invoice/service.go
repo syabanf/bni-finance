@@ -27,7 +27,7 @@ type Store interface {
 	AttachTaxInvoice(ctx context.Context, id, url string, actorID, actorName *string) (*domain.Invoice, error)
 	AjukanRenewal(ctx context.Context, ids []string, tanggal time.Time, actorID, actorName *string) (int, error)
 	BatalkanPengajuan(ctx context.Context, id string, actorID, actorName *string) (*domain.Invoice, error)
-	DataRenewal(ctx context.Context, memberID string) (chapterID string, nominal int64, mulai time.Time, err error)
+	DataRenewal(ctx context.Context, memberID string) (chapterID string, nominal int64, mulai time.Time, terbuka string, err error)
 }
 
 // compile-time check that the Postgres repository satisfies the contract.
@@ -233,13 +233,20 @@ func (s *Service) BatalkanPengajuan(ctx context.Context, id string) (*domain.Inv
 }
 
 // TerbitkanRenewal membuat draft invoice renewal untuk member yang konfirmasi
-// terakhirnya Diterima MC. Nominal dan masa keanggotaan dihitung server;
+// terakhirnya Diterima MC, kecuali member itu masih punya invoice renewal yang
+// belum dibayar. Nominal dan masa keanggotaan dihitung server;
 // penjaga di repository menolak bila konfirmasinya belum Diterima atau
 // invoicenya sudah ada.
 func (s *Service) TerbitkanRenewal(ctx context.Context, memberID string) (*domain.Invoice, error) {
-	chapterID, nominal, mulai, err := s.repo.DataRenewal(ctx, memberID)
+	chapterID, nominal, mulai, terbuka, err := s.repo.DataRenewal(ctx, memberID)
 	if err != nil {
 		return nil, err
+	}
+	// Invoice renewal yang belum dibayar, termasuk yang diterbitkan sebelum
+	// konfirmasinya diminta, sudah menagih member ini. Invoice kedua berarti
+	// tagihan ganda untuk tahun berikutnya.
+	if terbuka != "" {
+		return nil, httpx.Conflict("member ini masih punya invoice renewal yang belum dibayar (" + terbuka + "); kirim atau void invoice itu")
 	}
 	_, oleh := pelaku(ctx)
 	return s.Create(ctx, domain.CreateInvoiceInput{

@@ -1063,7 +1063,9 @@ func (r *Repository) BatalkanPengajuan(ctx context.Context, id string,
 // Awal masa sama dengan aturan halaman Buat Invoice (mulaiRenewal di
 // InvoiceNewPage.tsx): sehari setelah invoice terakhir yang tidak batal, atau
 // tanggal jatuh tempo member bila belum pernah ditagih, atau hari ini.
-func (r *Repository) DataRenewal(ctx context.Context, memberID string) (chapterID string, nominal int64, mulai time.Time, err error) {
+//
+// terbuka berisi nomor invoice renewal member itu yang belum dibayar, bila ada.
+func (r *Repository) DataRenewal(ctx context.Context, memberID string) (chapterID string, nominal int64, mulai time.Time, terbuka string, err error) {
 	err = r.db.QueryRow(ctx, `
 		SELECT m.chapter_id,
 		       (SELECT renewal_fee FROM fee_settings WHERE id = 'default'),
@@ -1071,13 +1073,16 @@ func (r *Repository) DataRenewal(ctx context.Context, memberID string) (chapterI
 		         (SELECT max(i.period_end) + 1 FROM invoices i
 		           WHERE i.member_id = m.id AND i.status NOT IN ('cancelled', 'terminated')),
 		         m.renewal_date,
-		         current_date)
-		  FROM members m WHERE m.id = $1`, memberID).Scan(&chapterID, &nominal, &mulai)
+		         current_date),
+		       COALESCE((SELECT string_agg(i.number, ', ' ORDER BY i.created_at) FROM invoices i
+		                  WHERE i.member_id = m.id AND i.type = 'renewal'
+		                    AND i.status IN ('draft', 'sent', 'overdue')), '')
+		  FROM members m WHERE m.id = $1`, memberID).Scan(&chapterID, &nominal, &mulai, &terbuka)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", 0, time.Time{}, httpx.NotFound("member tidak ditemukan")
+		return "", 0, time.Time{}, "", httpx.NotFound("member tidak ditemukan")
 	}
 	if err != nil {
-		return "", 0, time.Time{}, fmt.Errorf("baca bahan invoice renewal: %w", err)
+		return "", 0, time.Time{}, "", fmt.Errorf("baca bahan invoice renewal: %w", err)
 	}
-	return chapterID, nominal, mulai, nil
+	return chapterID, nominal, mulai, terbuka, nil
 }

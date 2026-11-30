@@ -351,6 +351,6 @@ func (s *fakePaymentStore) count() int {
 	return len(s.items)
 }
 
-func (s *fakeInvoiceStore) DataRenewal(context.Context, string) (string, int64, time.Time, error) {
-	return "", 0, time.Time{}, httpx.ErrNotFound
+func (s *fakeInvoiceStore) DataRenewal(context.Context, string) (string, int64, time.Time, string, error) {
+	return "", 0, time.Time{}, "", httpx.ErrNotFound
 }

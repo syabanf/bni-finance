@@ -55,13 +55,13 @@ export const ALUR: AlurPanduan[] = [
   {
     id: 'konfirmasi-renewal',
     judul: 'Konfirmasi renewal sampai invoice',
-    ringkas: 'ST meminta konfirmasi, MC menjawab, ST meminta invoice, lalu finance menerbitkannya.',
+    ringkas: 'ST meminta konfirmasi, MC menjawab, dan jawaban Diterima langsung menerbitkan invoice.',
     langkah: [
       'Buka Konfirmasi Renewal, pilih periode, lalu tekan Minta Konfirmasi.',
       'Pilih chapter, periksa member yang dicentang, lalu tekan Kirim permintaan. MC menerima email.',
       'MC membuka halaman yang sama, lalu menjawab Diterima, Tolak, atau Belum pasti.',
-      'ST mencentang member yang Diterima, lalu tekan Minta invoice ke finance. Finance menerima email.',
-      'Finance memilih status Invoice diminta, lalu tekan Buat Invoice (N). Kolom Status renewal menunjukkan tahap tiap member sampai lunas.',
+      'Jawaban Diterima membuat invoice renewal dan mengirimnya lewat Paper.id atas nama pribadi. Bila gagal terkirim, invoice tetap draft dan alasannya muncul di layar.',
+      'Kolom Status renewal menunjukkan tahap tiap member sampai lunas. Ringkasannya ada di Laporan Renewal.',
     ],
   },
   {

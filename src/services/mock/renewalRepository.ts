@@ -57,8 +57,16 @@ function tahap(r: RenewalRequest): RenewalStage {
  * MC tetap tersimpan.
  */
 async function tagih(r: RenewalRequest): Promise<HasilTagih> {
-  if (invoiceKonfirmasi(r)) {
-    return { terkirim: false, pesan: 'invoice tidak dibuat: member ini sudah punya invoice renewal untuk konfirmasi terakhirnya' }
+  // Sama dengan server: invoice renewal yang belum dibayar, termasuk yang
+  // terbit sebelum konfirmasinya diminta, menahan invoice otomatis.
+  const terbuka = store.invoices
+    .filter((i) => i.memberId === r.memberId && i.type === 'renewal' && ['draft', 'sent', 'overdue'].includes(i.status))
+    .map((i) => i.number)
+  if (terbuka.length > 0) {
+    return {
+      terkirim: false,
+      pesan: `invoice tidak dibuat: member ini masih punya invoice renewal yang belum dibayar (${terbuka.join(', ')}); kirim atau void invoice itu`,
+    }
   }
   const m = store.members.find((x) => x.id === r.memberId)
   const terakhir = store.invoices
