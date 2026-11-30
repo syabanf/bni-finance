@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { ProofStatus } from '@/types'
 import {
   Button,
@@ -45,7 +45,8 @@ export function PaymentProofsPage() {
   const bolehPeriksa = useCan('payment:record')
   const [status, setStatus] = useState<ProofStatus>('pending')
   const [cari, setCari] = useState('')
-  const [chapterId, setChapterId] = useState('all')
+  const [params] = useSearchParams()
+  const [chapterId, setChapterId] = useState(params.get('chapter') ?? 'all')
   const [dari, setDari] = useState('')
   const [sampai, setSampai] = useState('')
   const periode = usePeriode()

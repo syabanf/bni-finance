@@ -389,6 +389,9 @@ func nullBilaKosong(v string) *string {
 //	pendaftaran lunas  visitor, pending       ->  new_member
 //	renewal lunas      new_member, inactive   ->  active
 //
+// Pendaftaran lunas juga mengisi joined_date dari awal periode bila masih
+// kosong, supaya Lama Keanggotaan mulai terhitung tanpa diisi tangan.
+//
 // Kedua tipe memajukan renewal_date ke akhir periode invoice, tanpa pernah
 // memundurkannya (sinkron BNI VM atau impor laporan Dues bisa lebih dulu
 // mengisi tanggal yang lebih jauh). Tanpa itu, member yang sudah membayar
@@ -405,6 +408,8 @@ func NaikkanStatusSetelahLunas(ctx context.Context, tx pgx.Tx, invoiceID string)
 		         WHEN i.type = 'registration' AND m.status IN ('visitor', 'pending') THEN 'new_member'::member_status
 		         WHEN i.type = 'renewal' AND m.status IN ('new_member', 'inactive') THEN 'active'::member_status
 		         ELSE m.status END,
+		       joined_date = CASE WHEN i.type = 'registration'
+		         THEN COALESCE(m.joined_date, i.period_start) ELSE m.joined_date END,
 		       renewal_date = GREATEST(COALESCE(m.renewal_date, i.period_end), i.period_end)
 		  FROM invoices i
 		 WHERE i.id = $1 AND m.id = i.member_id

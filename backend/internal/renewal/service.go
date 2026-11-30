@@ -196,11 +196,16 @@ func (s *Service) Minta(ctx context.Context, in domain.CreateRenewalRequestInput
 	if err != nil {
 		return nil, err
 	}
-	return &HasilMinta{
+	out := &HasilMinta{
 		Dibuat: h.Dibuat, Dilewati: h.Dilewati, Visitor: h.Visitor,
 		Total: h.Dibuat + h.Dilewati + h.Visitor,
-		Email: s.beritahuMC(ctx, h.BelumDijawab, period, nama, in.AssignedMC),
-	}, nil
+		Email: HasilEmail{ChapterTanpaMC: []string{}},
+	}
+	// MC yang menyusun daftarnya sendiri tidak perlu diberi tahu lewat email.
+	if user.Role != domain.RoleMC {
+		out.Email = s.beritahuMC(ctx, h.BelumDijawab, period, nama, in.AssignedMC)
+	}
+	return out, nil
 }
 
 // beritahuMC mengirim satu email per MC, berisi jumlah member di chapternya.
@@ -363,13 +368,13 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
 func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/renewal-requests", h.list)
-	// RequireWrite: admin dan ST. MC tidak boleh MEMINTA konfirmasi kepada
-	// dirinya sendiri.
-	mux.HandleFunc("POST /api/v1/renewal-requests", auth.RequireWrite(h.minta))
+	// MC menyusun daftarnya sendiri dari laporan BNI Connect, lalu menjawab;
+	// ST hanya memantau (masukan klien 30 November 2026). Admin tetap boleh.
+	mux.HandleFunc("POST /api/v1/renewal-requests", penyusunDaftar(h.minta))
 	// Menjawab TIDAK memakai RequireWrite: MC hanya boleh membaca di tempat
 	// lain, tapi harus boleh menjawab di sini. Perannya diperiksa di service.
 	mux.HandleFunc("PATCH /api/v1/renewal-requests/{id}", h.jawab)
-	mux.HandleFunc("DELETE /api/v1/renewal-requests/{id}", auth.RequireWrite(h.batalkan))
+	mux.HandleFunc("DELETE /api/v1/renewal-requests/{id}", penyusunDaftar(h.batalkan))
 	mux.HandleFunc("GET /api/v1/reports/renewal", h.laporan)
 }
 
@@ -380,6 +385,23 @@ func (h *Handler) laporan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusOK, out)
+}
+
+// penyusunDaftar mengizinkan MC dan admin membuat atau membatalkan permintaan
+// konfirmasi. Lingkup chapter MC tetap dijaga repository.
+func penyusunDaftar(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		user, ok := auth.UserFrom(r.Context())
+		if !ok {
+			httpx.Fail(w, httpx.Unauthorized("token tidak disertakan"))
+			return
+		}
+		if user.Role != domain.RoleMC && user.Role != domain.RoleAdmin {
+			httpx.Fail(w, httpx.Forbidden("hanya MC yang menyusun daftar konfirmasi renewal"))
+			return
+		}
+		next(w, r)
+	}
 }
 
 func (h *Handler) batalkan(w http.ResponseWriter, r *http.Request) {

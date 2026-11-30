@@ -272,7 +272,7 @@ export interface DashboardSummary {
 
 export interface InvoiceFilters {
   /** `outstanding` adalah jalan pintas server untuk sent + overdue. */
-  status?: InvoiceStatus | 'all' | 'outstanding'
+  status?: InvoiceStatus | 'all' | 'outstanding' | 'void'
   type?: InvoiceType | 'all'
   chapterId?: string | 'all'
   search?: string
@@ -406,6 +406,7 @@ export interface ReportFilters {
   /** Awal masa keanggotaan invoice, untuk saringan periode renewal. */
   periodFrom?: string
   periodTo?: string
+  chapterId?: string
   limit?: number
   offset?: number
 }

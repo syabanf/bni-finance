@@ -47,6 +47,12 @@ func saringan(ctx context.Context, f domain.ReportFilter) (invoice, bayar, chapt
 		pay = append(pay, "chapter_id = @chapter")
 		ch = append(ch, "c.id = @chapter")
 	}
+	if f.ChapterID != "" {
+		args["pilihan"] = f.ChapterID
+		inv = append(inv, "chapter_id = @pilihan")
+		pay = append(pay, "chapter_id = @pilihan")
+		ch = append(ch, "c.id = @pilihan")
+	}
 	if f.From != "" {
 		args["dari"] = f.From
 		inv = append(inv, "created_at >= @dari::date")

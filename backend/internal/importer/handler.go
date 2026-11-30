@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"github.com/syabanf/bni-finance/backend/internal/auth"
+	"github.com/syabanf/bni-finance/backend/internal/domain"
 	"github.com/syabanf/bni-finance/backend/internal/httpx"
+	"github.com/syabanf/bni-finance/backend/internal/scope"
 )
 
 // MaksUnggah membatasi ukuran berkas yang diterima.
@@ -24,11 +26,33 @@ func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
 // Register memasang rute impor.
 //
-// ADMIN SAJA. Impor menulis lintas chapter sekaligus — mengizinkan ST berarti
-// memberi jalan mengubah data chapter lain lewat satu berkas, melewati seluruh
-// batas yang dijaga internal/scope.
+// Menerapkan impor ADMIN SAJA. Impor menulis lintas chapter sekaligus, jadi
+// mengizinkan peran lain berarti memberi jalan mengubah data chapter lain
+// lewat satu berkas, melewati seluruh batas yang dijaga internal/scope.
+//
+// Satu pengecualian: MC boleh MEMBACA laporan BNI Connect chapternya sendiri
+// tanpa menerapkannya. MC menyusun daftar konfirmasi renewal dari laporan itu
+// (masukan klien 30 November 2026). Lihat bolehPratinjauMC.
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/v1/import/{jenis}", auth.RequireAdmin(h.jalankan))
+	mux.HandleFunc("POST /api/v1/import/{jenis}", h.jalankan)
+}
+
+// bolehPratinjauMC memeriksa permintaan dari selain admin: hanya MC berlingkup
+// chapter, hanya pratinjau member, dan chapter tujuannya dipaksa ke lingkupnya.
+func bolehPratinjauMC(r *http.Request, jenis Jenis, terapkan bool, opsi *Opsi) error {
+	user, ok := auth.UserFrom(r.Context())
+	if !ok {
+		return httpx.Unauthorized("token tidak disertakan")
+	}
+	if user.Role == domain.RoleAdmin {
+		return nil
+	}
+	lim := scope.Chapter(r.Context())
+	if user.Role != domain.RoleMC || terapkan || jenis != JenisMember || !lim.Terbatas {
+		return httpx.Forbidden("butuh akses admin")
+	}
+	opsi.Chapter = lim.ChapterID
+	return nil
 }
 
 func (h *Handler) jalankan(w http.ResponseWriter, r *http.Request) {
@@ -53,6 +77,11 @@ func (h *Handler) jalankan(w http.ResponseWriter, r *http.Request) {
 		StatusBawaan: strings.ToLower(strings.TrimSpace(r.URL.Query().Get("status_bawaan"))),
 	}
 
+	if err := bolehPratinjauMC(r, jenis, terapkan, &opsi); err != nil {
+		httpx.Fail(w, err)
+		return
+	}
+
 	data, err := bacaUnggahan(r)
 	if err != nil {
 		httpx.Fail(w, err)
@@ -70,6 +99,13 @@ func (h *Handler) jalankan(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		httpx.Fail(w, err)
+		return
+	}
+	// Berkas umum bisa menyebut id member chapter lain dan pratinjaunya akan
+	// memperlihatkan data lamanya. Laporan BNI Connect hanya dicocokkan ke
+	// chapter tujuan, jadi hanya itu yang boleh dibaca MC.
+	if user, _ := auth.UserFrom(r.Context()); user.Role != domain.RoleAdmin && hasil.Chapter == nil {
+		httpx.Fail(w, httpx.Forbidden("MC hanya bisa membaca laporan BNI Connect"))
 		return
 	}
 	httpx.JSON(w, http.StatusOK, hasil)

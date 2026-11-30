@@ -6,51 +6,32 @@ import { barisBiaya, jumlahBaris, ppnUsd } from '@/lib/rincianBiaya'
 const dolar = (n: number) => `$ ${n.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 /**
- * Penyunting rincian harga per komponen, disusun seperti lembar "Cara Break
- * Down Pengaturan Biaya" dari Bu Noni: bagian Biaya Pendaftaran dan bagian
- * Biaya Renewal, masing-masing dengan komponen, nilai Dollar, Rupiah, dan
- * totalnya.
- *
- * Membership Fee dan VAT dipakai kedua bagian, jadi mengubahnya di satu bagian
- * ikut mengubah bagian lain. Selama kotak centangnya mati, harga tetap satu
- * angka Dollar per tipe dan komponen di sini tidak berlaku.
+ * Sakelar rincian harga per komponen, disusun seperti lembar "Cara Break Down
+ * Pengaturan Biaya" dari Bu Noni. Selama sakelarnya mati, harga tetap satu
+ * angka Dollar per tipe dan komponen tidak berlaku.
  */
-export function RincianBiayaSection({
-  rincian,
-  onChange,
-  kurs,
-}: {
-  rincian: RincianBiaya
-  onChange: (r: RincianBiaya) => void
-  kurs: number
-}) {
-  const ubah = (bagian: Partial<RincianBiaya>) => onChange({ ...rincian, ...bagian })
-
+export function SakelarRincian({ aktif, onChange }: { aktif: boolean; onChange: (aktif: boolean) => void }) {
   return (
-    <div data-testid="rincian-biaya" className="space-y-4">
-      <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-ink-200 p-4">
-        <input
-          type="checkbox"
-          checked={rincian.aktif}
-          onChange={(e) => ubah({ aktif: e.target.checked })}
-          className="mt-0.5 h-4 w-4 accent-bni-red"
-        />
-        <span>
-          <span className="block text-sm font-semibold text-ink-900">Pakai rincian per komponen</span>
-          <span className="block text-xs leading-relaxed text-ink-500">
-            Harga pendaftaran dan renewal dihitung dari komponen di bawah, dan invoice baru memuat satu baris
-            per komponen.
-          </span>
+    <label
+      className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-4 ${
+        aktif ? 'border-ink-200' : 'border-amber-200 bg-amber-50'
+      }`}
+    >
+      <input
+        type="checkbox"
+        checked={aktif}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5 h-4 w-4 accent-bni-red"
+      />
+      <span>
+        <span className="block text-sm font-semibold text-ink-900">Pakai rincian per komponen</span>
+        <span className="block text-xs leading-relaxed text-ink-500">
+          {aktif
+            ? 'Harga dihitung dari rincian di bawah, dan invoice baru memuat satu baris per komponen.'
+            : 'Mati: invoice masih memakai harga satu angka di bagian paling bawah. Centang lalu Simpan supaya invoice memakai rincian ini.'}
         </span>
-      </label>
-
-      {rincian.aktif && (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <BagianBiaya judul="Biaya Pendaftaran" tipe="registration" rincian={rincian} kurs={kurs} ubah={ubah} />
-          <BagianBiaya judul="Biaya Renewal" tipe="renewal" rincian={rincian} kurs={kurs} ubah={ubah} />
-        </div>
-      )}
-    </div>
+      </span>
+    </label>
   )
 }
 
@@ -74,8 +55,12 @@ function IsianDolar({ value, onChange, label }: { value: number; onChange: (n: n
   )
 }
 
-/** Satu bagian lembar biaya: komponen yang bisa diisi, lalu Rupiah dan totalnya. */
-function BagianBiaya({
+/**
+ * Satu bagian lembar biaya: komponen yang bisa diisi, lalu Rupiah dan totalnya.
+ * Membership Fee dan VAT dipakai kedua bagian, jadi mengubahnya di satu bagian
+ * ikut mengubah bagian lain.
+ */
+export function BagianBiaya({
   judul,
   tipe,
   rincian,
@@ -164,7 +149,7 @@ function BagianBiaya({
   ]
 
   return (
-    <div className="rounded-xl border border-ink-200">
+    <div data-testid="rincian-biaya" className="rounded-xl border border-ink-200">
       <div className="border-b border-ink-100 px-4 py-3 text-sm font-semibold text-ink-900">{judul}</div>
       <table className="w-full text-sm">
         <tbody>

@@ -43,6 +43,7 @@ export const mockProofRepository: ProofRepository = {
     const out = proofs
       .filter((p) => !params?.status || p.status === params.status)
       .filter((p) => !params?.invoiceId || p.invoiceId === params.invoiceId)
+      .filter((p) => !params?.chapterId || p.chapterId === params.chapterId)
       .filter((p) => {
         const mulai = store.invoices.find((i) => i.id === p.invoiceId)?.periodStart ?? ''
         return (!params?.periodFrom || mulai >= params.periodFrom) && (!params?.periodTo || mulai <= params.periodTo)

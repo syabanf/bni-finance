@@ -28,7 +28,6 @@ const SettingsPage = halaman(() => import('@/features/settings/SettingsPage'), '
 const IntegrasiPage = halaman(() => import('@/features/settings/IntegrasiPage'), 'IntegrasiPage')
 const ImportPage = halaman(() => import('@/features/import/ImportPage'), 'ImportPage')
 const RenewalPage = halaman(() => import('@/features/renewal/RenewalPage'), 'RenewalPage')
-const RenewalSubmissionPage = halaman(() => import('@/features/renewal/RenewalSubmissionPage'), 'RenewalSubmissionPage')
 const UsersPage = halaman(() => import('@/features/users/UsersPage'), 'UsersPage')
 const BlackboxPage = halaman(() => import('@/features/blackbox/BlackboxPage'), 'BlackboxPage')
 const ApiConsolePage = halaman(() => import('@/features/apiconsole/ApiConsolePage'), 'ApiConsolePage')
@@ -98,16 +97,8 @@ export const router = createBrowserRouter([
           },
           // Laporan Renewal pindah ke tab Renewal di halaman Laporan.
           { path: '/renewal/report', element: <Navigate to="/reports?tab=renewal" replace /> },
-          {
-            // Admin saja: menandai pengajuan ke BNI Global adalah pekerjaan
-            // finance nasional, dan server menolaknya dari peran lain.
-            path: '/renewal/submissions',
-            element: (
-              <RequirePermission permission="invoice:manage">
-                <RenewalSubmissionPage />
-              </RequirePermission>
-            ),
-          },
+          // Pengajuan ke BNI Global pindah ke tab di Konfirmasi Renewal.
+          { path: '/renewal/submissions', element: <Navigate to="/renewal?tab=pengajuan" replace /> },
           { path: '/settings/business-fields', element: <Navigate to="/settings?tab=master" replace /> },
           {
             // Admin saja. Impor menulis lintas chapter sekaligus — mengizinkan

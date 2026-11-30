@@ -17,6 +17,7 @@ export const apiProofRepository: ProofRepository = {
         `/payment-proofs${query({
           status: params?.status,
           invoiceId: params?.invoiceId,
+          chapterId: params?.chapterId || undefined,
           periodFrom: params?.periodFrom || undefined,
           periodTo: params?.periodTo || undefined,
           limit: 200,

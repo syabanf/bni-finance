@@ -11,6 +11,7 @@ function paramFilter(f: ReportFilters | undefined) {
     type: f?.type && f.type !== 'all' ? f.type : undefined,
     periodFrom: f?.periodFrom || undefined,
     periodTo: f?.periodTo || undefined,
+    chapterId: f?.chapterId || undefined,
   }
 }
 

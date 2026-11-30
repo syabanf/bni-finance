@@ -12,7 +12,6 @@ import {
   TerminalSquare,
   BookOpen,
   FileCheck2,
-  Globe2,
   type LucideIcon,
 } from 'lucide-react'
 import { JUDUL_INTEGRASI } from '@/lib/fitur'
@@ -62,13 +61,6 @@ export const NAV: NavNode[] = [
   { kind: 'item', to: '/members/lama-keanggotaan', label: 'Lama Keanggotaan', icon: CalendarClock },
   { kind: 'item', to: '/chapters', label: 'Chapter', icon: Building2 },
   { kind: 'item', to: '/renewal', label: 'Konfirmasi Renewal', icon: CalendarCheck },
-  {
-    kind: 'item',
-    to: '/renewal/submissions',
-    label: 'Pengajuan BNI Global',
-    icon: Globe2,
-    permission: 'invoice:manage',
-  },
 
   // Sistem dikelompokkan agar sidebar tidak memanjang: menu harian di atas,
   // urusan konfigurasi dan alat teknis terlipat sampai dibutuhkan.

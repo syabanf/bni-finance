@@ -17,10 +17,11 @@ import {
   type DonutSegment,
   useToast,
   Pagination,
+  Select,
   TabBar,
 } from '@/components/ui'
 import { useAsync } from '@/hooks/useAsync'
-import { reportService } from '@/services'
+import { chapterService, reportService } from '@/services'
 import { formatCurrency, formatCurrencyCompact, formatDate, formatDateTime } from '@/lib/format'
 import { paymentMethodLabel } from '@/lib/paymentMethod'
 import { todayISO } from '@/lib/date'
@@ -104,16 +105,20 @@ export function ReportPage() {
   const [params, setParams] = useSearchParams()
   const tab = (TABS.some((t) => t.value === params.get('tab')) ? params.get('tab') : 'keuangan') as Tab
   const periode = usePeriode()
-  const pilihTab = (t: Tab) =>
+  const chapterId = params.get('chapter') ?? ''
+  const chapters = useAsync(() => chapterService.list().catch(() => []), [])
+  // Tab dan chapter tersimpan di alamat, jadi tautan membuka laporan yang sama.
+  const ubahParam = (kunci: string, nilai: string) =>
     setParams(
       (lama) => {
         const p = new URLSearchParams(lama)
-        if (t === 'keuangan') p.delete('tab')
-        else p.set('tab', t)
+        if (nilai) p.set(kunci, nilai)
+        else p.delete(kunci)
         return p
       },
       { replace: true },
     )
+  const pilihTab = (t: Tab) => ubahParam('tab', t === 'keuangan' ? '' : t)
 
   return (
     <div>
@@ -121,8 +126,23 @@ export function ReportPage() {
       <Card className="mb-5">
         <TabBar tabs={TABS} value={tab} onChange={pilihTab} />
         <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-          <span className="text-[13px] font-medium text-ink-600">Periode renewal</span>
+          <span className="text-[13px] font-medium text-ink-600">Saring</span>
           <PilihPeriode value={periode.id ?? ''} daftar={periode.daftar} onChange={periode.pilih} />
+          {(chapters.data?.length ?? 0) > 1 && (
+            <Select
+              value={chapterId}
+              onChange={(e) => ubahParam('chapter', e.target.value)}
+              className="w-full sm:w-56"
+              aria-label="Chapter"
+            >
+              <option value="">Semua chapter</option>
+              {(chapters.data ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.displayName}
+                </option>
+              ))}
+            </Select>
+          )}
           <span className="text-xs text-ink-400">
             {periode.terpilih
               ? `Invoice dengan masa keanggotaan mulai di ${periode.terpilih.name}.`
@@ -130,12 +150,18 @@ export function ReportPage() {
           </span>
         </div>
       </Card>
-      {tab === 'renewal' ? <LaporanRenewal /> : tab === 'operasional' ? <LaporanOperasional /> : <LaporanKeuangan />}
+      {tab === 'renewal' ? (
+        <LaporanRenewal chapterId={chapterId} />
+      ) : tab === 'operasional' ? (
+        <LaporanOperasional chapterId={chapterId} />
+      ) : (
+        <LaporanKeuangan chapterId={chapterId} />
+      )}
     </div>
   )
 }
 
-function LaporanKeuangan() {
+function LaporanKeuangan({ chapterId }: { chapterId: string }) {
   const navigate = useNavigate()
   const periode = usePeriode()
   const { toast } = useToast()
@@ -149,8 +175,15 @@ function LaporanKeuangan() {
   // Stabil antar-render: useHalamanServer membaca identitas baru sebagai
   // saringan baru dan mengembalikan tabel detail ke halaman satu.
   const filter = useMemo<ReportFilters>(
-    () => ({ from: range.from, to: range.to, type: tipe, periodFrom: periode.dari, periodTo: periode.sampai }),
-    [range.from, range.to, tipe, periode.dari, periode.sampai],
+    () => ({
+      from: range.from,
+      to: range.to,
+      type: tipe,
+      periodFrom: periode.dari,
+      periodTo: periode.sampai,
+      chapterId,
+    }),
+    [range.from, range.to, tipe, periode.dari, periode.sampai, chapterId],
   )
 
   // Seluruh angka dihitung server dari view v_laporan_invoice dan

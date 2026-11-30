@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Download } from 'lucide-react'
 import type { RingkasanRenewal } from '@/types'
 import {
@@ -8,7 +8,6 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
-  Select,
   TBody,
   THead,
   Table,
@@ -18,7 +17,7 @@ import {
 } from '@/components/ui'
 import { useAsync } from '@/hooks/useAsync'
 import { useAuth } from '@/features/auth/AuthContext'
-import { chapterService, renewalService } from '@/services'
+import { renewalService } from '@/services'
 import { usePeriode } from '@/features/periode/usePeriode'
 import { formatCurrency } from '@/lib/format'
 import { downloadXlsx } from '@/lib/xlsx'
@@ -52,7 +51,7 @@ const KOLOM_ST: Kolom[] = [
   { label: 'Nominal belum', ambil: (r) => r.unpaidAmount, uang: true },
 ]
 
-export function LaporanRenewal() {
+export function LaporanRenewal({ chapterId }: { chapterId: string }) {
   const { user } = useAuth()
   const kolom = useMemo(
     () => (user?.role === 'mc' ? KOLOM_MC : user?.role === 'st' ? KOLOM_ST : [...KOLOM_MC, ...KOLOM_ST]),
@@ -60,8 +59,6 @@ export function LaporanRenewal() {
   )
   // Periode yang sama dengan saringan di atas halaman Laporan.
   const { id: period, terpilih } = usePeriode()
-  const [chapterId, setChapterId] = useState('')
-  const chapters = useAsync(() => chapterService.list().catch(() => []), [])
   const laporan = useAsync(() => renewalService.report({ period: period ?? '', chapterId }), [period, chapterId])
 
   const unduh = () => {
@@ -90,16 +87,6 @@ export function LaporanRenewal() {
           <Download className="h-4 w-4" />
           Unduh Excel
         </Button>
-        {(chapters.data?.length ?? 0) > 1 && (
-          <Select value={chapterId} onChange={(e) => setChapterId(e.target.value)} className="w-full sm:w-56" aria-label="Chapter">
-            <option value="">Semua chapter</option>
-            {(chapters.data ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.displayName}
-              </option>
-            ))}
-          </Select>
-        )}
       </div>
 
       {laporan.loading && !laporan.data ? (

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Globe2, Undo2 } from 'lucide-react'
 import type { InvoiceWithRelations } from '@/types'
 import {
@@ -35,7 +35,7 @@ type Tab = 'pending' | 'done'
  * diajukan finance ke BNI Global. Finance mencentang yang sudah diajukan dan
  * menandainya sekaligus, supaya daftar "belum diajukan" habis.
  */
-export function RenewalSubmissionPage() {
+export function RenewalSubmissionPage({ navigasi }: { navigasi?: ReactNode }) {
   const { toast } = useToast()
   const [tab, setTab] = useState<Tab>('pending')
   const [tanggal, setTanggal] = useState(todayISO())
@@ -43,7 +43,8 @@ export function RenewalSubmissionPage() {
   const [sibuk, setSibuk] = useState(false)
 
   const [cari, setCari] = useState('')
-  const [chapterId, setChapterId] = useState('all')
+  const [params] = useSearchParams()
+  const [chapterId, setChapterId] = useState(params.get('chapter') ?? 'all')
   const [dari, setDari] = useState('')
   const [sampai, setSampai] = useState('')
   const chapters = useAsync(() => chapterService.list().catch(() => []), [])
@@ -121,6 +122,7 @@ export function RenewalSubmissionPage() {
         title="Pengajuan ke BNI Global"
         description="Invoice renewal yang sudah lunas. Tandai setelah finance mengajukan renewal member ke BNI Global."
       />
+      {navigasi}
       <Card>
         <TabBar
           tabs={[

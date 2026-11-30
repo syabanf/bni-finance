@@ -36,7 +36,7 @@ Butir berstatus `selesai` masuk lewat [PR #120](https://github.com/syabanf/bni-f
 | F-14 | Konfirmasi MC bisa untuk beberapa chapter | `sudah ada` |
 | F-15 | Laporan ST: mana yang sudah dan belum bayar | `selesai` |
 | F-16 | Laporan MC: approval | `selesai` |
-| F-17 | MC yang mencentang, ST hanya melihat | `sudah ada` |
+| F-17 | MC yang mencentang, ST hanya melihat | `selesai` |
 | F-18 | MC klik Diterima, invoice otomatis dibuat dan dikirim | `selesai` |
 | F-19 | Peran Admin, MC, ST: ada yang nasional, ada yang per chapter | `sudah ada` |
 | F-20 | Ringkasan renewal dan tolak per periode | `selesai` |
@@ -50,6 +50,23 @@ Tambahan pada hari yang sama: klien meminta setiap fitur ini punya pengaturan, h
 Pengaturan dipisah per tab, filter periode di semua halaman, rincian biaya disusun seperti
 lembar Bu Noni, dan Laporan yang lebih lengkap. Semuanya masuk lewat PR berikutnya; lihat
 bagian "Pengaturan alur renewal dan saringan periode" di `docs/OVERVIEW.md`.
+
+Putaran susulan pada hari yang sama:
+
+- **Biaya per tab.** Kartu Biaya dibagi menjadi tab Biaya Pendaftaran, Biaya Renewal, Kurs,
+  dan Catatan. Tab pertama membuka rincian komponen. Selama **Pakai rincian** mati, harga
+  satu angka yang masih dipakai invoice tampil di bawah rinciannya.
+- **Konfirmasi Renewal dan Pengajuan BNI Global digabung.** Pengajuan menjadi tab khusus admin
+  di halaman Konfirmasi Renewal. Alamat lama `/renewal/submissions` diarahkan ke tab itu.
+- **MC menyusun daftar.** Lihat F-17.
+- **Filter laporan.** Laporan punya saringan chapter di samping periode, berlaku untuk
+  ketiga tab.
+- **Filter void.** Semua Invoice punya tab **Void**, terpisah dari Dibatalkan.
+- **Pilih banyak di Perlu Tindakan.** Invoice overdue bisa dicentang lalu diingatkan, diunduh,
+  atau di-void sekaligus.
+- **Lunas memperpanjang keanggotaan.** Pelunasan sudah memajukan jatuh tempo member ke akhir
+  periode invoice. Sekarang pendaftaran yang lunas juga mengisi tanggal bergabung bila masih
+  kosong, supaya Lama Keanggotaan langsung terhitung.
 
 **F-13. Dropdown chapter dan bidang usaha.** `selesai`
 
@@ -78,8 +95,11 @@ Angkanya dibatasi chapter pengguna, dan bisa diunduh sebagai Excel.
 
 **F-17. MC mencentang, ST melihat.** `sudah ada`
 
-ST meminta konfirmasi dan melihat jawabannya, tetapi tidak bisa menjawab. Server menolak
-jawaban dari ST.
+MC memasukkan daftar member chapternya sendiri, dari laporan BNI Connect (.xls) atau dengan
+mencentang member yang jatuh tempo, lalu menjawab tiap member. ST hanya melihat. Server
+menolak ST membuat, membatalkan, atau menjawab permintaan. MC boleh membaca laporan BNI
+Connect untuk chapternya, tetapi tidak bisa menerapkan impor. MC tidak menerima email untuk
+daftar yang ia susun sendiri; admin yang menyusun daftar tetap memicu email ke MC.
 
 **F-18. Invoice otomatis saat MC menerima.** `selesai`
 

@@ -780,7 +780,7 @@
           {
             "name": "status",
             "in": "query",
-            "description": "Salah satu status, atau `outstanding` sebagai jalan pintas untuk\n`sent` + `overdue` — sama seperti tab di UI.\n",
+            "description": "Salah satu status, atau `outstanding` sebagai jalan pintas untuk\n`sent` + `overdue` — sama seperti tab di UI. `void` memilih invoice\nyang dibatalkan lewat Void; `cancelled` memilih pembatalan lainnya.\nRingkasannya juga memisahkan keduanya di `byStatus.void`.\n",
             "schema": {
               "type": "string",
               "enum": [
@@ -789,6 +789,8 @@
                 "paid",
                 "overdue",
                 "cancelled",
+                "void",
+                "terminated",
                 "outstanding"
               ]
             }
@@ -2392,6 +2394,9 @@
             "$ref": "#/components/parameters/LaporanType"
           },
           {
+            "$ref": "#/components/parameters/LaporanChapter"
+          },
+          {
             "$ref": "#/components/parameters/MasaDari"
           },
           {
@@ -2427,6 +2432,9 @@
           },
           {
             "$ref": "#/components/parameters/LaporanType"
+          },
+          {
+            "$ref": "#/components/parameters/LaporanChapter"
           },
           {
             "$ref": "#/components/parameters/MasaDari"
@@ -5715,6 +5723,14 @@
             "registration",
             "renewal"
           ]
+        }
+      },
+      "LaporanChapter": {
+        "name": "chapterId",
+        "in": "query",
+        "description": "Saring ke satu chapter. ST dan MC tetap dibatasi ke chapternya sendiri.",
+        "schema": {
+          "type": "string"
         }
       },
       "Limit": {

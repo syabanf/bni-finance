@@ -8,7 +8,7 @@ import { formatCurrency } from '@/lib/format'
 import { INVOICE_STATUS_LABEL } from '@/lib/status'
 import type { InvoiceStatus } from '@/types'
 
-const STATUS: InvoiceStatus[] = ['draft', 'sent', 'overdue', 'paid', 'cancelled', 'terminated']
+const STATUS: (InvoiceStatus | 'void')[] = ['draft', 'sent', 'overdue', 'paid', 'cancelled', 'void', 'terminated']
 
 const UMUR = [
   { aging: '1-30', label: '1 sampai 30 hari' },
@@ -21,12 +21,17 @@ const UMUR = [
  * tahap alur renewal, dalam periode yang dipilih. Setiap angka membuka daftar
  * yang menghasilkannya.
  */
-export function LaporanOperasional() {
+export function LaporanOperasional({ chapterId }: { chapterId: string }) {
   const navigate = useNavigate()
   const bolehPengajuan = useCan('invoice:manage')
   const periode = usePeriode()
-  const masa = { periodFrom: periode.dari || undefined, periodTo: periode.sampai || undefined }
-  const q = periode.id ? `periode=${periode.id}` : ''
+  const masa = {
+    periodFrom: periode.dari || undefined,
+    periodTo: periode.sampai || undefined,
+    chapterId: chapterId || undefined,
+  }
+  // Tautan membawa saringan yang sama ke halaman daftarnya.
+  const q = [periode.id && `periode=${periode.id}`, chapterId && `chapter=${chapterId}`].filter(Boolean).join('&')
 
   const data = useAsync(async () => {
     const [ringkas, bukti, belum, sudah, ...umur] = await Promise.all([
@@ -37,7 +42,7 @@ export function LaporanOperasional() {
       ...UMUR.map((u) => invoiceService.listPaged({ ...masa, aging: u.aging, limit: 1, summary: true })),
     ])
     return { ringkas, bukti, belum, sudah, umur }
-  }, [periode.dari, periode.sampai, bolehPengajuan])
+  }, [periode.dari, periode.sampai, chapterId, bolehPengajuan])
 
   if (data.loading && !data.data) return <LoadingState />
   if (data.error) return <ErrorState message={data.error} onRetry={data.reload} />
@@ -52,7 +57,7 @@ export function LaporanOperasional() {
         <CardHeader title="Invoice per status" subtitle="Jumlah dan nominal di periode terpilih." />
         <Daftar
           baris={STATUS.map((s) => ({
-            label: INVOICE_STATUS_LABEL[s],
+            label: s === 'void' ? 'Void' : INVOICE_STATUS_LABEL[s],
             jumlah: byStatus[s]?.count ?? 0,
             nominal: byStatus[s]?.amount ?? 0,
             buka: () => navigate(`/invoices?status=${s}${q && `&${q}`}`),
@@ -95,7 +100,7 @@ export function LaporanOperasional() {
             baris={[
               { label: 'Belum diajukan', jumlah: belum.total },
               { label: 'Sudah diajukan', jumlah: sudah.total },
-            ].map((b) => ({ ...b, buka: () => navigate(`/renewal/submissions${q && `?${q}`}`) }))}
+            ].map((b) => ({ ...b, buka: () => navigate(`/renewal?tab=pengajuan${q && `&${q}`}`) }))}
           />
         </Card>
       )}

@@ -41,7 +41,7 @@ import { downloadXlsx } from '@/lib/xlsx'
 import { printTableReport } from '@/lib/pdfReport'
 import { useTampilan } from '@/hooks/useTampilan'
 
-type StatusFilter = InvoiceStatus | 'all' | 'outstanding'
+type StatusFilter = InvoiceStatus | 'all' | 'outstanding' | 'void'
 
 /**
  * Satu tab per status, tidak ada yang saling memuat.
@@ -56,13 +56,16 @@ type StatusFilter = InvoiceStatus | 'all' | 'outstanding'
  * karena dashboard dan kartu chapter masih menautkannya. Ia menyaring sent
  * dan overdue sekaligus, dan menyalakan kedua tabnya.
  */
-const STATUS_TABS: { value: InvoiceStatus | 'all'; label: string; dot?: string }[] = [
+const STATUS_TABS: { value: InvoiceStatus | 'all' | 'void'; label: string; dot?: string }[] = [
   { value: 'all', label: 'Semua' },
   { value: 'sent', label: 'Belum Dibayar', dot: 'bg-amber-400' },
   { value: 'overdue', label: 'Terlambat', dot: 'bg-red-500' },
   { value: 'paid', label: 'Lunas', dot: 'bg-emerald-500' },
   { value: 'draft', label: 'Draft', dot: 'bg-ink-300' },
   { value: 'cancelled', label: 'Dibatalkan' },
+  // Void dipisah dari pembatalan biasa: finance mencarinya untuk memastikan
+  // tautan bayarnya di Paper.id sudah mati.
+  { value: 'void', label: 'Void', dot: 'bg-ink-500' },
   // Dibedakan dari "Dibatalkan" sampai ke tabnya sendiri. Menyatukannya di satu
   // tab akan menghapus perbedaan yang justru jadi alasan statusnya ditambahkan:
   // tagihan yang ditarik kembali versus keanggotaan yang berakhir.
@@ -76,7 +79,7 @@ function labelStatus(status: StatusFilter): string {
 }
 
 /** Tab dianggap aktif juga saat alamat membawa nilai gabungan yang memuatnya. */
-function tabAktif(status: StatusFilter, tab: InvoiceStatus | 'all'): boolean {
+function tabAktif(status: StatusFilter, tab: StatusFilter): boolean {
   if (status === tab) return true
   return status === 'outstanding' && (tab === 'sent' || tab === 'overdue')
 }

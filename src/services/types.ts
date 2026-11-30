@@ -198,7 +198,13 @@ export interface KirimBuktiInput {
 
 /** Bukti bayar: ST mengirim, finance menyetujui atau menolak. */
 export interface ProofRepository {
-  list(params?: { status?: ProofStatus; invoiceId?: string; periodFrom?: string; periodTo?: string }): Promise<PaymentProof[]>
+  list(params?: {
+    status?: ProofStatus
+    invoiceId?: string
+    chapterId?: string
+    periodFrom?: string
+    periodTo?: string
+  }): Promise<PaymentProof[]>
   submit(input: KirimBuktiInput): Promise<PaymentProof>
   /** Mencatat pembayaran dan menandai invoice lunas. */
   approve(id: string, note?: string): Promise<PaymentProof>
