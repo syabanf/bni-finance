@@ -44,6 +44,22 @@ const DEMO_ROLES: {
     password: 'user123',
     icon: UserRound,
   },
+  {
+    role: 'mc',
+    label: 'MC',
+    desc: 'Masukkan & jawab renewal',
+    email: 'mc@bni-finance.com',
+    password: 'mc123',
+    icon: Users,
+  },
+  {
+    role: 'st',
+    label: 'ST',
+    desc: 'Pantau & kirim bukti',
+    email: 'st@bni-finance.com',
+    password: 'st123',
+    icon: Briefcase,
+  },
 ]
 
 /** Ikon & keterangan per peran, dipakai kartu mock maupun kartu mode API. */

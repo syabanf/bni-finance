@@ -17,6 +17,10 @@
  *
  * Video ini publik. Alur lain berjalan di Data Contoh, dan rutenya mengganti email
  * serta nomor telepon di seed dengan nilai fiktif sebelum sampai ke halaman.
+ *
+ * Alur di src/features/panduan/panduanData.ts yang tidak punya skrip di ALUR
+ * direkam dengan menjalankan tombol "Tunjukkan di aplikasi" miliknya, masuk
+ * sebagai peran pertama alur itu. Videonya sama persis dengan tur di aplikasi.
  */
 const { chromium } = require('playwright')
 const fs = require('node:fs')
@@ -193,27 +197,6 @@ const ALUR = {
       await r.teks('Tersimpan. Invoice yang sudah terbit tidak ikut berubah.')
     },
   },
-  'konfirmasi-renewal': {
-    judul: 'Konfirmasi renewal sampai invoice',
-    async jalan(r) {
-      const p = r.page
-      await r.klik(r.menu('Konfirmasi Renewal'))
-      await r.teks('ST memilih periode, lalu menekan Minta Konfirmasi.')
-      await r.klik(r.tombol('Minta Konfirmasi'))
-      const d = p.getByRole('dialog')
-      await r.teks('Sistem mencentang member yang jatuh tempo di periode ini.')
-      await r.klik(d.getByRole('button', { name: 'Kirim permintaan' }))
-      await r.teks('MC menerima email, lalu menjawab di halaman ini.')
-      await r.klik(p.getByRole('button', { name: 'Diterima' }).first())
-      await r.klik(p.getByRole('button', { name: 'Diterima' }).first())
-      await r.teks('Member yang dijawab Diterima siap ditagih sekaligus.')
-      await r.klik(r.tombol(/^Buat Invoice \(\d+\)/))
-      await r.teks('Semua member itu sudah terpilih di formulir invoice.')
-      await r.klik(r.tombol(/^Simpan( \d+)? (Draft|sebagai Draft)/))
-      await p.getByText(/invoice draft dibuat/i).first().waitFor()
-      await r.teks('Invoice terbuat sebagai draft, siap dikirim bersamaan.')
-    },
-  },
   'kirim-bayar': {
     judul: 'Kirim invoice dan catat pembayaran',
     async jalan(r) {
@@ -241,8 +224,59 @@ const ALUR = {
   },
 }
 
-async function rekam(browser, id) {
-  const alur = ALUR[id]
+/** id, judul, dan peran tiap alur di halaman Panduan, dibaca dari sumbernya. */
+function alurPanduan() {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src/features/panduan/panduanData.ts'), 'utf8')
+  const out = {}
+  for (const m of src.matchAll(/id: '([^']+)',\s*judul: '([^']+)',[\s\S]*?peran: \[([^\]]*)\]/g)) {
+    out[m[1]] = { judul: m[2], peran: [...m[3].matchAll(/'(\w+)'/g)].map((x) => x[1]) }
+  }
+  return out
+}
+
+const LABEL_PERAN = { admin: 'Admin', mc: 'MC', st: 'ST' }
+
+/** Merekam alur lewat turnya sendiri: buka Panduan, tekan Tunjukkan, ikuti langkahnya. */
+function lewatTur(id, judul, peran) {
+  return {
+    judul,
+    akun: new RegExp(`^${LABEL_PERAN[peran]}`),
+    async jalan(r) {
+      const p = r.page
+      await r.klik(r.menu('Panduan'))
+      if (peran !== 'admin' || !(await p.locator(`[data-alur="${id}"]`).count())) {
+        const tab = p.getByRole('button', { name: LABEL_PERAN[peran], exact: true })
+        if (await tab.count()) await r.klik(tab)
+      }
+      await r.klik(p.locator(`[data-alur="${id}"]`).getByRole('button', { name: 'Tunjukkan di aplikasi' }))
+      const panel = p.getByRole('dialog', { name: 'Panduan penggunaan' })
+      for (;;) {
+        await panel.waitFor()
+        // Beri waktu sorotan berpindah, lalu waktu membaca langkahnya.
+        await r.jeda(1300)
+        const isi = await panel.locator('p').last().innerText()
+        await r.jeda(Math.max(2600, isi.length * 55))
+        const selesai = panel.getByRole('button', { name: 'Selesai' })
+        if (await selesai.count()) {
+          await r.klik(selesai)
+          break
+        }
+        await r.klik(panel.getByRole('button', { name: 'Lanjut' }))
+      }
+    },
+  }
+}
+
+/** Skrip khusus bila ada, selain itu tur alurnya. */
+function semuaAlur() {
+  const tur = Object.fromEntries(
+    Object.entries(alurPanduan()).map(([id, a]) => [id, lewatTur(id, a.judul, a.peran[0])]),
+  )
+  return { ...tur, ...ALUR }
+}
+
+async function rekam(browser, id, daftar) {
+  const alur = daftar[id]
   const context = await browser.newContext({
     viewport: UKURAN,
     locale: 'id-ID',
@@ -262,7 +296,7 @@ async function rekam(browser, id) {
   const r = new Rekaman(page)
   await page.goto(`${BASE}/login`)
   await r.kartu(alur.judul)
-  await masuk(r, /^Admin/)
+  await masuk(r, alur.akun ?? /^Admin/)
   await r.kartu(alur.judul, 1800)
   await r.kartu(null)
   await r.jeda(500)
@@ -286,10 +320,12 @@ async function main() {
   const ids = process.argv.slice(2)
   fs.mkdirSync(KELUAR, { recursive: true })
   const browser = await chromium.launch()
+  const daftar = semuaAlur()
   let gagal = 0
-  for (const id of ids.length ? ids : Object.keys(ALUR)) {
+  for (const id of ids.length ? ids : Object.keys(daftar)) {
     try {
-      await rekam(browser, id)
+      if (!daftar[id]) throw new Error('alur tidak dikenal')
+      await rekam(browser, id, daftar)
       const mb = fs.statSync(path.join(KELUAR, `${id}.webm`)).size / 1048576
       console.log(`${id}: ${mb.toFixed(1)} MB`)
     } catch (err) {

@@ -7,9 +7,10 @@
  * langkah-langkah itu sebagai tur berpenunjuk lintas halaman, dan
  * scripts/check-tour-anchors.mjs memeriksa setiap `tunjuk` benar-benar ada.
  *
- * Berkas video ada di public/video-panduan dan direkam oleh scripts/rekam-panduan.cjs.
- * `id` menjadi nama berkasnya, dan `video: true` hanya untuk alur yang videonya
- * masih sesuai tampilan sekarang. Rekam ulang saat tampilan alurnya berubah.
+ * Setiap alur punya video di public/video-panduan, direkam oleh
+ * scripts/rekam-panduan.cjs dengan `id` sebagai nama berkasnya. Alur tanpa
+ * skrip khusus direkam dari turnya sendiri, jadi rekam ulang alur itu setelah
+ * langkah atau tampilannya berubah.
  */
 
 export type PeranPanduan = 'admin' | 'mc' | 'st'
@@ -33,7 +34,6 @@ export interface AlurPanduan {
   judul: string
   ringkas: string
   peran: PeranPanduan[]
-  video?: boolean
   langkah: LangkahPanduan[]
 }
 
@@ -44,7 +44,6 @@ export const ALUR: AlurPanduan[] = [
     judul: 'Impor member dari Business Network International Connect',
     ringkas: 'Dua laporan Business Network International Connect mengisi data member dan jatuh temponya.',
     peran: ['admin'],
-    video: true,
     langkah: [
       {
         teks: 'Buka Pengaturan, lalu Impor Data. Biarkan Chapter tujuan pada pilihan Dari laporan Business Network International Connect.',
@@ -61,7 +60,6 @@ export const ALUR: AlurPanduan[] = [
     judul: 'Tambah member dan tagih pendaftaran',
     ringkas: 'Untuk member baru yang tidak datang dari daftar visitor.',
     peran: ['admin'],
-    video: true,
     langkah: [
       { teks: 'Buka Member, lalu tekan Tambah Member. Isi nama, chapter, dan bidang usaha.', buka: '/members', tunjuk: 'member-filters' },
       { teks: 'Member masuk dengan status New Member dan tampil di daftar ini.', buka: '/members', tunjuk: 'member-table' },
@@ -75,7 +73,6 @@ export const ALUR: AlurPanduan[] = [
     judul: 'Ubah kontak atau status member',
     ringkas: 'Memperbaiki email dan no. HP, atau menandai member drop.',
     peran: ['admin'],
-    video: true,
     langkah: [
       { teks: 'Buka Member, lalu pilih nama member.', buka: '/members', tunjuk: 'member-table' },
       { teks: 'Tekan Ubah Data, lalu perbaiki email atau no. HP.' },
@@ -88,7 +85,6 @@ export const ALUR: AlurPanduan[] = [
     judul: 'Kirim invoice dan catat pembayaran',
     ringkas: 'Dari draft sampai lunas, termasuk pembayaran di luar Paper.id.',
     peran: ['admin'],
-    video: true,
     langkah: [
       { teks: 'Buka tab Draft di Semua Invoice.', buka: '/invoices?status=draft', tunjuk: 'invoice-status-tabs' },
       {
@@ -388,7 +384,7 @@ export const ALUR: AlurPanduan[] = [
       {
         teks: 'Saringan chapter, tipe, periode renewal, dan tanggal ada di baris yang sama. Periode yang dipilih ikut terbawa ke halaman lain.',
         buka: '/invoices',
-        tunjuk: 'invoice-filters',
+        tunjuk: 'invoice-filter-bar',
       },
       {
         teks: 'Laporan punya saringan periode, kota, dan chapter di atas ketiga tabnya: Keuangan, Renewal, dan Operasional.',

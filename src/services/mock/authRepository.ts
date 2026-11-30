@@ -15,6 +15,10 @@ export const DEMO_ACCOUNTS: Record<
   // menyaring berdasarkan chapter.
   'admin@bni-finance.com': { id: 'admin-national', name: 'Admin Nasional', role: 'admin', chapterId: null },
   'user@bni-finance.com': { id: 'user-demo', name: 'User Business Network International', role: 'user', chapterId: null },
+  // MC dan ST berlingkup chapter, untuk mencoba alur konfirmasi renewal dari
+  // sisi masing-masing peran.
+  'mc@bni-finance.com': { id: 'mc-demo', name: 'MC Garuda', role: 'mc', chapterId: 'ch-garuda' },
+  'st@bni-finance.com': { id: 'st-demo', name: 'ST Garuda', role: 'st', chapterId: 'ch-garuda' },
 }
 
 const DEFAULT_ACCOUNT = DEMO_ACCOUNTS['admin@bni-finance.com']

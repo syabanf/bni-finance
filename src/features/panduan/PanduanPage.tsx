@@ -82,10 +82,8 @@ function KartuAlur({ alur }: { alur: AlurPanduan }) {
     </CardBody>
   )
 
-  if (!alur.video) return <Card>{isi}</Card>
-
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden" data-alur={alur.id}>
       <div className="grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="bg-ink-900">
           {/* preload none: video tidak boleh terunduh hanya karena halaman dibuka. */}
