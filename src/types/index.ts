@@ -105,6 +105,8 @@ export interface FeeSettings {
 // Invoice
 // ---------------------------------------------------------------------------
 
+export type BilledTo = 'personal' | 'company'
+
 export interface Invoice {
   id: string
   /** Human-friendly number, e.g. INV-2026-001 */
@@ -138,6 +140,8 @@ export interface Invoice {
   /** Kapan finance mengajukan renewal member ini ke BNI Global, dan oleh siapa. */
   renewalSubmittedAt?: string
   renewalSubmittedBy?: string
+  /** Invoice ditagihkan atas nama pribadi member atau perusahaannya. */
+  billedTo?: BilledTo
   /**
    * Komponen harga yang berlaku saat invoice dibuat; jumlahnya sama dengan
    * `amount`. Tidak ada bila invoice satu baris.
@@ -276,6 +280,9 @@ export interface InvoiceFilters {
   aging?: '1-30' | '31-60' | '60+' | 'all'
   /** Invoice renewal lunas yang belum (`pending`) atau sudah (`done`) diajukan ke BNI Global. */
   submission?: 'pending' | 'done'
+  /** Awal masa keanggotaan (period_start), untuk saringan periode renewal. */
+  periodFrom?: string
+  periodTo?: string
   dueFrom?: string
   dueTo?: string
   issuedFrom?: string
@@ -368,6 +375,9 @@ export interface PaymentFilters {
   type?: InvoiceType | 'all'
   paidFrom?: string
   paidTo?: string
+  /** Awal masa keanggotaan invoice yang dibayar, untuk saringan periode renewal. */
+  periodFrom?: string
+  periodTo?: string
   limit?: number
   offset?: number
   summary?: boolean
@@ -545,9 +555,6 @@ export interface RenewalRequest {
   renewalDate: string | null
   createdAt: string
   updatedAt: string
-  /** Kapan dan oleh siapa ST meminta invoice ke finance. */
-  invoiceRequestedAt?: string | null
-  invoiceRequestedBy?: string | null
   /** Tahap member ini dalam alur renewal, dihitung server. */
   stage: RenewalStage
   /** Invoice renewal yang terbit untuk konfirmasi ini. */
@@ -562,12 +569,49 @@ export interface RenewalRequest {
  */
 export type RenewalStage =
   | RenewalAnswer
-  | 'invoice_requested'
   | 'invoice_draft'
   | 'invoiced'
   | 'proof_pending'
   | 'paid'
   | 'submitted'
+
+/** Invoice yang terbit otomatis saat MC menjawab Diterima. */
+export interface HasilTagih {
+  invoiceId?: string
+  number?: string
+  terkirim: boolean
+  pesan?: string
+}
+
+export interface BusinessField {
+  id: number
+  name: string
+  /** Member yang bidang usahanya bernama sama. */
+  memberCount: number
+  createdAt: string
+}
+
+/** Hitungan konfirmasi dan tagihan untuk satu periode atau satu chapter. */
+export interface RingkasanRenewal {
+  key: string
+  name: string
+  startDate?: string
+  requested: number
+  pending: number
+  accepted: number
+  rejected: number
+  unsure: number
+  invoiced: number
+  paid: number
+  unpaid: number
+  paidAmount: number
+  unpaidAmount: number
+}
+
+export interface LaporanRenewal {
+  perPeriod: RingkasanRenewal[]
+  perChapter: RingkasanRenewal[]
+}
 
 export type ProofStatus = 'pending' | 'approved' | 'rejected'
 

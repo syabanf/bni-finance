@@ -1,6 +1,6 @@
 import { ApiError, api, fileUrl, query, type ListResponse } from '@/lib/apiClient'
 import { todayISO } from '@/lib/date'
-import type { CreateInvoiceInput, InvoiceRepository, ManualPaymentInput } from '@/services/types'
+import type { CreateInvoiceInput, HasilMassal, InvoiceRepository, ManualPaymentInput } from '@/services/types'
 import type {
   AuditLogEntry,
   Chapter,
@@ -137,6 +137,8 @@ function paramFilter(f: InvoiceFilters | undefined) {
     chapterId: nilai(f?.chapterId),
     aging: nilai(f?.aging),
     submission: f?.submission,
+    periodFrom: f?.periodFrom || undefined,
+    periodTo: f?.periodTo || undefined,
     q: f?.search?.trim() || undefined,
     dueFrom: f?.dueFrom || undefined,
     dueTo: f?.dueTo || undefined,
@@ -209,7 +211,7 @@ export const apiInvoiceRepository: InvoiceRepository = {
     })
   },
 
-  async send(id) {
+  async send(id, billedTo) {
     const invoice = await api.get<Invoice>(`/invoices/${encodeURIComponent(id)}`)
     if (invoice.status !== 'draft') throw new Error('Hanya invoice draft yang bisa dikirim')
 
@@ -228,7 +230,7 @@ export const apiInvoiceRepository: InvoiceRepository = {
     // one that forgot would quietly stop reaching members while still
     // reporting success. Set the channels in Pengaturan.
     try {
-      return await api.post<Invoice>(`/invoices/${encodeURIComponent(id)}/send`, {})
+      return await api.post<Invoice>(`/invoices/${encodeURIComponent(id)}/send`, billedTo ? { billedTo } : {})
     } catch (err) {
       // Berhasil bila invoice sudah tidak lagi draft — server memindahkannya
       // ke sent dalam satu transaksi bersama pencatatan hasil Paper.id.
@@ -320,6 +322,10 @@ export const apiInvoiceRepository: InvoiceRepository = {
     const { url } = await api.upload('/uploads', file)
     const inv = await api.put<Invoice>(`/invoices/${encodeURIComponent(id)}/tax-invoice`, { url })
     return { ...inv, taxInvoiceUrl: fileUrl(inv.taxInvoiceUrl) }
+  },
+
+  async voidBulk(ids) {
+    return api.post<HasilMassal>('/invoices/void', { invoiceIds: ids })
   },
 
   async markRenewalSubmitted(ids, submittedAt) {

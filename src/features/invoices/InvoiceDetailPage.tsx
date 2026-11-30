@@ -21,7 +21,7 @@ import { BellRing,
   UserMinus,
   Globe2,
 } from 'lucide-react'
-import type { AuditAction, AuditLogEntry, InvoiceWithRelations, PaymentWithInvoice } from '@/types'
+import type { AuditAction, AuditLogEntry, BilledTo, InvoiceWithRelations, PaymentWithInvoice } from '@/types'
 import {
   Avatar,
   Badge,
@@ -49,6 +49,7 @@ import { MANUAL_METHODS, paymentMethodLabel } from '@/lib/paymentMethod'
 import { addYear, todayISO } from '@/lib/date'
 import { cn } from '@/lib/cn'
 import { InvoicePreview } from './components/InvoicePreview'
+import { PilihAtasNama } from './components/PilihAtasNama'
 import { BuktiBayarCard } from '@/features/payments/components/BuktiBayarCard'
 import { PengajuanCard } from '@/features/renewal/components/PengajuanCard'
 import { downloadInvoice } from './lib/invoiceDocument'
@@ -106,6 +107,7 @@ export function InvoiceDetailPage() {
   const [cancelReason, setCancelReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [copiedLink, setCopiedLink] = useState(false)
+  const [atasNama, setAtasNama] = useState<BilledTo>('personal')
 
   // Manual payment form
   const [mpAmount, setMpAmount] = useState(0)
@@ -376,6 +378,10 @@ export function InvoiceDetailPage() {
               <DetailItem label="Tipe" value={invoice.type === 'registration' ? 'Pendaftaran' : 'Renewal'} />
               <DetailItem label="Jatuh Tempo" value={invoice.dueDate ? formatDate(invoice.dueDate) : '—'} />
               <DetailItem label="Mata Uang" value={invoice.currency} />
+              <DetailItem
+                label="Atas Nama"
+                value={invoice.billedTo === 'company' ? `Perusahaan (${invoice.member?.company || '—'})` : 'Pribadi'}
+              />
               <DetailItem label="Awal Periode" value={formatDate(invoice.periodStart)} />
               <DetailItem label="Akhir Periode" value={formatDate(invoice.periodEnd)} />
               <DetailItem label="Tanggal Dibuat" value={formatDateTime(invoice.createdAt)} />
@@ -660,20 +666,27 @@ export function InvoiceDetailPage() {
         open={dialog === 'send'}
         onClose={() => setDialog(null)}
         title="Terbitkan Invoice?"
-        description="Invoice akan berubah status menjadi Outstanding dan jatuh tempo dihitung mulai hari ini + 30 hari."
+        description="Invoice dikirim lewat Paper.id dan berubah status menjadi Outstanding. Jatuh tempo dihitung dari hari ini."
         footer={
           <>
             <Button variant="outline" onClick={() => setDialog(null)} disabled={busy}>Batal</Button>
             <Button
               loading={busy}
-              onClick={() => runAction(() => invoiceService.send(invoice.id), 'Invoice diterbitkan — status Outstanding.')}
+              onClick={() => runAction(() => invoiceService.send(invoice.id, atasNama), 'Invoice diterbitkan — status Outstanding.')}
             >
               <Send className="h-4 w-4" />
               Terbitkan
             </Button>
           </>
         }
-      />
+      >
+        <PilihAtasNama
+          value={atasNama}
+          onChange={setAtasNama}
+          namaPribadi={invoice.member?.name}
+          namaPerusahaan={invoice.member?.company ?? ''}
+        />
+      </Modal>
 
       <Modal
         open={dialog === 'paid'}

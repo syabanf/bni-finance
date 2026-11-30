@@ -17,6 +17,7 @@ import (
 	"github.com/syabanf/bni-finance/backend/internal/audit"
 	"github.com/syabanf/bni-finance/backend/internal/auth"
 	"github.com/syabanf/bni-finance/backend/internal/blackbox"
+	"github.com/syabanf/bni-finance/backend/internal/businessfield"
 	"github.com/syabanf/bni-finance/backend/internal/cache"
 	"github.com/syabanf/bni-finance/backend/internal/chapter"
 	"github.com/syabanf/bni-finance/backend/internal/config"
@@ -188,9 +189,11 @@ func run(log *slog.Logger) error {
 		chapterSvc.KedaluwarsakanAngka(ctx)
 	}
 
+	invoiceSvc := invoice.NewService(invoice.NewRepository(pool)).SetelahTulis(angkaBerubah)
+
 	handler := api.NewHandler(log, cfg, signer, api.Services{
 		Auth:      authSvc,
-		Invoice:   invoice.NewService(invoice.NewRepository(pool)).SetelahTulis(angkaBerubah),
+		Invoice:   invoiceSvc,
 		Payment:   payment.NewService(payment.NewRepository(pool)).SetelahTulis(angkaBerubah),
 		Member:    member.NewService(member.NewRepository(pool)),
 		Chapter:   chapterSvc,
@@ -203,8 +206,10 @@ func run(log *slog.Logger) error {
 			SetelahJalan(chapterSvc.Kedaluwarsakan),
 		Importer: importer.NewService(importer.NewRepository(pool)).
 			SetelahTerapkan(chapterSvc.Kedaluwarsakan),
-		Renewal:  renewal.NewService(renewal.NewRepository(pool), surat, cfg.AppBaseURL),
+		Renewal: renewal.NewService(renewal.NewRepository(pool), surat, cfg.AppBaseURL).
+			SetelahDiterima(renewal.PenagihDari(invoiceSvc, paperSvc)),
 		Period:   period.NewService(period.NewRepository(pool)),
+		Bidang:   businessfield.NewService(businessfield.NewRepository(pool)),
 		Proof:    proof.NewService(proof.NewRepository(pool)).SetelahTulis(angkaBerubah),
 		PaperID:  paperSvc,
 		Blackbox: recorder,

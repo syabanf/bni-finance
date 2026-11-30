@@ -15,7 +15,9 @@ import (
 	"github.com/syabanf/bni-finance/backend/internal/auth"
 	"github.com/syabanf/bni-finance/backend/internal/domain"
 	"github.com/syabanf/bni-finance/backend/internal/httpx"
+	"github.com/syabanf/bni-finance/backend/internal/invoice"
 	"github.com/syabanf/bni-finance/backend/internal/mailer"
+	"github.com/syabanf/bni-finance/backend/internal/paperid"
 )
 
 // Store adalah kontrak persistensi yang dibutuhkan service.
@@ -27,11 +29,9 @@ type Store interface {
 	NamaPeriode(ctx context.Context, id string) (string, error)
 	Create(ctx context.Context, memberIDs []string, period, requestedBy string, assignedMC *string) (*HasilCreate, error)
 	PenerimaMC(ctx context.Context, chapterIDs []string) ([]PenerimaMC, error)
+	Ringkasan(ctx context.Context, kunci, period, chapterID string) ([]domain.RingkasanRenewal, error)
 	Answer(ctx context.Context, id string, in domain.AnswerRenewalInput, answeredBy string) (*domain.RenewalRequest, error)
 	Delete(ctx context.Context, id string) error
-	MintaInvoice(ctx context.Context, ids []string, oleh string) (map[string]int, error)
-	BatalkanMintaInvoice(ctx context.Context, id string) (*domain.RenewalRequest, error)
-	PenerimaFinance(ctx context.Context) ([]PenerimaMC, error)
 }
 
 var _ Store = (*Repository)(nil)
@@ -63,6 +63,55 @@ type Service struct {
 	repo    Store
 	surat   Surat
 	baseURL string
+	tagih   Penagih
+}
+
+// HasilTagih melaporkan invoice yang terbit otomatis setelah MC menjawab
+// Diterima. Kegagalannya tidak menggagalkan jawaban MC: jawaban sudah
+// tersimpan, dan admin bisa menerbitkan atau mengirim invoicenya sendiri.
+type HasilTagih struct {
+	InvoiceID string `json:"invoiceId,omitempty"`
+	Number    string `json:"number,omitempty"`
+	Terkirim  bool   `json:"terkirim"`
+	Pesan     string `json:"pesan,omitempty"`
+}
+
+// Penagih menerbitkan dan mengirim invoice renewal seorang member.
+type Penagih func(ctx context.Context, memberID string) HasilTagih
+
+// batasTagih membatasi pembuatan dan pengiriman satu invoice ke Paper.id.
+const batasTagih = 45 * time.Second
+
+// PenagihDari menerbitkan invoice renewal lalu mengirimnya lewat Paper.id atas
+// nama pribadi member. Invoice yang gagal dikirim tetap tersimpan sebagai
+// draft, dan alasannya sampai ke MC.
+func PenagihDari(inv *invoice.Service, paper *paperid.Service) Penagih {
+	return func(ctx context.Context, memberID string) HasilTagih {
+		baru, err := inv.TerbitkanRenewal(ctx, memberID)
+		if err != nil {
+			return HasilTagih{Pesan: "invoice tidak dibuat: " + err.Error()}
+		}
+		h := HasilTagih{InvoiceID: baru.ID, Number: baru.Number}
+		if _, err := paper.Send(ctx, baru.ID, paperid.SendOptions{}); err != nil {
+			h.Pesan = "invoice " + baru.Number + " tersimpan sebagai draft, belum terkirim: " + err.Error()
+			return h
+		}
+		h.Terkirim = true
+		return h
+	}
+}
+
+// SetelahDiterima memasang penagih yang dijalankan setiap kali MC menjawab
+// Diterima (masukan klien 30 November 2026).
+func (s *Service) SetelahDiterima(fn Penagih) *Service {
+	s.tagih = fn
+	return s
+}
+
+// HasilJawab adalah jawaban MC beserta invoice yang terbit karenanya.
+type HasilJawab struct {
+	*domain.RenewalRequest
+	Tagihan *HasilTagih `json:"tagihan,omitempty"`
 }
 
 func NewService(repo Store, surat Surat, baseURL string) *Service {
@@ -217,7 +266,7 @@ func (s *Service) pesanMC(p PenerimaMC, jumlah int, period, label string) mailer
 //
 // SIAPA yang boleh menjawab dijaga di sini, bukan di middleware: middleware
 // hanya tahu peran, sedangkan aturan ini juga menyangkut keadaan barisnya.
-func (s *Service) Jawab(ctx context.Context, id string, in domain.AnswerRenewalInput) (*domain.RenewalRequest, error) {
+func (s *Service) Jawab(ctx context.Context, id string, in domain.AnswerRenewalInput) (*HasilJawab, error) {
 	if err := in.Validate(); err != nil {
 		return nil, httpx.BadRequest(err.Error())
 	}
@@ -232,94 +281,34 @@ func (s *Service) Jawab(ctx context.Context, id string, in domain.AnswerRenewalI
 	if user.Role != domain.RoleMC && user.Role != domain.RoleAdmin {
 		return nil, httpx.Forbidden("hanya MC yang menjawab konfirmasi renewal")
 	}
-	return s.repo.Answer(ctx, id, in, user.ID)
+	r, err := s.repo.Answer(ctx, id, in, user.ID)
+	if err != nil || in.Answer != domain.RenewalWillRenew || s.tagih == nil {
+		return &HasilJawab{RenewalRequest: r}, err
+	}
+	// Invoice yang telanjur dibuat di Paper.id harus tercatat walau MC menutup
+	// halamannya di tengah jalan, jadi pembatalan permintaan tidak diteruskan.
+	ctxTagih, batal := context.WithTimeout(context.WithoutCancel(ctx), batasTagih)
+	defer batal()
+	tagihan := s.tagih(ctxTagih, r.MemberID)
+	if r2, err := s.repo.GetByID(ctx, id); err == nil {
+		r = r2
+	}
+	return &HasilJawab{RenewalRequest: r, Tagihan: &tagihan}, nil
 }
 
-// HasilMintaInvoice melaporkan permintaan invoice ST ke finance.
-type HasilMintaInvoice struct {
-	Diminta  int        `json:"diminta"`
-	Dilewati int        `json:"dilewati"`
-	Email    HasilEmail `json:"email"`
-}
-
-// MintaInvoice adalah langkah 3 alur renewal klien: ST meminta finance
-// nasional menerbitkan invoice untuk member yang sudah Diterima MC. Finance
-// mendapat satu email per permintaan, berisi jumlah member per chapter.
-func (s *Service) MintaInvoice(ctx context.Context, in domain.MintaInvoiceInput) (*HasilMintaInvoice, error) {
-	if err := in.Validate(); err != nil {
-		return nil, httpx.BadRequest(err.Error())
-	}
-	user, ok := auth.UserFrom(ctx)
-	if !ok {
-		return nil, httpx.Unauthorized("token tidak disertakan")
-	}
-	ids := dedup(in.IDs)
-	perChapter, err := s.repo.MintaInvoice(ctx, ids, user.Name)
+// Laporan merangkum konfirmasi renewal per periode (semua periode) dan per
+// chapter (periode terpilih, atau semua bila kosong), dalam lingkup chapter
+// pemanggil.
+func (s *Service) Laporan(ctx context.Context, period, chapterID string) (*domain.LaporanRenewal, error) {
+	perPeriode, err := s.repo.Ringkasan(ctx, "periode", "", chapterID)
 	if err != nil {
 		return nil, err
 	}
-	diminta := 0
-	for _, n := range perChapter {
-		diminta += n
-	}
-	return &HasilMintaInvoice{
-		Diminta: diminta, Dilewati: len(ids) - diminta,
-		Email: s.beritahuFinance(ctx, perChapter, user.Name),
-	}, nil
-}
-
-func (s *Service) BatalkanMintaInvoice(ctx context.Context, id string) (*domain.RenewalRequest, error) {
-	return s.repo.BatalkanMintaInvoice(ctx, id)
-}
-
-// beritahuFinance mengirim satu email ke tiap admin. Kegagalannya dilaporkan
-// di hasil, karena permintaannya sudah tersimpan dan tetap terlihat di antrean.
-func (s *Service) beritahuFinance(ctx context.Context, perChapter map[string]int, oleh string) HasilEmail {
-	hasil := HasilEmail{ChapterTanpaMC: []string{}}
-	if len(perChapter) == 0 {
-		return hasil
-	}
-	penerima, err := s.repo.PenerimaFinance(ctx)
+	perChapter, err := s.repo.Ringkasan(ctx, "chapter", period, chapterID)
 	if err != nil {
-		slog.Error("akun finance tidak terbaca, email permintaan invoice tidak dikirim", "error", err)
-		hasil.Gagal = 1
-		return hasil
+		return nil, err
 	}
-	if !s.surat.Siap() {
-		hasil.BelumDikonfigurasi = true
-		return hasil
-	}
-	jumlah := 0
-	for _, n := range perChapter {
-		jumlah += n
-	}
-	ctxKirim, batal := context.WithTimeout(context.WithoutCancel(ctx), batasEmail)
-	defer batal()
-	for _, p := range penerima {
-		if err := s.surat.Kirim(ctxKirim, s.pesanFinance(p, jumlah, oleh)); err != nil {
-			slog.Warn("email permintaan invoice gagal", "error", err)
-			hasil.Gagal++
-			continue
-		}
-		hasil.Terkirim++
-	}
-	return hasil
-}
-
-func (s *Service) pesanFinance(p PenerimaMC, jumlah int, oleh string) mailer.Pesan {
-	tautan := s.baseURL + "/renewal?periode=semua&tahap=invoice_requested"
-	ringkas := fmt.Sprintf("%s meminta invoice renewal untuk %d member yang sudah disetujui MC.", oleh, jumlah)
-	return mailer.Pesan{
-		Ke:     p.Email,
-		Jenis:  "permintaan-invoice",
-		Subjek: fmt.Sprintf("Permintaan invoice renewal: %d member", jumlah),
-		Teks: "Halo " + p.Nama + ",\r\n\r\n" + ringkas + "\r\n\r\n" +
-			"Buka antrean permintaan invoice:\r\n" + tautan + "\r\n",
-		HTML: `<div style="font:15px/1.6 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1a1a1a">` +
-			`<p>Halo ` + html.EscapeString(p.Nama) + `,</p>` +
-			`<p>` + html.EscapeString(ringkas) + `</p>` +
-			`<p><a href="` + html.EscapeString(tautan) + `" style="color:#c8102e">Buka permintaan invoice</a></p></div>`,
-	}
+	return &domain.LaporanRenewal{PerPeriode: perPeriode, PerChapter: perChapter}, nil
 }
 
 // Batalkan menghapus permintaan yang belum dijawab MC. Jawaban yang sudah ada
@@ -357,28 +346,11 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	// lain, tapi harus boleh menjawab di sini. Perannya diperiksa di service.
 	mux.HandleFunc("PATCH /api/v1/renewal-requests/{id}", h.jawab)
 	mux.HandleFunc("DELETE /api/v1/renewal-requests/{id}", auth.RequireWrite(h.batalkan))
-	// Langkah 3 alur renewal: ST meminta invoice ke finance, dan boleh
-	// menariknya selama invoicenya belum dibuat.
-	mux.HandleFunc("POST /api/v1/renewal-requests/invoice-requests", auth.RequireWrite(h.mintaInvoice))
-	mux.HandleFunc("DELETE /api/v1/renewal-requests/{id}/invoice-request", auth.RequireWrite(h.batalkanMintaInvoice))
+	mux.HandleFunc("GET /api/v1/reports/renewal", h.laporan)
 }
 
-func (h *Handler) mintaInvoice(w http.ResponseWriter, r *http.Request) {
-	var in domain.MintaInvoiceInput
-	if err := httpx.Decode(r, &in); err != nil {
-		httpx.Fail(w, err)
-		return
-	}
-	out, err := h.svc.MintaInvoice(r.Context(), in)
-	if err != nil {
-		httpx.Fail(w, err)
-		return
-	}
-	httpx.JSON(w, http.StatusOK, out)
-}
-
-func (h *Handler) batalkanMintaInvoice(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.BatalkanMintaInvoice(r.Context(), r.PathValue("id"))
+func (h *Handler) laporan(w http.ResponseWriter, r *http.Request) {
+	out, err := h.svc.Laporan(r.Context(), httpx.Query(r, "period"), httpx.Query(r, "chapterId"))
 	if err != nil {
 		httpx.Fail(w, err)
 		return

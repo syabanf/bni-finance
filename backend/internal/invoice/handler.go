@@ -77,6 +77,8 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		IssuedTo:   httpx.Query(r, "issuedTo"),
 		Aging:      httpx.Query(r, "aging"),
 		Submission: httpx.Query(r, "submission"),
+		PeriodFrom: httpx.Query(r, "periodFrom"),
+		PeriodTo:   httpx.Query(r, "periodTo"),
 		IDs:        hanyaUUID(httpx.QueryList(r, "ids", 200)),
 		MemberIDs:  httpx.QueryList(r, "memberIds", 200),
 		SentFrom:   httpx.Query(r, "sentFrom"),

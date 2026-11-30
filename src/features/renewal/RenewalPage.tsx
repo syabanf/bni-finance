@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { CalendarCog, CheckCircle2, FilePlus2, FileText, FileUp, HelpCircle, Send, Trash2, Undo2, Upload, XCircle } from 'lucide-react'
+import { CalendarCog, CheckCircle2, FileText, FileUp, HelpCircle, Send, Trash2, Upload, XCircle } from 'lucide-react'
 import type { MemberWithChapter, RenewalAnswer, RenewalRequest, RenewalStage } from '@/types'
 import {
   Badge,
@@ -72,7 +72,7 @@ export function RenewalPage() {
   // Email ke MC menautkan ?periode=, supaya halaman membuka periode yang ditanyakan.
   const [params] = useSearchParams()
   const [period, setPeriod] = useState(params.get('periode') ?? '')
-  // Email permintaan invoice ke finance menautkan ?periode=semua&tahap=invoice_requested.
+  // Tautan ke halaman ini boleh membawa ?tahap= untuk membuka satu status.
   const [tahap, setTahap] = useState<RenewalStage | 'all'>((params.get('tahap') as RenewalStage | null) ?? 'all')
   // Daftar periode datang dari master data yang dikelola admin. Tanpa tautan,
   // halaman membuka periode yang memuat hari ini.
@@ -93,7 +93,6 @@ export function RenewalPage() {
   )
   const navigate = useNavigate()
   const bolehTagih = useCan('invoice:create')
-  const bolehMintaInvoice = useCan('invoice:request')
   const bolehKirimBukti = useCan('payment:submit')
   // Daftar akun hanya bisa dibaca admin. Untuk ST dan MC panggilannya gagal,
   // dan itu tidak boleh menggagalkan halaman — kolom "Ditugaskan ke" cukup
@@ -157,17 +156,11 @@ export function RenewalPage() {
     }
   }, [tersaring])
 
-  // Langkah berikutnya setelah MC menjawab: yang Diterima dan belum ditagih
-  // dibawa ke Buat Invoice dalam keadaan terpilih. Tanpa ini orangnya harus
-  // pindah halaman dan mencari ulang nama yang baru saja ia lihat di sini.
-  //
-  // Yang sudah diminta ST ditagih lebih dulu: ST sedang menunggunya.
+  // Invoice terbit otomatis saat MC menjawab Diterima. Yang masih Diterima
+  // tanpa invoice adalah sisa: dijawab sebelum fitur itu ada, atau invoicenya
+  // dibatalkan. Admin menagihnya lewat Buat Invoice dalam keadaan terpilih.
   const siapDitagih = useMemo(
-    () =>
-      [
-        ...tersaring.filter((r) => r.stage === 'invoice_requested'),
-        ...tersaring.filter((r) => r.stage === 'will_renew'),
-      ].map((r) => r.memberId),
+    () => tersaring.filter((r) => r.stage === 'will_renew').map((r) => r.memberId),
     [tersaring],
   )
 
@@ -178,13 +171,8 @@ export function RenewalPage() {
   // Menjawab ulang yang sudah dijawab bukan hal yang dilarang, tapi memilih
   // "semua" lalu menimpa jawaban yang sudah masuk adalah cara paling mudah
   // menghapus pekerjaan MC lain tanpa sadar.
-  //
-  // ST memilih yang sudah Diterima dan belum diminta invoicenya.
-  const memilih = bolehMenjawab || bolehMintaInvoice
-  const bisaDipilih = useMemo(
-    () => tersaring.filter((r) => (bolehMenjawab ? r.answer === 'pending' : r.stage === 'will_renew')),
-    [tersaring, bolehMenjawab],
-  )
+  const memilih = bolehMenjawab
+  const bisaDipilih = useMemo(() => tersaring.filter((r) => r.answer === 'pending'), [tersaring])
   const idDipilih = useMemo(() => new Set(bisaDipilih.map((r) => r.id)), [bisaDipilih])
 
   // Pilihan dibersihkan saat daftarnya berubah. Tanpa ini, id yang sudah tidak
@@ -198,14 +186,18 @@ export function RenewalPage() {
     if (daftar.length === 0) return
     setMassalSibuk(true)
     let berhasil = 0
+    let terkirim = 0
     const gagal: string[] = []
+    const belumTerkirim: string[] = []
     // Satu per satu, dan SATU KEGAGALAN TIDAK MEMBATALKAN SISANYA. Melempar di
     // tengah loop meninggalkan sebagian terjawab dan sebagian tidak, tanpa ada
     // yang tahu batasnya di mana.
     for (const r of daftar) {
       try {
-        await renewalService.answer(r.id, answer)
+        const hasil = await renewalService.answer(r.id, answer)
         berhasil += 1
+        if (hasil.tagihan?.terkirim) terkirim += 1
+        else if (hasil.tagihan) belumTerkirim.push(r.memberName ?? r.memberId)
       } catch {
         gagal.push(r.memberName ?? r.memberId)
       }
@@ -213,11 +205,17 @@ export function RenewalPage() {
     setMassalSibuk(false)
     setTerpilih(new Set())
     permintaan.reload()
+    const daftarNama = (n: string[]) => `${n.slice(0, 3).join(', ')}${n.length > 3 ? '…' : ''}`
     toast(
-      gagal.length === 0
-        ? `${berhasil} konfirmasi diperbarui.`
-        : `${berhasil} berhasil, ${gagal.length} gagal: ${gagal.slice(0, 3).join(', ')}${gagal.length > 3 ? '…' : ''}`,
-      gagal.length === 0 ? 'success' : 'error',
+      [
+        `${berhasil} konfirmasi diperbarui`,
+        terkirim > 0 ? `${terkirim} invoice terkirim` : null,
+        belumTerkirim.length > 0 ? `invoice ${daftarNama(belumTerkirim)} belum terkirim, cek di halaman invoice` : null,
+        gagal.length > 0 ? `${gagal.length} gagal: ${daftarNama(gagal)}` : null,
+      ]
+        .filter(Boolean)
+        .join(', ') + '.',
+      gagal.length > 0 || belumTerkirim.length > 0 ? 'error' : 'success',
     )
   }
 
@@ -236,49 +234,19 @@ export function RenewalPage() {
     }
   }
 
-  // Langkah 3 alur renewal: ST meminta finance menerbitkan invoice.
-  const mintaInvoice = async (ids: string[]) => {
-    setMassalSibuk(true)
-    try {
-      const hasil = await renewalService.requestInvoice(ids)
-      const surel = hasil.email?.belumDikonfigurasi
-        ? ', email ke finance belum aktif di server'
-        : hasil.email?.terkirim
-          ? `, email terkirim ke ${hasil.email.terkirim} akun finance`
-          : ''
-      toast(
-        hasil.diminta > 0
-          ? `Invoice diminta untuk ${hasil.diminta} member${hasil.dilewati ? `, ${hasil.dilewati} dilewati` : ''}${surel}.`
-          : 'Tidak ada yang diminta: member itu sudah diminta atau sudah punya invoice.',
-        hasil.diminta > 0 ? 'success' : 'error',
-      )
-      setTerpilih(new Set())
-      permintaan.reload()
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Gagal meminta invoice.', 'error')
-    } finally {
-      setMassalSibuk(false)
-    }
-  }
-
-  const tarikPermintaanInvoice = async (r: RenewalRequest) => {
-    setMemproses(r.id)
-    try {
-      await renewalService.cancelInvoiceRequest(r.id)
-      toast(`Permintaan invoice ${r.memberName ?? r.memberId} ditarik.`)
-      permintaan.reload()
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Gagal menarik permintaan invoice.', 'error')
-    } finally {
-      setMemproses(null)
-    }
-  }
-
   const jawab = async (r: RenewalRequest, answer: RenewalAnswer) => {
     setMemproses(r.id)
     try {
-      await renewalService.answer(r.id, answer)
-      toast(`${r.memberName ?? r.memberId}: ${LABEL[answer]}.`)
+      const { tagihan } = await renewalService.answer(r.id, answer)
+      // Jawaban Diterima menerbitkan invoice. Pesan server dipakai apa adanya
+      // bila invoicenya gagal dibuat atau dikirim, supaya MC tahu sebabnya.
+      if (tagihan && !tagihan.terkirim) {
+        toast(`${r.memberName ?? r.memberId}: Diterima, tetapi ${tagihan.pesan ?? 'invoice belum terkirim'}.`, 'error')
+      } else {
+        toast(
+          `${r.memberName ?? r.memberId}: ${LABEL[answer]}${tagihan ? `, invoice ${tagihan.number} terkirim` : ''}.`,
+        )
+      }
       permintaan.reload()
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Gagal menyimpan jawaban.', 'error')
@@ -409,12 +377,6 @@ export function RenewalPage() {
               {terpilih.size} dipilih
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              {bolehMintaInvoice && !bolehMenjawab && (
-                <Button size="sm" loading={massalSibuk} onClick={() => mintaInvoice([...terpilih])}>
-                  <FilePlus2 className="h-4 w-4" />
-                  Minta invoice ke finance
-                </Button>
-              )}
               {bolehMenjawab && (
               <>
               <Button
@@ -513,7 +475,7 @@ export function RenewalPage() {
                   <Th>Jatuh tempo</Th>
                   <Th>Jawaban MC</Th>
                   <Th>Status renewal</Th>
-                  {(bolehMenjawab || bolehTagih || bolehMintaInvoice) && <Th className="text-right">Tindakan</Th>}
+                  {(bolehMenjawab || bolehTagih || bolehMeminta) && <Th className="text-right">Tindakan</Th>}
                 </Tr>
               </THead>
               <TBody>
@@ -561,23 +523,16 @@ export function RenewalPage() {
                     </Td>
                     <Td className="whitespace-nowrap">
                       <TahapBadge tahap={r.stage} />
-                      {r.invoiceId && r.invoiceNumber ? (
+                      {r.invoiceId && r.invoiceNumber && (
                         <Link
                           to={`/invoices/${r.invoiceId}`}
                           className="mt-1 block text-xs font-medium text-brand-600 hover:underline"
                         >
                           {r.invoiceNumber}
                         </Link>
-                      ) : (
-                        r.invoiceRequestedAt && (
-                          <div className="mt-1 text-xs text-ink-500">
-                            Diminta {formatDate(r.invoiceRequestedAt)}
-                            {r.invoiceRequestedBy ? ` oleh ${r.invoiceRequestedBy}` : ''}
-                          </div>
-                        )
                       )}
                     </Td>
-                    {(bolehMenjawab || bolehTagih || bolehMintaInvoice) && (
+                    {(bolehMenjawab || bolehTagih || bolehMeminta) && (
                       <Td className="text-right">
                         <div className="inline-flex flex-wrap justify-end gap-1">
                           {bolehMenjawab && (
@@ -605,24 +560,6 @@ export function RenewalPage() {
                               />
                             </>
                           )}
-                          {bolehMintaInvoice && r.stage === 'will_renew' && (
-                            <TombolJawab
-                              icon={FilePlus2}
-                              label="Minta invoice"
-                              tone="hover:text-brand-600"
-                              disabled={memproses === r.id || massalSibuk}
-                              onClick={() => mintaInvoice([r.id])}
-                            />
-                          )}
-                          {bolehMintaInvoice && r.stage === 'invoice_requested' && (
-                            <TombolJawab
-                              icon={Undo2}
-                              label="Tarik permintaan"
-                              tone="hover:text-red-600"
-                              disabled={memproses === r.id}
-                              onClick={() => tarikPermintaanInvoice(r)}
-                            />
-                          )}
                           {bolehKirimBukti && r.stage === 'invoiced' && r.invoiceId && (
                             <TombolJawab
                               icon={Upload}
@@ -631,7 +568,7 @@ export function RenewalPage() {
                               onClick={() => navigate(`/invoices/${r.invoiceId}`)}
                             />
                           )}
-                          {(bolehTagih || bolehMintaInvoice) && r.answer === 'pending' && (
+                          {bolehMeminta && r.answer === 'pending' && (
                             <TombolJawab
                               icon={Trash2}
                               label="Batalkan"

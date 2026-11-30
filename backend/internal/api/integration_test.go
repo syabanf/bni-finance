@@ -18,12 +18,14 @@ import (
 	"github.com/syabanf/bni-finance/backend/internal/api"
 	"github.com/syabanf/bni-finance/backend/internal/audit"
 	"github.com/syabanf/bni-finance/backend/internal/auth"
+	"github.com/syabanf/bni-finance/backend/internal/businessfield"
 	"github.com/syabanf/bni-finance/backend/internal/chapter"
 	"github.com/syabanf/bni-finance/backend/internal/config"
 	"github.com/syabanf/bni-finance/backend/internal/dashboard"
 	"github.com/syabanf/bni-finance/backend/internal/domain"
 	"github.com/syabanf/bni-finance/backend/internal/invoice"
 	"github.com/syabanf/bni-finance/backend/internal/member"
+	"github.com/syabanf/bni-finance/backend/internal/paperid"
 	"github.com/syabanf/bni-finance/backend/internal/payment"
 	"github.com/syabanf/bni-finance/backend/internal/period"
 	"github.com/syabanf/bni-finance/backend/internal/proof"
@@ -128,8 +130,12 @@ func newLiveServer(t *testing.T) *liveStack {
 
 	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	signer := testSigner(t)
+	invoiceSvc := invoice.NewService(invoice.NewRepository(pool))
+	// Tanpa kredensial: Paper.id tidak tersedia, jadi invoice yang terbit
+	// otomatis tetap draft dan void tidak menghubungi siapa pun.
+	paperSvc := paperid.NewService(paperid.NewRepository(pool), "", "", "", "", nil)
 	h := api.NewHandler(log, config.Config{AllowedOrigins: []string{"*"}}, signer, api.Services{
-		Invoice:   invoice.NewService(invoice.NewRepository(pool)),
+		Invoice:   invoiceSvc,
 		Payment:   payment.NewService(payment.NewRepository(pool)),
 		Member:    member.NewService(member.NewRepository(pool)),
 		Chapter:   chapter.NewService(chapter.NewRepository(pool)),
@@ -137,9 +143,12 @@ func newLiveServer(t *testing.T) *liveStack {
 		Audit:     audit.NewService(audit.NewRepository(pool)),
 		Dashboard: dashboard.NewService(dashboard.NewRepository(pool)),
 		Report:    report.NewService(report.NewRepository(pool)),
-		Renewal:   renewal.NewService(renewal.NewRepository(pool), suratMati{}, ""),
-		Period:    period.NewService(period.NewRepository(pool)),
-		Proof:     proof.NewService(proof.NewRepository(pool)),
+		Renewal: renewal.NewService(renewal.NewRepository(pool), suratMati{}, "").
+			SetelahDiterima(renewal.PenagihDari(invoiceSvc, paperSvc)),
+		PaperID: paperSvc,
+		Period:  period.NewService(period.NewRepository(pool)),
+		Proof:   proof.NewService(proof.NewRepository(pool)),
+		Bidang:  businessfield.NewService(businessfield.NewRepository(pool)),
 	}, pool.Ping)
 
 	srv := httptest.NewServer(h)

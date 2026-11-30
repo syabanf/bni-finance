@@ -820,7 +820,9 @@ alter table invoices add column if not exists rincian jsonb;
 --
 --   1. BNI Global mengirim email ke MC dan ST berisi member yang jatuh tempo.
 --   2. ST meminta konfirmasi, MC menjawab (renewal_requests).
---   3. ST meminta invoice ke finance nasional (invoice_requested_*).
+--   3. ST meminta invoice ke finance nasional. Sejak 30 November 2026 invoice
+--      terbit otomatis saat MC menjawab Diterima, dan kolom invoice_requested_*
+--      tidak dipakai lagi. Kolomnya dibiarkan supaya migrasi tidak membuang data.
 --   4. Finance menerbitkan invoice dan mengirimnya ke member.
 --   5. ST mengirim bukti bayar, finance memverifikasinya (payment_proofs).
 --   6. Finance mengajukan renewal ke BNI Global (renewal_submitted_*).
@@ -832,9 +834,7 @@ alter table renewal_requests
   add column if not exists invoice_requested_at timestamptz,
   add column if not exists invoice_requested_by text;
 
--- Antrean "invoice diminta" di halaman finance hanya membaca baris yang terisi.
-create index if not exists idx_renewal_invoice_requested
-  on renewal_requests (invoice_requested_at) where invoice_requested_at is not null;
+drop index if exists idx_renewal_invoice_requested;
 
 alter table invoices
   add column if not exists renewal_submitted_at timestamptz,
@@ -885,6 +885,38 @@ create index if not exists idx_payment_proofs_status
   on payment_proofs (status, submitted_at desc);
 create index if not exists idx_payment_proofs_chapter
   on payment_proofs (chapter_id, status);
+
+
+-- ---------------------------------------------------------------------------
+-- Masukan klien 30 November 2026
+-- ---------------------------------------------------------------------------
+
+-- Invoice bisa ditagihkan atas nama pribadi member atau perusahaannya. Admin
+-- memilihnya saat mengirim; bawaannya pribadi.
+alter table invoices
+  add column if not exists billed_to text not null default 'personal';
+do $$ begin
+  alter table invoices add constraint invoices_billed_to_check
+    check (billed_to in ('personal', 'company'));
+exception when duplicate_object then null; end $$;
+
+-- Master data bidang usaha, untuk pilihan di formulir member. Kolom
+-- members.business_field tetap teks: nilai lama yang belum ada di master data
+-- tidak hilang, dan mengganti nama bidang tidak menulis ulang member.
+create table if not exists business_fields (
+  id         bigserial primary key,
+  name       text not null,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists idx_business_fields_name on business_fields (lower(name));
+
+-- Isi awal dari bidang usaha yang sudah dipakai member, satu kali saat tabelnya kosong.
+insert into business_fields (name)
+select distinct on (lower(trim(business_field))) trim(business_field)
+from members
+where nullif(trim(business_field), '') is not null
+  and not exists (select 1 from business_fields)
+order by lower(trim(business_field)), trim(business_field);
 
 
 create table if not exists integration_calls (

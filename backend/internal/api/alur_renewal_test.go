@@ -1,18 +1,21 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/syabanf/bni-finance/backend/internal/domain"
+	"github.com/syabanf/bni-finance/backend/internal/testdb"
 )
 
-// Alur renewal dari klien lewat HTTP di atas Postgres: ST meminta invoice,
-// finance menerbitkan, ST mengirim bukti bayar, finance memverifikasi, lalu
-// finance mengajukan renewal ke BNI Global. Langkah 1 (email BNI Global) dan
-// langkah 2 (konfirmasi MC) diuji di tempat lain.
+// Alur renewal dari klien lewat HTTP di atas Postgres: ST meminta konfirmasi,
+// MC menjawab Diterima dan invoice terbit otomatis, ST mengirim bukti bayar,
+// finance memverifikasi, lalu finance mengajukan renewal ke BNI Global.
 //
 // Setiap langkah juga memeriksa tahap yang tampil di Konfirmasi Renewal.
 func TestAlurRenewalKlien(t *testing.T) {
@@ -26,10 +29,15 @@ func TestAlurRenewalKlien(t *testing.T) {
 	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members",
 		`{"chapterId":"ch-alur","name":"Anggota Alur","renewalDate":"`+inDays(20)+`"}`,
 		http.StatusCreated), &m)
-	konfirmasiRenewal(t, s.pool, m.ID)
 
-	st := s.tokenST(t, "ch-alur")
-	stLain := s.tokenST(t, "ch-lain")
+	st := s.tokenPeran(t, domain.RoleST, "ch-alur")
+	stLain := s.tokenPeran(t, domain.RoleST, "ch-lain")
+	mc := s.tokenPeran(t, domain.RoleMC, "ch-alur")
+
+	periode := "uji-alur"
+	testdb.Periode(t, s.pool, periode)
+	s.reqAs(t, st, http.MethodPost, "/api/v1/renewal-requests",
+		`{"memberIds":["`+m.ID+`"],"period":"`+periode+`"}`, http.StatusCreated)
 
 	permintaan := func() domain.RenewalRequest {
 		t.Helper()
@@ -46,49 +54,49 @@ func TestAlurRenewalKlien(t *testing.T) {
 			t.Fatalf("tahap: dapat %q, mau %q", dapat, mau)
 		}
 	}
-	tahap(domain.RenewalStage(domain.RenewalWillRenew))
+	tahap(domain.RenewalStage(domain.RenewalPending))
 	idKonfirmasi := permintaan().ID
-	mintaInvoice := `{"ids":["` + idKonfirmasi + `"]}`
-
-	// Langkah 3. ST chapter lain tidak menandai apa pun, ST chapternya sendiri
-	// menandai satu, dan permintaan kedua dilewati.
-	var minta struct{ Diminta, Dilewati int }
-	mustJSON(t, s.reqAs(t, stLain, http.MethodPost, "/api/v1/renewal-requests/invoice-requests",
-		mintaInvoice, http.StatusOK), &minta)
-	if minta.Diminta != 0 {
-		t.Fatalf("ST chapter lain menandai %d permintaan", minta.Diminta)
-	}
-	mustJSON(t, s.reqAs(t, st, http.MethodPost, "/api/v1/renewal-requests/invoice-requests",
-		mintaInvoice, http.StatusOK), &minta)
-	if minta.Diminta != 1 {
-		t.Fatalf("permintaan invoice: diminta %d, mau 1", minta.Diminta)
-	}
-	mustJSON(t, s.reqAs(t, st, http.MethodPost, "/api/v1/renewal-requests/invoice-requests",
-		mintaInvoice, http.StatusOK), &minta)
-	if minta.Diminta != 0 || minta.Dilewati != 1 {
-		t.Fatalf("permintaan ulang: %+v, mau dilewati", minta)
-	}
-	tahap(domain.StageInvoiceRequested)
-	var antrean struct{ Meta struct{ Total int } }
-	mustJSON(t, s.req(t, http.MethodGet, "/api/v1/renewal-requests?stage=invoice_requested", "", http.StatusOK), &antrean)
-	if antrean.Meta.Total != 1 {
-		t.Fatalf("antrean invoice diminta: %d, mau 1", antrean.Meta.Total)
-	}
 	s.req(t, http.MethodGet, "/api/v1/renewal-requests?stage=ngawur", "", http.StatusBadRequest)
 
-	// Menarik lalu meminta lagi.
-	s.reqAs(t, st, http.MethodDelete, "/api/v1/renewal-requests/"+idKonfirmasi+"/invoice-request", "", http.StatusOK)
-	tahap(domain.RenewalStage(domain.RenewalWillRenew))
-	s.reqAs(t, st, http.MethodPost, "/api/v1/renewal-requests/invoice-requests", mintaInvoice, http.StatusOK)
+	// Langkah 3 dan 4 (sejak 30 November 2026). ST tidak bisa menjawab. MC
+	// menjawab Diterima dan invoice renewal terbit otomatis. Paper.id tidak
+	// dikonfigurasi di tes ini, jadi invoicenya tersimpan sebagai draft dan
+	// MC menerima alasannya.
+	terima := `{"answer":"will_renew"}`
+	s.reqAs(t, st, http.MethodPatch, "/api/v1/renewal-requests/"+idKonfirmasi, terima, http.StatusForbidden)
+	var jawab struct {
+		Answer  domain.RenewalAnswer
+		Tagihan struct {
+			InvoiceID, Number, Pesan string
+			Terkirim                 bool
+		}
+	}
+	mustJSON(t, s.reqAs(t, mc, http.MethodPatch, "/api/v1/renewal-requests/"+idKonfirmasi, terima, http.StatusOK), &jawab)
+	if jawab.Answer != domain.RenewalWillRenew || jawab.Tagihan.InvoiceID == "" || jawab.Tagihan.Terkirim ||
+		!strings.Contains(jawab.Tagihan.Pesan, "belum terkirim") {
+		t.Fatalf("jawaban Diterima: %+v", jawab)
+	}
+	tahap(domain.StageInvoiceDraft)
+	var inv domain.Invoice
+	mustJSON(t, s.req(t, http.MethodGet, "/api/v1/invoices/"+jawab.Tagihan.InvoiceID, "", http.StatusOK), &inv)
+	if inv.Type != domain.TypeRenewal || inv.Amount <= 0 || inv.BilledTo != "personal" ||
+		inv.PeriodStart.Format(domain.DateLayout) != inDays(20) {
+		t.Fatalf("invoice otomatis: tipe %s, nominal %d, atas nama %q, mulai %s",
+			inv.Type, inv.Amount, inv.BilledTo, inv.PeriodStart)
+	}
 
-	// Langkah 4. ST tidak menerbitkan dan tidak mengirim invoice.
+	// Menjawab Diterima lagi tidak menerbitkan invoice kedua.
+	jawab.Tagihan.InvoiceID, jawab.Tagihan.Pesan = "", ""
+	mustJSON(t, s.reqAs(t, mc, http.MethodPatch, "/api/v1/renewal-requests/"+idKonfirmasi, terima, http.StatusOK), &jawab)
+	if jawab.Tagihan.InvoiceID != "" || !strings.Contains(jawab.Tagihan.Pesan, "belum dibayar ("+inv.Number+")") {
+		t.Fatalf("jawaban Diterima kedua: %+v", jawab.Tagihan)
+	}
+
+	// ST tidak menerbitkan dan tidak mengirim invoice.
 	badan := `{"memberId":"` + m.ID + `","chapterId":"ch-alur","type":"renewal","amount":11523200,` +
 		`"dueDate":"` + inDays(30) + `","periodStart":"` + inDays(0) + `","periodEnd":"` + inDays(365) + `"}`
 	s.reqAs(t, st, http.MethodPost, "/api/v1/invoices", badan, http.StatusForbidden)
-	var inv domain.Invoice
-	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices", badan, http.StatusCreated), &inv)
-	tahap(domain.StageInvoiceDraft)
-	s.reqAs(t, st, http.MethodDelete, "/api/v1/renewal-requests/"+idKonfirmasi+"/invoice-request", "", http.StatusConflict)
+	s.reqAs(t, st, http.MethodPost, "/api/v1/invoices/send-bulk", `{"invoiceIds":["`+inv.ID+`"]}`, http.StatusForbidden)
 	s.req(t, http.MethodPatch, "/api/v1/invoices/"+inv.ID, `{"status":"sent"}`, http.StatusOK)
 	tahap(domain.StageInvoiced)
 
@@ -218,19 +226,47 @@ func TestAlurRenewalKlien(t *testing.T) {
 		t.Fatalf("jejak audit tanpa pengajuan renewal: %+v", jejak.Data)
 	}
 
+	// Laporan renewal: MC melihat jawabannya, ST melihat lunas dan belum, dan
+	// ST chapter lain tidak melihat angka chapter ini.
+	laporan := func(token string) domain.LaporanRenewal {
+		t.Helper()
+		var out domain.LaporanRenewal
+		mustJSON(t, s.reqAs(t, token, http.MethodGet, "/api/v1/reports/renewal?period="+periode, "", http.StatusOK), &out)
+		return out
+	}
+	lap := laporan(st)
+	if len(lap.PerPeriode) != 1 || len(lap.PerChapter) != 1 {
+		t.Fatalf("laporan ST: %+v", lap)
+	}
+	if p := lap.PerPeriode[0]; p.Kunci != periode || p.Diminta != 1 || p.Diterima != 1 || p.Ditolak != 0 ||
+		p.Lunas != 1 || p.BelumBayar != 0 || p.NominalLunas != inv.Amount {
+		t.Errorf("ringkasan periode: %+v", p)
+	}
+	if lain := laporan(stLain); len(lain.PerPeriode) != 0 || len(lain.PerChapter) != 0 {
+		t.Errorf("ST chapter lain melihat laporan chapter ini: %+v", lain)
+	}
+
 	// Tanda yang salah pasang bisa dibatalkan, dan pembatalan kedua ditolak.
 	s.req(t, http.MethodDelete, "/api/v1/invoices/"+inv.ID+"/renewal-submission", "", http.StatusOK)
 	s.req(t, http.MethodDelete, "/api/v1/invoices/"+inv.ID+"/renewal-submission", "", http.StatusConflict)
 	tahap(domain.StagePaid)
 }
 
-// tokenST menandatangani token ST yang terikat ke satu chapter.
-func (s *liveStack) tokenST(t *testing.T, chapterID string) string {
+// tokenPeran menandatangani token ST atau MC yang terikat ke satu chapter.
+func (s *liveStack) tokenPeran(t *testing.T, peran domain.UserRole, chapterID string) string {
 	t.Helper()
-	token, _, err := s.signer.Sign(domain.User{
-		ID: "33333333-3333-3333-3333-333333333333", Email: "st-" + chapterID + "@example.com",
-		Name: "ST " + chapterID, Role: domain.RoleST, ChapterID: &chapterID,
-	}, time.Now())
+	// Akunnya dibuat sungguhan: jawaban MC menulis answered_by yang menunjuk
+	// ke tabel users lewat foreign key.
+	u := domain.User{Email: string(peran) + "-" + chapterID + "@example.com",
+		Name: string(peran) + " " + chapterID, Role: peran, ChapterID: &chapterID}
+	if err := s.pool.QueryRow(context.Background(), `
+		INSERT INTO users (email, password_hash, name, role, chapter_id) VALUES ($1, '-', $2, $3, $4)
+		ON CONFLICT (lower(email)) DO UPDATE SET name = excluded.name
+		RETURNING id::text`, u.Email, u.Name, peran, chapterID).Scan(&u.ID); err != nil {
+		t.Fatalf("buat akun %s: %v", peran, err)
+	}
+	t.Cleanup(func() { _, _ = s.pool.Exec(context.Background(), "DELETE FROM users WHERE id = $1", u.ID) })
+	token, _, err := s.signer.Sign(u, time.Now())
 	if err != nil {
 		t.Fatalf("tanda tangani token ST: %v", err)
 	}
@@ -241,5 +277,175 @@ func mustJSON(t *testing.T, b []byte, v any) {
 	t.Helper()
 	if err := json.Unmarshal(b, v); err != nil {
 		t.Fatalf("decode %s: %v", b, err)
+	}
+}
+
+// Void massal tanpa alasan: draft dan invoice terkirim batal, invoice lunas
+// dilaporkan gagal, dan ST tidak bisa memakainya.
+func TestVoidMassal(t *testing.T) {
+	s := newLiveServer(t)
+	s.req(t, http.MethodPost, "/api/v1/chapters",
+		`{"id":"ch-void","name":"Void","displayName":"BNI Void","cityName":"Jakarta"}`, http.StatusCreated)
+	// Satu member per invoice: member hanya boleh punya satu invoice pendaftaran.
+	buat := func(status string) string {
+		t.Helper()
+		var m domain.Member
+		mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members",
+			`{"chapterId":"ch-void","name":"Anggota `+status+`","status":"pending"}`, http.StatusCreated), &m)
+		var inv domain.Invoice
+		mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices",
+			`{"memberId":"`+m.ID+`","chapterId":"ch-void","type":"registration","amount":1000,`+
+				`"dueDate":"`+inDays(30)+`","periodStart":"`+inDays(0)+`","periodEnd":"`+inDays(365)+`"}`,
+			http.StatusCreated), &inv)
+		for _, st := range strings.Split(status, ",") {
+			if st != "draft" {
+				s.req(t, http.MethodPatch, "/api/v1/invoices/"+inv.ID, `{"status":"`+st+`"}`, http.StatusOK)
+			}
+		}
+		return inv.ID
+	}
+	draft, terkirim, lunas := buat("draft"), buat("sent"), buat("sent,paid")
+	badan := `{"invoiceIds":["` + draft + `","` + terkirim + `","` + lunas + `"]}`
+
+	s.reqAs(t, s.tokenPeran(t, domain.RoleST, "ch-void"), http.MethodPost, "/api/v1/invoices/void", badan, http.StatusForbidden)
+	var hasil struct {
+		Berhasil, Gagal int
+		Baris           []struct {
+			InvoiceID string
+			Berhasil  bool
+			Status    int
+		}
+	}
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices/void", badan, http.StatusOK), &hasil)
+	if hasil.Berhasil != 2 || hasil.Gagal != 1 {
+		t.Fatalf("void massal: %+v", hasil)
+	}
+	for _, b := range hasil.Baris {
+		if b.InvoiceID == lunas && (b.Berhasil || b.Status != http.StatusConflict) {
+			t.Errorf("invoice lunas ikut di-void: %+v", b)
+		}
+	}
+	for _, id := range []string{draft, terkirim} {
+		var inv domain.Invoice
+		mustJSON(t, s.req(t, http.MethodGet, "/api/v1/invoices/"+id, "", http.StatusOK), &inv)
+		if inv.Status != domain.StatusCancelled || inv.CancelReason == nil || *inv.CancelReason != "Void" {
+			t.Errorf("invoice %s sesudah void: status %s", id, inv.Status)
+		}
+	}
+	// Void kedua atas invoice yang sudah batal ditolak per baris, tidak 500.
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices/void", `{"invoiceIds":["`+draft+`"]}`, http.StatusOK), &hasil)
+	if hasil.Gagal != 1 {
+		t.Fatalf("void ulang: %+v", hasil)
+	}
+}
+
+// Master data bidang usaha: semua peran membaca, admin mengubah, nama ganda
+// ditolak, dan mengganti nama ikut mengganti bidang usaha member.
+func TestBidangUsaha(t *testing.T) {
+	s := newLiveServer(t)
+	_, _ = s.pool.Exec(context.Background(), "DELETE FROM business_fields")
+	s.req(t, http.MethodPost, "/api/v1/chapters",
+		`{"id":"ch-bidang","name":"Bidang","displayName":"BNI Bidang","cityName":"Jakarta"}`, http.StatusCreated)
+	st := s.tokenPeran(t, domain.RoleST, "ch-bidang")
+
+	var b domain.BusinessField
+	s.reqAs(t, st, http.MethodPost, "/api/v1/business-fields", `{"name":"Kuliner"}`, http.StatusForbidden)
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/business-fields", `{"name":"  Kuliner  "}`, http.StatusCreated), &b)
+	if b.Name != "Kuliner" {
+		t.Fatalf("nama tidak dirapikan: %q", b.Name)
+	}
+	s.req(t, http.MethodPost, "/api/v1/business-fields", `{"name":"kuliner"}`, http.StatusConflict)
+	s.req(t, http.MethodPost, "/api/v1/business-fields", `{"name":" "}`, http.StatusBadRequest)
+
+	s.req(t, http.MethodPost, "/api/v1/members",
+		`{"chapterId":"ch-bidang","name":"Pemilik Warung","businessField":"Kuliner"}`, http.StatusCreated)
+	mustJSON(t, s.req(t, http.MethodPatch, "/api/v1/business-fields/"+strconv.FormatInt(b.ID, 10),
+		`{"name":"Makanan dan Minuman"}`, http.StatusOK), &b)
+	if b.Name != "Makanan dan Minuman" || b.MemberCount != 1 {
+		t.Fatalf("ganti nama: %+v", b)
+	}
+	var daftar struct{ Data []domain.BusinessField }
+	mustJSON(t, s.reqAs(t, st, http.MethodGet, "/api/v1/business-fields", "", http.StatusOK), &daftar)
+	if len(daftar.Data) != 1 {
+		t.Fatalf("daftar bidang usaha: %+v", daftar.Data)
+	}
+	s.req(t, http.MethodDelete, "/api/v1/business-fields/"+strconv.FormatInt(b.ID, 10), "", http.StatusNoContent)
+	s.req(t, http.MethodDelete, "/api/v1/business-fields/"+strconv.FormatInt(b.ID, 10), "", http.StatusNotFound)
+	s.req(t, http.MethodDelete, "/api/v1/business-fields/abc", "", http.StatusNotFound)
+}
+
+// Saringan periode pada invoice dan pembayaran memakai awal masa keanggotaan.
+func TestSaringPeriode(t *testing.T) {
+	s := newLiveServer(t)
+	s.req(t, http.MethodPost, "/api/v1/chapters",
+		`{"id":"ch-periode","name":"Periode","displayName":"BNI Periode","cityName":"Jakarta"}`, http.StatusCreated)
+	var m domain.Member
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members",
+		`{"chapterId":"ch-periode","name":"Anggota Periode","status":"pending"}`, http.StatusCreated), &m)
+	var inv domain.Invoice
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices",
+		`{"memberId":"`+m.ID+`","chapterId":"ch-periode","type":"registration","amount":1000,`+
+			`"dueDate":"2026-07-10","periodStart":"2026-07-15","periodEnd":"2027-07-15"}`, http.StatusCreated), &inv)
+	s.req(t, http.MethodPost, "/api/v1/payments", `{"invoiceId":"`+inv.ID+`","amount":1000}`, http.StatusCreated)
+
+	jumlah := func(path string) int {
+		t.Helper()
+		var out struct{ Meta struct{ Total int } }
+		mustJSON(t, s.req(t, http.MethodGet, path, "", http.StatusOK), &out)
+		return out.Meta.Total
+	}
+	for _, k := range []struct {
+		q   string
+		mau int
+	}{
+		{"periodFrom=2026-07-01&periodTo=2026-12-31", 1},
+		{"periodFrom=2026-01-01&periodTo=2026-06-30", 0},
+		{"periodFrom=2026-07-15", 1},
+		{"periodTo=2026-07-14", 0},
+	} {
+		if n := jumlah("/api/v1/invoices?chapterId=ch-periode&" + k.q); n != k.mau {
+			t.Errorf("invoice %s: dapat %d, mau %d", k.q, n, k.mau)
+		}
+		if n := jumlah("/api/v1/payments?chapterId=ch-periode&" + k.q); n != k.mau {
+			t.Errorf("pembayaran %s: dapat %d, mau %d", k.q, n, k.mau)
+		}
+	}
+	s.req(t, http.MethodGet, "/api/v1/invoices?periodFrom=kemarin", "", http.StatusBadRequest)
+	s.req(t, http.MethodGet, "/api/v1/payments?periodTo=2026-13-40", "", http.StatusBadRequest)
+}
+
+// Invoice renewal yang diterbitkan SEBELUM konfirmasinya diminta tetap
+// menahan invoice otomatis: tanpa penjaga ini member tertagih dua kali, sekali
+// untuk tahun ini dan sekali lagi untuk tahun berikutnya.
+func TestInvoiceOtomatisTidakMenggandakan(t *testing.T) {
+	s := newLiveServer(t)
+	s.req(t, http.MethodPost, "/api/v1/chapters",
+		`{"id":"ch-ganda","name":"Ganda","displayName":"BNI Ganda","cityName":"Jakarta"}`, http.StatusCreated)
+	var m domain.Member
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members",
+		`{"chapterId":"ch-ganda","name":"Anggota Lama","renewalDate":"`+inDays(10)+`"}`, http.StatusCreated), &m)
+
+	// Invoice lama dari alur sebelumnya: konfirmasi lama, lalu invoice terkirim.
+	konfirmasiRenewal(t, s.pool, m.ID)
+	var lama domain.Invoice
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices",
+		`{"memberId":"`+m.ID+`","chapterId":"ch-ganda","type":"renewal","amount":1000,`+
+			`"dueDate":"`+inDays(10)+`","periodStart":"`+inDays(10)+`","periodEnd":"`+inDays(375)+`"}`,
+		http.StatusCreated), &lama)
+	s.req(t, http.MethodPatch, "/api/v1/invoices/"+lama.ID, `{"status":"sent"}`, http.StatusOK)
+
+	// Konfirmasi baru, lalu MC menerima.
+	periode := "uji-ganda"
+	testdb.Periode(t, s.pool, periode)
+	s.req(t, http.MethodPost, "/api/v1/renewal-requests", `{"memberIds":["`+m.ID+`"],"period":"`+periode+`"}`, http.StatusCreated)
+	var daftar struct{ Data []domain.RenewalRequest }
+	mustJSON(t, s.req(t, http.MethodGet, "/api/v1/renewal-requests?period="+periode, "", http.StatusOK), &daftar)
+	var jawab struct {
+		Tagihan struct{ InvoiceID, Pesan string }
+	}
+	mustJSON(t, s.reqAs(t, s.tokenPeran(t, domain.RoleMC, "ch-ganda"), http.MethodPatch,
+		"/api/v1/renewal-requests/"+daftar.Data[0].ID, `{"answer":"will_renew"}`, http.StatusOK), &jawab)
+	if jawab.Tagihan.InvoiceID != "" || !strings.Contains(jawab.Tagihan.Pesan, lama.Number) {
+		t.Fatalf("invoice otomatis tetap dibuat di atas %s yang belum dibayar: %+v", lama.Number, jawab.Tagihan)
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/syabanf/bni-finance/backend/internal/audit"
 	"github.com/syabanf/bni-finance/backend/internal/auth"
 	"github.com/syabanf/bni-finance/backend/internal/blackbox"
+	"github.com/syabanf/bni-finance/backend/internal/businessfield"
 	"github.com/syabanf/bni-finance/backend/internal/chapter"
 	"github.com/syabanf/bni-finance/backend/internal/config"
 	"github.com/syabanf/bni-finance/backend/internal/dashboard"
@@ -53,6 +54,7 @@ type Services struct {
 	Renewal   *renewal.Service
 	Period    *period.Service
 	Proof     *proof.Service
+	Bidang    *businessfield.Service
 	PaperID   *paperid.Service
 	Blackbox  *blackbox.Recorder
 
@@ -153,6 +155,9 @@ func registerProtected(mux *http.ServeMux, svc Services) {
 	}
 	if svc.Proof != nil {
 		proof.NewHandler(svc.Proof).Register(mux)
+	}
+	if svc.Bidang != nil {
+		businessfield.NewHandler(svc.Bidang).Register(mux)
 	}
 	if svc.Member != nil {
 		member.NewHandler(svc.Member).Register(mux)

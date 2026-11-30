@@ -21,7 +21,7 @@ const columns = `
 	r.answer, r.answered_by, r.answered_at, r.note,
 	r.created_at, r.updated_at,
 	m.name, c.display_name, m.renewal_date, mc.name,
-	r.invoice_requested_at, r.invoice_requested_by, ` + tahap + `,
+	` + tahap + `,
 	inv.id::text, inv.number, inv.status`
 
 // tahap menurunkan posisi member dalam alur renewal. Urutannya dari yang
@@ -32,7 +32,6 @@ const tahap = `CASE
 		WHEN inv.bukti_menunggu THEN 'proof_pending'
 		WHEN inv.status IN ('sent', 'overdue') THEN 'invoiced'
 		WHEN inv.status = 'draft' THEN 'invoice_draft'
-		WHEN r.answer = 'will_renew' AND r.invoice_requested_at IS NOT NULL THEN 'invoice_requested'
 		ELSE r.answer::text
 	END`
 
@@ -45,7 +44,7 @@ const from = `
 	JOIN chapters c ON c.id = r.chapter_id
 	LEFT JOIN users mc ON mc.id = r.assigned_mc
 	LEFT JOIN LATERAL (
-		SELECT i.id, i.number, i.status, i.renewal_submitted_at,
+		SELECT i.id, i.number, i.status, i.amount, i.renewal_submitted_at,
 		       EXISTS (SELECT 1 FROM payment_proofs pp
 		                WHERE pp.invoice_id = i.id AND pp.status = 'pending') AS bukti_menunggu
 		  FROM invoices i
@@ -73,7 +72,7 @@ func scan(row scannable) (*domain.RenewalRequest, error) {
 		&r.Answer, &r.AnsweredBy, &r.AnsweredAt, &r.Note,
 		&r.CreatedAt, &r.UpdatedAt,
 		&r.MemberName, &r.ChapterName, &renewalDate, &r.AssignedMCName,
-		&r.InvoiceRequestedAt, &r.InvoiceRequestedBy, &r.Stage,
+		&r.Stage,
 		&r.InvoiceID, &r.InvoiceNumber, &r.InvoiceStatus,
 	)
 	if err != nil {
@@ -342,92 +341,63 @@ func (r *Repository) Answer(ctx context.Context, id string, in domain.AnswerRene
 	return r.GetByID(ctx, id)
 }
 
-// tanpaInvoice adalah syarat bahwa konfirmasi r belum punya invoice renewal,
-// dengan aturan yang sama dengan lateral join di from.
-const tanpaInvoice = `NOT EXISTS (
-		SELECT 1 FROM invoices i
-		 WHERE i.member_id = r.member_id AND i.type = 'renewal'
-		   AND i.status NOT IN ('cancelled', 'terminated')
-		   AND i.created_at >= r.requested_at)`
-
-// MintaInvoice menandai konfirmasi yang Diterima MC sebagai "invoice diminta"
-// ke finance, lalu mengembalikan jumlah per chapter yang benar-benar ditandai.
-//
-// Yang belum Diterima, sudah diminta, atau sudah punya invoice dilewati oleh
-// klausa WHERE, jadi ST yang menekan tombolnya dua kali tidak menggeser
-// tanggal permintaan pertama.
-func (r *Repository) MintaInvoice(ctx context.Context, ids []string, oleh string) (map[string]int, error) {
-	lim := scope.Chapter(ctx)
-	if lim.Buntu {
-		return nil, httpx.Forbidden("tidak ada lingkup chapter pada permintaan ini")
+// Ringkasan menghitung konfirmasi dan tagihannya per kelompok, di dalam lingkup
+// chapter pemanggil. kunci menentukan kelompoknya: "periode" atau "chapter".
+// period yang terisi membatasi ke satu periode.
+func (r *Repository) Ringkasan(ctx context.Context, kunci, period, chapterID string) ([]domain.RingkasanRenewal, error) {
+	kelompok := map[string]struct{ kolom, gabung, urut string }{
+		"periode": {"r.period, p.name, p.start_date", "JOIN renewal_periods p ON p.id = r.period", "p.start_date DESC"},
+		"chapter": {"r.chapter_id, c.display_name, NULL::date", "", "c.display_name"},
+	}[kunci]
+	where := []string{"1=1"}
+	args := []any{}
+	if klausa, arg, pakai := scope.Chapter(ctx).SQL("r.chapter_id", 1); klausa != "" {
+		if pakai {
+			args = append(args, arg)
+		}
+		where = append(where, klausa)
 	}
-	args := []any{ids, oleh}
-	batas := ""
-	if lim.Terbatas {
-		args = append(args, lim.ChapterID)
-		batas = " AND r.chapter_id = $3"
+	if period != "" {
+		args = append(args, period)
+		where = append(where, fmt.Sprintf("r.period = $%d", len(args)))
 	}
-	rows, err := r.db.Query(ctx, `
-		UPDATE renewal_requests r
-		   SET invoice_requested_at = now(), invoice_requested_by = $2, updated_at = now()
-		 WHERE r.id = ANY($1::uuid[]) AND r.answer = 'will_renew'
-		   AND r.invoice_requested_at IS NULL AND `+tanpaInvoice+batas+`
-		RETURNING r.chapter_id`, args...)
+	if chapterID != "" {
+		args = append(args, chapterID)
+		where = append(where, fmt.Sprintf("r.chapter_id = $%d", len(args)))
+	}
+	q := `SELECT ` + kelompok.kolom + `,
+		count(*)::int,
+		(count(*) FILTER (WHERE r.answer = 'pending'))::int,
+		(count(*) FILTER (WHERE r.answer = 'will_renew'))::int,
+		(count(*) FILTER (WHERE r.answer = 'will_not'))::int,
+		(count(*) FILTER (WHERE r.answer = 'unsure'))::int,
+		(count(*) FILTER (WHERE inv.id IS NOT NULL))::int,
+		(count(*) FILTER (WHERE inv.status = 'paid'))::int,
+		(count(*) FILTER (WHERE inv.status IN ('draft', 'sent', 'overdue')))::int,
+		coalesce(sum(inv.amount) FILTER (WHERE inv.status = 'paid'), 0)::bigint,
+		coalesce(sum(inv.amount) FILTER (WHERE inv.status IN ('draft', 'sent', 'overdue')), 0)::bigint
+		` + from + ` ` + kelompok.gabung + `
+		WHERE ` + strings.Join(where, " AND ") + `
+		GROUP BY ` + kelompok.kolom + `
+		ORDER BY ` + kelompok.urut
+	rows, err := r.db.Query(ctx, q, args...)
 	if err != nil {
-		return nil, fmt.Errorf("minta invoice: %w", err)
-	}
-	chapters, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return nil, fmt.Errorf("baca permintaan invoice: %w", err)
-	}
-	perChapter := map[string]int{}
-	for _, c := range chapters {
-		perChapter[c]++
-	}
-	return perChapter, nil
-}
-
-// BatalkanMintaInvoice menarik permintaan invoice yang belum dikerjakan
-// finance. Setelah invoicenya terbit, permintaan itu sudah terpenuhi.
-func (r *Repository) BatalkanMintaInvoice(ctx context.Context, id string) (*domain.RenewalRequest, error) {
-	sekarang, err := r.GetByID(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	switch {
-	case sekarang.InvoiceRequestedAt == nil:
-		return nil, httpx.Conflict("invoice member ini belum diminta")
-	case sekarang.InvoiceID != nil:
-		return nil, httpx.Conflict("finance sudah membuat invoicenya; permintaan tidak bisa ditarik")
-	}
-	tag, err := r.db.Exec(ctx, `
-		UPDATE renewal_requests r
-		   SET invoice_requested_at = NULL, invoice_requested_by = NULL, updated_at = now()
-		 WHERE r.id = $1 AND `+tanpaInvoice, id)
-	if err != nil {
-		return nil, fmt.Errorf("tarik permintaan invoice: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
-		return nil, httpx.Conflict("finance sudah membuat invoicenya; permintaan tidak bisa ditarik")
-	}
-	return r.GetByID(ctx, id)
-}
-
-// PenerimaFinance mengambil akun admin, yaitu finance nasional yang
-// menerbitkan invoice atas permintaan ST.
-func (r *Repository) PenerimaFinance(ctx context.Context) ([]PenerimaMC, error) {
-	rows, err := r.db.Query(ctx, `SELECT id::text, email, name FROM users WHERE role = 'admin'`)
-	if err != nil {
-		return nil, fmt.Errorf("ambil akun finance: %w", err)
+		return nil, fmt.Errorf("hitung ringkasan renewal: %w", err)
 	}
 	defer rows.Close()
-	var out []PenerimaMC
+	out := []domain.RingkasanRenewal{}
 	for rows.Next() {
-		var p PenerimaMC
-		if err := rows.Scan(&p.ID, &p.Email, &p.Nama); err != nil {
-			return nil, fmt.Errorf("baca akun finance: %w", err)
+		var x domain.RingkasanRenewal
+		var mulai *time.Time
+		if err := rows.Scan(&x.Kunci, &x.Nama, &mulai, &x.Diminta, &x.BelumDijawab, &x.Diterima, &x.Ditolak,
+			&x.BelumPasti, &x.Ditagih, &x.Lunas, &x.BelumBayar, &x.NominalLunas, &x.NominalBelum); err != nil {
+			return nil, fmt.Errorf("baca ringkasan renewal: %w", err)
 		}
-		out = append(out, p)
+		if mulai != nil {
+			d := domain.NewDate(*mulai)
+			x.Mulai = &d
+		}
+		out = append(out, x)
 	}
 	return out, rows.Err()
 }

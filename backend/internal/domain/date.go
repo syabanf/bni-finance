@@ -18,6 +18,20 @@ type Date struct {
 
 func NewDate(t time.Time) Date { return Date{Time: t} }
 
+// TanggalSah melaporkan s kosong atau tanggal YYYY-MM-DD yang sah, untuk
+// parameter saringan yang dibandingkan sebagai date di SQL.
+func TanggalSah(s ...string) bool {
+	for _, v := range s {
+		if v == "" {
+			continue
+		}
+		if _, err := ParseDate(v); err != nil {
+			return false
+		}
+	}
+	return true
+}
+
 func ParseDate(s string) (Date, error) {
 	t, err := time.Parse(DateLayout, strings.TrimSpace(s))
 	if err != nil {

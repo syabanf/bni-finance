@@ -36,6 +36,7 @@ import { printTableReport } from '@/lib/pdfReport'
 import { paymentMethodLabel } from '@/lib/paymentMethod'
 import { useTampilan } from '@/hooks/useTampilan'
 import { useHalamanServer, useTertunda } from '@/hooks/useHalamanServer'
+import { PilihPeriode, TANPA_PERIODE, type RentangPeriode } from '@/features/invoices/components/SaringPeriode'
 
 export function PaymentListPage() {
   const navigate = useNavigate()
@@ -55,6 +56,7 @@ export function PaymentListPage() {
   const [dueFrom, setDueFrom] = useState('')
   const [dueTo, setDueTo] = useState('')
   const [tipe, setTipe] = useState<'all' | 'renewal' | 'registration'>('all')
+  const [periode, setPeriode] = useState<RentangPeriode>(TANPA_PERIODE)
 
   /**
    * Pintasan rentang tanggal.
@@ -103,9 +105,11 @@ export function PaymentListPage() {
       type: tipe,
       paidFrom: dueFrom,
       paidTo: dueTo,
+      periodFrom: periode.dari,
+      periodTo: periode.sampai,
       summary: true,
     }),
-    [searchTertunda, method, chapterId, tipe, dueFrom, dueTo],
+    [searchTertunda, method, chapterId, tipe, dueFrom, dueTo, periode],
   )
   const { halaman, loading, error, reload, paginasi } = useHalamanServer(
     (f: PaymentFilters) => paymentService.listPaged(f),
@@ -271,6 +275,7 @@ export function PaymentListPage() {
                   </option>
                 ))}
               </Select>
+              <PilihPeriode value={periode.id} onChange={setPeriode} />
               {/* Filter waktu bayar (rentang tanggal) */}
               {/* Pintasan rentang. Mengisi kolom tanggal di sebelahnya, bukan
                   menjadi mode tersendiri — lihat catatan di setRentang. */}

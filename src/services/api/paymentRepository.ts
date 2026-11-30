@@ -52,6 +52,8 @@ function paramFilter(f: PaymentFilters | undefined) {
     type: nilai(f?.type),
     paidFrom: f?.paidFrom || undefined,
     paidTo: f?.paidTo || undefined,
+    periodFrom: f?.periodFrom || undefined,
+    periodTo: f?.periodTo || undefined,
   }
 }
 

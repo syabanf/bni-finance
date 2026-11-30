@@ -249,3 +249,8 @@ func TestEntriKirimSelaluPunyaResponse(t *testing.T) {
 		}
 	})
 }
+
+func (s *sendStub) SimpanAtasNama(context.Context, string, string) error { return nil }
+func (s *sendStub) TandaiVoid(context.Context, string, string, string) (*domain.Invoice, error) {
+	return nil, nil
+}

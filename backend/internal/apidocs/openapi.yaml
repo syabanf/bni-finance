@@ -581,6 +581,16 @@ paths:
             yang belum diajukan, `done` = yang sudah. Keduanya otomatis
             membatasi ke tipe `renewal` dan status `paid`.
           schema: { type: string, enum: [pending, done] }
+        - name: periodFrom
+          in: query
+          description: >
+            Awal masa keanggotaan (period_start) invoice paling awal, untuk
+            saringan periode renewal. Format YYYY-MM-DD; format lain dijawab 400.
+          schema: { type: string, format: date }
+        - name: periodTo
+          in: query
+          description: Awal masa keanggotaan paling akhir, inklusif.
+          schema: { type: string, format: date }
         - name: summary
           in: query
           description: >
@@ -808,6 +818,16 @@ paths:
         - name: paidTo
           in: query
           description: Inklusif — mencakup seluruh hari itu.
+          schema: { type: string, format: date }
+        - name: periodFrom
+          in: query
+          description: >
+            Awal masa keanggotaan (period_start) invoice paling awal, untuk
+            saringan periode renewal. Format YYYY-MM-DD; format lain dijawab 400.
+          schema: { type: string, format: date }
+        - name: periodTo
+          in: query
+          description: Awal masa keanggotaan paling akhir, inklusif.
           schema: { type: string, format: date }
         - name: q
           in: query
@@ -1572,6 +1592,53 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /api/v1/invoices/void:
+    post:
+      tags: [Paper.id]
+      summary: Void invoice yang belum dibayar, massal
+      description: |
+        **Admin saja.** Masukan klien 30 November 2026. Membatalkan invoice
+        `draft`, `sent`, atau `overdue` tanpa alasan (`cancel_reason` berisi
+        `Void`) dan menghapus dokumennya di Paper.id lewat
+        `DELETE /api/v1/sales-invoice/{id}`, sehingga tautan bayarnya mati.
+
+        Paper.id dihubungi lebih dulu. Bila Paper.id menolak atau tidak bisa
+        dihubungi, invoice itu **tidak** di-void dan alasannya ada di barisnya.
+        Jawaban 404 dari Paper.id dianggap sudah terhapus. Invoice lunas atau
+        sudah batal ditolak 409 per baris. Barisnya tetap tersimpan sebagai
+        riwayat.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [invoiceIds]
+              properties:
+                invoiceIds: { type: array, maxItems: 200, items: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Hasil per invoice
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer }
+                  berhasil: { type: integer }
+                  gagal: { type: integer }
+                  baris:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        invoiceId: { type: string }
+                        number: { type: string }
+                        berhasil: { type: boolean }
+                        alasan: { type: string }
+                        status: { type: integer }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/v1/invoices/{id}/remind:
     post:
       tags: [Paper.id]
@@ -1704,6 +1771,14 @@ paths:
                   description: |
                     Paksa kanal WhatsApp nyala/mati. Bila tidak dikirim,
                     mengikuti `paperid_send_whatsapp` di app_settings.
+                billedTo:
+                  title: Atas Nama
+                  type: string
+                  enum: [personal, company]
+                  default: personal
+                  description: |
+                    Nama pelanggan di Paper.id: nama member (`personal`) atau nama
+                    perusahaannya (`company`). Perusahaan yang kosong dijawab 400.
       responses:
         "200":
           description: Invoice setelah dikirim (status `sent`, field Paper.id terisi)
@@ -2202,6 +2277,7 @@ paths:
                   items: { type: string, format: uuid }
                 sendEmail: { type: boolean, nullable: true }
                 sendWhatsApp: { type: boolean, nullable: true }
+                billedTo: { type: string, enum: [personal, company], default: personal }
       responses:
         "200":
           description: Hasil per invoice
@@ -2346,11 +2422,11 @@ paths:
           in: query
           description: >
             Tahap dalam alur renewal, dihitung server. Empat tahap awal sama
-            dengan jawaban MC. Sesudah Diterima: `invoice_requested` (ST meminta
-            invoice), `invoice_draft`, `invoiced` (terkirim, belum lunas),
+            dengan jawaban MC. Sesudah Diterima: `invoice_draft` (invoice terbit
+            tetapi belum terkirim), `invoiced` (terkirim, belum lunas),
             `proof_pending` (bukti bayar menunggu finance), `paid` (lunas, belum
             diajukan ke BNI Global), `submitted`. Nilai lain dijawab 400.
-          schema: { type: string, enum: [pending, will_renew, will_not, unsure, invoice_requested, invoice_draft, invoiced, proof_pending, paid, submitted] }
+          schema: { type: string, enum: [pending, will_renew, will_not, unsure, invoice_draft, invoiced, proof_pending, paid, submitted] }
         - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 200 } }
         - { name: offset, in: query, schema: { type: integer, default: 0 } }
       responses:
@@ -2381,9 +2457,7 @@ paths:
                     chapterName: { type: string, nullable: true }
                     renewalDate: { type: string, format: date, nullable: true }
                     createdAt: { type: string, format: date-time }
-                    invoiceRequestedAt: { type: string, format: date-time, nullable: true }
-                    invoiceRequestedBy: { type: string, nullable: true, description: Nama ST yang meminta invoice }
-                    stage: { type: string, enum: [pending, will_renew, will_not, unsure, invoice_requested, invoice_draft, invoiced, proof_pending, paid, submitted] }
+                    stage: { type: string, enum: [pending, will_renew, will_not, unsure, invoice_draft, invoiced, proof_pending, paid, submitted] }
                     invoiceId: { type: string, format: uuid, nullable: true }
                     invoiceNumber: { type: string, nullable: true }
                     invoiceStatus: { type: string, nullable: true }
@@ -2505,6 +2579,13 @@ paths:
         mengonfirmasi bahwa permintaannya ada.
 
         `pending` **ditolak** sebagai jawaban: itu keadaan awal, bukan jawaban.
+
+        **Diterima menerbitkan invoice** (masukan klien 30 November 2026): server
+        membuat invoice renewal (nominal dari pengaturan biaya, masa keanggotaan
+        melanjutkan invoice terakhir atau tanggal jatuh tempo member) lalu
+        mengirimnya lewat Paper.id atas nama pribadi. Hasilnya ada di `tagihan`.
+        Kegagalan membuat atau mengirim tidak menggagalkan jawaban: invoice yang
+        gagal dikirim tetap draft, dan `tagihan.pesan` menyebut alasannya.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -2541,72 +2622,116 @@ paths:
                   renewalDate: { type: string, format: date, nullable: true }
                   createdAt: { type: string, format: date-time }
                   updatedAt: { type: string, format: date-time }
+                  tagihan:
+                    type: object
+                    nullable: true
+                    description: Hanya pada jawaban Diterima.
+                    properties:
+                      invoiceId: { type: string }
+                      number: { type: string }
+                      terkirim: { type: boolean }
+                      pesan: { type: string }
         "400": { description: "answer tidak sah atau 'pending'" }
         "403": { description: Peran tidak boleh menjawab }
         "404": { description: Permintaan tidak ada, atau milik chapter lain }
-  /api/v1/renewal-requests/invoice-requests:
-    post:
+  /api/v1/business-fields:
+    get:
       tags: [Member]
-      summary: ST meminta invoice renewal ke finance
+      summary: Daftar bidang usaha (master data)
       description: |
-        **Admin dan ST.** Langkah 3 alur renewal klien. Menandai konfirmasi
-        yang **Diterima** MC sebagai "invoice diminta", lalu mengirim satu email
-        ke setiap admin (finance nasional).
-
-        Konfirmasi yang belum Diterima, sudah diminta, sudah punya invoice, atau
-        milik chapter lain **dilewati** dan dihitung di `dilewati`, jadi menekan
-        tombolnya dua kali tidak menggeser tanggal permintaan pertama.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [ids]
-              properties:
-                ids:
-                  type: array
-                  maxItems: 500
-                  items: { type: string, format: uuid }
-                  description: Id permintaan konfirmasi
+        Semua peran. Pilihan bidang usaha di formulir member. `memberCount`
+        menghitung member yang bidang usahanya bernama sama.
       responses:
         "200":
-          description: Permintaan tercatat
+          description: Daftar bidang usaha, urut nama
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  diminta: { type: integer }
-                  dilewati: { type: integer }
-                  email:
-                    type: object
-                    description: Hasil pemberitahuan ke finance
-                    properties:
-                      terkirim: { type: integer }
-                      gagal: { type: integer }
-                      belumDikonfigurasi: { type: boolean }
-                      chapterTanpaMc: { type: array, items: { type: string } }
+                  data: { type: array, items: { $ref: "#/components/schemas/BusinessField" } }
+    post:
+      tags: [Member]
+      summary: Tambah bidang usaha
+      description: "**Admin saja.** Nama dirapikan; nama yang sudah ada (tanpa membedakan huruf besar) dijawab 409."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveBusinessField" }
+      responses:
+        "201":
+          description: Bidang usaha tersimpan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BusinessField" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "403": { $ref: "#/components/responses/Forbidden" }
-  /api/v1/renewal-requests/{id}/invoice-request:
-    delete:
-      tags: [Member]
-      summary: Tarik permintaan invoice
-      description: |
-        **Admin dan ST.** Hanya selama finance belum membuat invoicenya.
-        Sesudah invoice dibuat, atau bila invoice belum pernah diminta, dijawab 409.
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        "200": { description: Permintaan konfirmasi sesudah ditarik }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: Invoice belum diminta, atau sudah dibuat
+          description: Nama sudah ada
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /api/v1/business-fields/{id}:
+    patch:
+      tags: [Member]
+      summary: Ganti nama bidang usaha
+      description: |
+        **Admin saja.** Bidang usaha member yang memakai nama lama ikut diganti,
+        dalam satu transaksi.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SaveBusinessField" }
+      responses:
+        "200":
+          description: Bidang usaha sesudah diganti
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BusinessField" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Nama sudah ada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    delete:
+      tags: [Member]
+      summary: Hapus bidang usaha dari pilihan
+      description: "**Admin saja.** Member yang sudah memakainya tetap menyimpan namanya."
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: Dihapus }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/v1/reports/renewal:
+    get:
+      tags: [Laporan]
+      summary: Laporan renewal per periode dan per chapter
+      description: |
+        Semua peran, **dibatasi chapter** pengguna. `perPeriod` merangkum semua
+        periode; `perChapter` merangkum periode di `period` (semua bila kosong).
+        Bagian jawaban (`accepted`, `rejected`, `unsure`) untuk laporan MC;
+        bagian tagihan (`paid`, `unpaid`) untuk laporan ST.
+      parameters:
+        - { name: period, in: query, schema: { type: string }, description: Id periode di /renewal-periods }
+        - { name: chapterId, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Ringkasan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  perPeriod: { type: array, items: { $ref: "#/components/schemas/RingkasanRenewal" } }
+                  perChapter: { type: array, items: { $ref: "#/components/schemas/RingkasanRenewal" } }
   /api/v1/payment-proofs:
     get:
       tags: [Pembayaran]
@@ -3581,6 +3706,7 @@ components:
         taxInvoiceAt: { title: Faktur Pajak Dilampirkan, type: string, format: date-time }
         renewalSubmittedAt: { title: Diajukan ke BNI Global, type: string, format: date-time, nullable: true }
         renewalSubmittedBy: { type: string, nullable: true, description: Nama admin yang menandai pengajuan }
+        billedTo: { title: Atas Nama, type: string, enum: [personal, company], description: Nama di invoice Paper.id }
         rincian:
           title: Rincian Harga
           description: >
@@ -3692,6 +3818,35 @@ components:
         notes: { title: Catatan, type: string, minLength: 1 }
 
     # --- Pembayaran ----------------------------------------------------------
+    BusinessField:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        memberCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+    SaveBusinessField:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 80, example: Kuliner }
+    RingkasanRenewal:
+      type: object
+      description: Hitungan konfirmasi dan tagihan untuk satu periode atau satu chapter.
+      properties:
+        key: { type: string, description: Id periode atau id chapter }
+        name: { type: string }
+        startDate: { type: string, format: date, nullable: true }
+        requested: { type: integer }
+        pending: { type: integer }
+        accepted: { type: integer }
+        rejected: { type: integer }
+        unsure: { type: integer }
+        invoiced: { type: integer }
+        paid: { type: integer }
+        unpaid: { type: integer }
+        paidAmount: { type: integer }
+        unpaidAmount: { type: integer }
     PaymentProof:
       type: object
       description: Bukti bayar yang dikirim ST dan diperiksa finance.

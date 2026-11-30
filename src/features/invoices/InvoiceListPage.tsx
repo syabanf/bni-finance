@@ -2,6 +2,7 @@ import { useMemo, useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Ban, FileText, Plus, Search, Send, X } from 'lucide-react'
 import type {
+  BilledTo,
   Chapter,
   InvoicePage,
   InvoiceStatus,
@@ -15,14 +16,12 @@ import {
   EmptyState,
   ErrorState,
   ExportMenu,
-  Field,
   Input,
   Modal,
   PageHeader,
   Select,
   SummaryCard,
   TableSkeleton,
-  Textarea,
   useToast,
   Pagination,
   TampilanToggle,
@@ -31,6 +30,8 @@ import { useAsync } from '@/hooks/useAsync'
 import { useCan } from '@/features/auth/usePermission'
 import { chapterService, invoiceService } from '@/services'
 import { InvoiceTable } from './components/InvoiceTable'
+import { PilihAtasNama } from './components/PilihAtasNama'
+import { PilihPeriode, PintasanTanggal, TANPA_PERIODE, type RentangPeriode } from './components/SaringPeriode'
 import { cn } from '@/lib/cn'
 import { formatCurrency, formatCurrencyCompact, formatDate, formatDateTime } from '@/lib/format'
 import { INVOICE_STATUS_LABEL } from '@/lib/status'
@@ -118,9 +119,11 @@ export function InvoiceListPage() {
   const [issuedTo, setIssuedTo] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [bulkSending, setBulkSending] = useState(false)
-  const [batalBuka, setBatalBuka] = useState(false)
-  const [alasanBatal, setAlasanBatal] = useState('')
+  const [voidBuka, setVoidBuka] = useState(false)
   const [membatalkan, setMembatalkan] = useState(false)
+  const [kirimBuka, setKirimBuka] = useState(false)
+  const [atasNama, setAtasNama] = useState<BilledTo>('personal')
+  const [periode, setPeriode] = useState<RentangPeriode>(TANPA_PERIODE)
   const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null)
   const [page, setPage] = useState(1)
   const PAGE_SIZE = 25
@@ -151,8 +154,10 @@ export function InvoiceListPage() {
       dueTo,
       issuedFrom,
       issuedTo,
+      periodFrom: periode.dari,
+      periodTo: periode.sampai,
     }),
-    [status, type, chapterId, searchTertunda, aging, dueFrom, dueTo, issuedFrom, issuedTo],
+    [status, type, chapterId, searchTertunda, aging, dueFrom, dueTo, issuedFrom, issuedTo, periode],
   )
 
   // Filter berubah, halaman kembali ke satu. Tanpa ini, menyaring dari 300 baris
@@ -238,40 +243,38 @@ export function InvoiceListPage() {
     () => selectedInvoices.filter((inv) => inv.status === 'draft' || inv.status === 'sent' || inv.status === 'overdue'),
     [selectedInvoices],
   )
-  const selectedOverdue = useMemo(
-    () => selectedInvoices.filter((inv) => inv.status === 'overdue'),
-    [selectedInvoices],
-  )
+  // Yang belum dibayar bisa di-void: draft, terkirim, dan terlambat.
+  const selectedVoidable = selectedSendable
 
   /**
-   * Batal massal invoice Terlambat. Satu kegagalan tidak menghentikan sisanya,
-   * dan pembatalan yang diulang tidak menulis apa pun di server, jadi menekan
-   * tombolnya lagi setelah sebagian gagal aman.
+   * Void massal (masukan klien 30 November 2026): tanpa alasan, dan server
+   * ikut menghapus dokumennya di Paper.id. Server mengerjakannya satu per satu
+   * dan melaporkan hasil per invoice, jadi satu kegagalan tidak menghentikan
+   * sisanya.
    */
-  const handleBulkCancel = async () => {
-    const alasan = alasanBatal.trim()
-    if (!alasan || selectedOverdue.length === 0) return
+  const handleBulkVoid = async () => {
+    if (selectedVoidable.length === 0) return
     setMembatalkan(true)
-    const gagal: string[] = []
-    for (const inv of selectedOverdue) {
-      try {
-        await invoiceService.cancel(inv.id, alasan)
-      } catch (err) {
-        gagal.push(`${inv.number} (${err instanceof Error ? err.message : 'gagal'})`)
-      }
+    try {
+      const hasil = await invoiceService.voidBulk(selectedVoidable.map((inv) => inv.id))
+      const gagal = hasil.baris.filter((b) => !b.berhasil)
+      toast(
+        gagal.length === 0
+          ? `${hasil.berhasil} invoice di-void.`
+          : `${hasil.berhasil} di-void, ${gagal.length} gagal: ${gagal
+              .slice(0, 3)
+              .map((b) => `${b.number ?? b.invoiceId} (${b.alasan ?? 'gagal'})`)
+              .join('; ')}`,
+        gagal.length === 0 ? undefined : 'error',
+      )
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Gagal void invoice.', 'error')
+    } finally {
+      setMembatalkan(false)
+      setVoidBuka(false)
+      setSelected(new Set())
+      reload()
     }
-    setMembatalkan(false)
-    setBatalBuka(false)
-    setAlasanBatal('')
-    setSelected(new Set())
-    reload()
-    const berhasil = selectedOverdue.length - gagal.length
-    toast(
-      gagal.length === 0
-        ? `${berhasil} invoice dibatalkan. Batalkan juga tautannya di dashboard Paper.id.`
-        : `${berhasil} dibatalkan, ${gagal.length} gagal: ${gagal.slice(0, 3).join('; ')}`,
-      gagal.length === 0 ? undefined : 'error',
-    )
   }
 
   const selectedTotal = useMemo(
@@ -294,6 +297,7 @@ export function InvoiceListPage() {
    */
   const handleBulkSend = async () => {
     if (selectedSendable.length === 0) return
+    setKirimBuka(false)
     setBulkSending(true)
     setBulkProgress({ done: 0, total: selectedSendable.length })
 
@@ -303,7 +307,7 @@ export function InvoiceListPage() {
     for (const [i, inv] of selectedSendable.entries()) {
       try {
         if (inv.status === 'draft') {
-          await invoiceService.send(inv.id)
+          await invoiceService.send(inv.id, atasNama)
         } else {
           await invoiceService.resend(inv.id)
         }
@@ -467,29 +471,45 @@ export function InvoiceListPage() {
   return (
     <div>
       <Modal
-        open={batalBuka}
-        onClose={() => setBatalBuka(false)}
-        title={`Batalkan ${selectedOverdue.length} invoice terlambat?`}
-        description="Tautan pembayaran di Paper.id tidak ikut mati. Batalkan juga di dashboard Paper.id, karena pembayaran lewat tautan itu tidak akan tercatat di sini."
+        open={voidBuka}
+        onClose={() => setVoidBuka(false)}
+        title={`Void ${selectedVoidable.length} invoice?`}
+        description="Invoice yang belum dibayar dibatalkan tanpa alasan, dan dokumennya di Paper.id ikut dihapus sehingga tautan bayarnya mati. Riwayatnya tetap tersimpan."
         footer={
           <>
-            <Button variant="outline" onClick={() => setBatalBuka(false)} disabled={membatalkan}>
+            <Button variant="outline" onClick={() => setVoidBuka(false)} disabled={membatalkan}>
               Batal
             </Button>
-            <Button variant="danger" loading={membatalkan} disabled={!alasanBatal.trim()} onClick={handleBulkCancel}>
+            <Button variant="danger" loading={membatalkan} onClick={handleBulkVoid}>
               <Ban className="h-4 w-4" />
-              Batalkan {selectedOverdue.length} Invoice
+              Void {selectedVoidable.length} Invoice
             </Button>
           </>
         }
       >
-        <Field label="Alasan pembatalan" required>
-          <Textarea
-            value={alasanBatal}
-            onChange={(e) => setAlasanBatal(e.target.value)}
-            placeholder="Mis. member tidak memperpanjang."
-          />
-        </Field>
+        <p className="text-sm text-ink-600">
+          Bila Paper.id menolak menghapus dokumennya, invoice itu tidak di-void dan alasannya ditampilkan.
+        </p>
+      </Modal>
+
+      <Modal
+        open={kirimBuka}
+        onClose={() => setKirimBuka(false)}
+        title={`Kirim ${selectedSendable.length} invoice ke Paper.id`}
+        description="Invoice draft dikirim dengan nama yang dipilih. Invoice yang sudah terkirim diingatkan ulang dengan nama yang sama seperti sebelumnya."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setKirimBuka(false)}>
+              Batal
+            </Button>
+            <Button onClick={handleBulkSend}>
+              <Send className="h-4 w-4" />
+              Kirim
+            </Button>
+          </>
+        }
+      >
+        <PilihAtasNama value={atasNama} onChange={setAtasNama} />
       </Modal>
 
       <PageHeader
@@ -614,6 +634,7 @@ export function InvoiceListPage() {
               ))}
             </Select>
             {/* Umur tunggakan (aging) */}
+            <PilihPeriode value={periode.id} onChange={setPeriode} />
             <Select
               value={aging}
               onChange={(e) => setAging(e.target.value as Aging)}
@@ -642,6 +663,12 @@ export function InvoiceListPage() {
               }}
             />
 
+            <PintasanTanggal
+              onPilih={(dari, sampai) => {
+                setIssuedFrom(dari)
+                setIssuedTo(sampai)
+              }}
+            />
             {/* Filter tanggal terbit (createdAt) — sumbu waktu Laporan */}
             <DateRangeFilter
               label="Tanggal terbit"
@@ -669,14 +696,14 @@ export function InvoiceListPage() {
                 <X className="h-4 w-4" />
                 Batal
               </Button>
-              {selectedOverdue.length > 0 && (
-                <Button size="sm" variant="danger" disabled={bulkSending} onClick={() => setBatalBuka(true)}>
+              {selectedVoidable.length > 0 && (
+                <Button size="sm" variant="danger" disabled={bulkSending} onClick={() => setVoidBuka(true)}>
                   <Ban className="h-4 w-4" />
-                  Batalkan {selectedOverdue.length} Terlambat
+                  Void {selectedVoidable.length}
                 </Button>
               )}
               {selectedSendable.length > 0 && (
-                <Button size="sm" loading={bulkSending} disabled={membatalkan} onClick={handleBulkSend}>
+                <Button size="sm" loading={bulkSending} disabled={membatalkan} onClick={() => setKirimBuka(true)}>
                   <Send className="h-4 w-4" />
                   {bulkProgress
                     ? `Mengirim ${bulkProgress.done}/${bulkProgress.total}…`

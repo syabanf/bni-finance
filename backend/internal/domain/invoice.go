@@ -136,6 +136,10 @@ type Invoice struct {
 	RenewalSubmittedAt *time.Time `json:"renewalSubmittedAt,omitempty"`
 	RenewalSubmittedBy *string    `json:"renewalSubmittedBy,omitempty"`
 
+	// BilledTo: invoice dikirim atas nama pribadi ("personal") atau
+	// perusahaan member ("company"). Bawaannya pribadi.
+	BilledTo string `json:"billedTo"`
+
 	// LateFee DIHITUNG saat dibaca, tidak pernah tersimpan. Nil bila fiturnya
 	// dimatikan atau tagihannya belum telat — lihat latefee.go.
 	//
@@ -259,6 +263,10 @@ type InvoiceFilter struct {
 	// Submission menyaring invoice renewal lunas menurut pengajuannya ke BNI
 	// Global: "pending" belum diajukan, "done" sudah.
 	Submission string
+	// PeriodFrom dan PeriodTo menyaring menurut awal masa keanggotaan
+	// (period_start), untuk saringan periode renewal.
+	PeriodFrom string
+	PeriodTo   string
 	// IDs dan MemberIDs membatasi ke invoice atau member tertentu, untuk
 	// halaman yang hanya butuh invoice milik baris yang sedang tampil.
 	IDs       []string

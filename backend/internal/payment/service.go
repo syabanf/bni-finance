@@ -59,6 +59,9 @@ func validasiFilter(f domain.PaymentFilter) error {
 	if f.Type != "" && !domain.InvoiceType(f.Type).Valid() {
 		return httpx.BadRequest("type harus 'registration' atau 'renewal'")
 	}
+	if !domain.TanggalSah(f.PeriodFrom, f.PeriodTo) {
+		return httpx.BadRequest("periodFrom dan periodTo harus berformat YYYY-MM-DD")
+	}
 	return nil
 }
 

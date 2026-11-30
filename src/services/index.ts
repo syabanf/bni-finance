@@ -21,6 +21,7 @@ import type {
   RenewalRepository,
   PeriodRepository,
   ProofRepository,
+  BusinessFieldRepository,
   UserRepository,
 } from './types'
 
@@ -38,6 +39,7 @@ import { mockImportRepository } from './mock/importRepository'
 import { mockRenewalRepository } from './mock/renewalRepository'
 import { mockPeriodRepository } from './mock/periodRepository'
 import { mockProofRepository } from './mock/proofRepository'
+import { mockBusinessFieldRepository } from './mock/businessFieldRepository'
 import { mockReportRepository } from './mock/reportRepository'
 import { mockUserRepository } from './mock/userRepository'
 
@@ -52,6 +54,7 @@ import { apiImportRepository } from './api/importRepository'
 import { apiRenewalRepository } from './api/renewalRepository'
 import { apiPeriodRepository } from './api/periodRepository'
 import { apiProofRepository } from './api/proofRepository'
+import { apiBusinessFieldRepository } from './api/businessFieldRepository'
 import { apiReportRepository } from './api/reportRepository'
 import { apiUserRepository } from './api/userRepository'
 
@@ -70,6 +73,7 @@ interface Services {
   renewals: RenewalRepository
   periods: PeriodRepository
   proofs: ProofRepository
+  businessFields: BusinessFieldRepository
   imports: ImportRepository
 }
 
@@ -86,6 +90,7 @@ const mockServices: Services = {
   renewals: mockRenewalRepository,
   periods: mockPeriodRepository,
   proofs: mockProofRepository,
+  businessFields: mockBusinessFieldRepository,
   imports: mockImportRepository,
 }
 
@@ -102,6 +107,7 @@ const apiServices: Services = {
   renewals: apiRenewalRepository,
   periods: apiPeriodRepository,
   proofs: apiProofRepository,
+  businessFields: apiBusinessFieldRepository,
   imports: apiImportRepository,
 }
 
@@ -141,5 +147,6 @@ export const {
   renewals: renewalService,
   periods: periodService,
   proofs: proofService,
+  businessFields: businessFieldService,
   imports: importService,
 } = services

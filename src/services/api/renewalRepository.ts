@@ -1,6 +1,6 @@
 import { api, query, type ListResponse } from '@/lib/apiClient'
-import type { HasilEmailMC, RenewalRepository } from '@/services/types'
-import type { RenewalRequest } from '@/types'
+import type { RenewalRepository } from '@/services/types'
+import type { HasilTagih, LaporanRenewal, RenewalRequest } from '@/types'
 
 /**
  * Konfirmasi renewal lewat backend Go.
@@ -38,19 +38,12 @@ export const apiRenewalRepository: RenewalRepository = {
     await api.delete(`/renewal-requests/${encodeURIComponent(id)}`)
   },
 
-  async requestInvoice(ids) {
-    return api.post<{ diminta: number; dilewati: number; email?: HasilEmailMC }>(
-      '/renewal-requests/invoice-requests',
-      { ids },
-    )
-  },
-
-  async cancelInvoiceRequest(id) {
-    return api.delete<RenewalRequest>(`/renewal-requests/${encodeURIComponent(id)}/invoice-request`)
+  async report(params) {
+    return api.get<LaporanRenewal>(`/reports/renewal${query({ period: params?.period, chapterId: params?.chapterId })}`)
   },
 
   async answer(id, answer, note) {
-    return api.patch<RenewalRequest>(`/renewal-requests/${encodeURIComponent(id)}`, {
+    return api.patch<RenewalRequest & { tagihan?: HasilTagih }>(`/renewal-requests/${encodeURIComponent(id)}`, {
       answer,
       note: note?.trim() || null,
     })

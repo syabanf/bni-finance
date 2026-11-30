@@ -21,6 +21,114 @@ menunggu keputusan, dan menelusuri masukan mana yang menghasilkan perubahan apa.
 
 ---
 
+## Putaran 30 November 2026
+
+Sumber: daftar masukan klien dan lembar rincian biaya dari Bu Noni. Keputusan atas butir yang
+berbenturan dengan putaran sebelumnya diambil pada hari yang sama.
+
+### Ringkasan
+
+| No | Masukan | Status |
+| --- | --- | --- |
+| F-13 | Tambah member dengan dropdown chapter dan bidang usaha, dari master data | `dikerjakan` |
+| F-14 | Konfirmasi MC bisa untuk beberapa chapter | `sudah ada` |
+| F-15 | Laporan ST: mana yang sudah dan belum bayar | `dikerjakan` |
+| F-16 | Laporan MC: approval | `dikerjakan` |
+| F-17 | MC yang mencentang, ST hanya melihat | `sudah ada` |
+| F-18 | MC klik Diterima, invoice otomatis dibuat dan dikirim | `dikerjakan` |
+| F-19 | Peran Admin, MC, ST: ada yang nasional, ada yang per chapter | `sudah ada` |
+| F-20 | Ringkasan renewal dan tolak per periode | `dikerjakan` |
+| F-21 | Void invoice yang belum dibayar, massal, tanpa alasan, ikut dihapus di Paper.id | `dikerjakan` |
+| F-22 | Filter periode di pembayaran dan invoice | `dikerjakan` |
+| F-23 | Filter lama keanggotaan: aktif atau tidak, dan lamanya | `dikerjakan` |
+| F-24 | Invoice atas nama PT atau perseorangan, dipilih saat kirim, bawaan pribadi | `dikerjakan` |
+| F-25 | Nominal dirinci sesuai lembar rincian Bu Noni | `sudah ada` |
+
+**F-13. Dropdown chapter dan bidang usaha.** `dikerjakan`
+
+Chapter sudah berupa dropdown dari master data chapter. Bidang usaha sekarang juga dropdown,
+diisi dari master data baru di **Pengaturan → Bidang Usaha**. Admin bisa menambah, mengganti
+nama, dan menghapus pilihannya. Mengganti nama ikut mengganti bidang usaha member yang
+memakainya. Isi awalnya diambil dari bidang usaha yang sudah dipakai member.
+
+**F-14. MC untuk beberapa chapter.** `sudah ada`
+
+Keputusan 30 November 2026: akun MC tetap satu chapter atau nasional. MC nasional melihat dan
+menjawab konfirmasi semua chapter dari satu halaman, dan bisa menyaringnya per chapter.
+
+**F-15, F-16, dan F-20. Laporan.** `dikerjakan`
+
+Halaman baru **Laporan Renewal** berisi ringkasan per periode (semua periode) dan per chapter
+(periode terpilih). Kolomnya mengikuti peran:
+
+| Peran | Kolom |
+| --- | --- |
+| MC | Diminta, belum dijawab, diterima, ditolak, belum pasti |
+| ST | Ditagih, lunas, belum bayar, nominal lunas, nominal belum |
+| Admin | Keduanya |
+
+Angkanya dibatasi chapter pengguna, dan bisa diunduh sebagai Excel.
+
+**F-17. MC mencentang, ST melihat.** `sudah ada`
+
+ST meminta konfirmasi dan melihat jawabannya, tetapi tidak bisa menjawab. Server menolak
+jawaban dari ST.
+
+**F-18. Invoice otomatis saat MC menerima.** `dikerjakan`
+
+Keputusan 30 November 2026: menggantikan langkah "ST meminta invoice ke finance" dari putaran
+24 November. Saat MC menekan **Diterima**, sistem membuat invoice renewal dan mengirimnya lewat
+Paper.id atas nama pribadi. Nominalnya dari pengaturan biaya, dan masa keanggotaannya
+melanjutkan invoice terakhir.
+
+- Bila member masih punya invoice renewal yang belum dibayar, invoice baru tidak dibuat,
+  supaya member tidak tertagih dua kali. MC mendapat pesan berisi nomor invoice lamanya.
+- Bila pengiriman ke Paper.id gagal, misalnya member belum punya nomor telepon, invoice tetap
+  tersimpan sebagai draft dan MC mendapat alasannya. Admin bisa mengirimnya dari halaman
+  invoice.
+
+**F-19. Peran nasional dan per chapter.** `sudah ada`
+
+Setiap akun ST, MC, dan User bisa nasional atau terikat ke satu chapter. Admin selalu
+nasional. Pengaturannya di **Pengaturan → Pengguna**.
+
+**F-21. Void invoice.** `dikerjakan`
+
+Keputusan 30 November 2026: menggantikan keputusan F-05. Di **Semua Invoice**, admin mencentang
+invoice yang belum dibayar lalu menekan **Void**, tanpa alasan. Sistem menghapus dokumennya di
+Paper.id lebih dulu sehingga tautan bayarnya mati, lalu membatalkan invoice di sistem. Bila
+Paper.id menolak, invoice itu tidak di-void dan alasannya ditampilkan. Barisnya tetap tersimpan
+sebagai riwayat dengan status Dibatalkan.
+
+**F-22. Filter periode.** `dikerjakan`
+
+Semua Invoice dan Pembayaran punya dropdown periode renewal dari master data yang sama dengan
+Konfirmasi Renewal. Saringan ini memakai awal masa keanggotaan invoice. Semua Invoice juga
+punya pintasan tanggal: bulan ini, bulan lalu, kuartal ini, dan tahun ini. Pembayaran sudah
+punya pintasan bulan dan tahun berjalan.
+
+**F-23. Filter lama keanggotaan.** `dikerjakan`
+
+Halaman **Lama Keanggotaan** punya saringan status (aktif atau tidak aktif) dan rentang lama:
+kurang dari 1 tahun, 1 sampai 2 tahun, 2 sampai 5 tahun, 5 tahun atau lebih, dan tanpa tanggal
+bergabung.
+
+**F-24. Atas nama PT atau perseorangan.** `dikerjakan`
+
+Saat mengirim invoice, admin memilih **Pribadi** (nama member) atau **Perusahaan** (nama
+perusahaan di data member). Bawaannya pribadi, termasuk invoice yang terbit otomatis. Detail
+invoice menampilkan pilihannya, dan pengingat memakai nama yang sama.
+
+**F-25. Rincian biaya.** `sudah ada`
+
+Lembar Bu Noni sama dengan rincian biaya yang masuk lewat F-07. Komponen pendaftaran terdiri
+dari Registration Fee $180, Membership Fee $648,83, VAT 11% (= $91,17), dan Online Training
+Investment Bundling Rp 500.000. Komponen renewal terdiri dari Membership Fee $648,83 dan
+VAT 11% (= $71,37). Admin perlu mencentang **Pakai rincian** di **Pengaturan → Biaya
+Keanggotaan**, karena bawaannya mati.
+
+---
+
 ## Putaran 24 November 2026
 
 Sumber: pesan klien berisi alur renewal membership, dan pertanyaan lanjutan apakah halaman
@@ -36,6 +144,8 @@ Kedua butir masuk lewat [PR #117](https://github.com/syabanf/bni-finance/pull/11
 | F-12 | Status lunas atau belum ditampilkan di Konfirmasi Renewal | `selesai` |
 
 **F-11. Alur renewal.** `selesai`
+
+Langkah 3 dan 4 diganti F-18 pada 30 November 2026: invoice terbit otomatis saat MC menerima.
 
 Alur dari klien:
 
@@ -131,6 +241,8 @@ Kolom baru **Syarat dan ketentuan** di kartu yang sama, dikirim ke kolom `terms_
 invoice Paper.id. Bila dikosongkan, bagian itu tidak tampil di invoice Paper.id.
 
 **F-05. Hapus invoice yang overdue.** `tidak dikerjakan`
+
+Diganti oleh F-21 pada 30 November 2026: invoice yang belum dibayar bisa di-void massal.
 
 Keputusan 19 November 2026: **Batalkan sudah cukup.** Penghapusan invoice terkirim tidak
 dibuat.

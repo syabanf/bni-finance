@@ -4,11 +4,11 @@ import type { UserRole } from '@/types'
  * RBAC berbasis kemampuan (capability), bukan cakupan data.
  *
  * - **Admin** — kontrol penuh, nasional.
- * - **ST**: Secretary/Treasurer, di chapternya sendiri. Mengikuti alur
- *   renewal klien: meminta invoice ke finance dan mengirim bukti bayar. Finance
- *   (admin) yang menerbitkan invoice dan menandai lunas.
- * - **MC**    — Membership Committee. Melihat dan mengekspor; menjawab
- *   permintaan konfirmasi renewal (menyusul di alur B).
+ * - **ST**: Secretary/Treasurer, di chapternya sendiri atau nasional. Meminta
+ *   konfirmasi ke MC, melihat status bayar, dan mengirim bukti bayar. Finance
+ *   (admin) yang menandai lunas.
+ * - **MC**: Membership Committee, satu chapter atau nasional. Menjawab
+ *   konfirmasi renewal; jawaban Diterima menerbitkan dan mengirim invoice.
  * - **User**  — hanya melihat & mengekspor, nasional.
  *
  * Berkas ini membatasi APA yang bisa dilakukan, bukan BARIS MANA yang terlihat.
@@ -40,8 +40,6 @@ export type Permission =
   | 'sync:run'
   /** Ekspor Excel / CSV / PDF. */
   | 'export:data'
-  /** ST meminta finance menerbitkan invoice renewal. */
-  | 'invoice:request'
   /** ST mengirim bukti bayar ke finance untuk diverifikasi. */
   | 'payment:submit'
 
@@ -54,10 +52,10 @@ const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'sync:run',
     'export:data',
   ],
-  // Alur renewal klien (24 November 2026): ST meminta invoice ke finance
-  // nasional dan mengirim bukti bayar kepadanya. Menerbitkan invoice dan
-  // menandai lunas adalah pekerjaan finance, dan server menolaknya dari ST.
-  st: ['invoice:request', 'payment:submit', 'export:data'],
+  // ST mengirim bukti bayar ke finance. Menerbitkan invoice dan menandai lunas
+  // adalah pekerjaan finance (atau otomatis saat MC menerima), dan server
+  // menolaknya dari ST.
+  st: ['payment:submit', 'export:data'],
   mc: ['export:data'],
   user: ['export:data'],
 }

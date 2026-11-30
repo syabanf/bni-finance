@@ -3,6 +3,7 @@ import { Button, Field, Input, Modal, Select, useToast } from '@/components/ui'
 import { memberService } from '@/services'
 import type { UpdateMemberInput } from '@/services/types'
 import type { Member, MemberStatus } from '@/types'
+import { PilihBidangUsaha } from './PilihBidangUsaha'
 
 const LABEL_STATUS: Record<MemberStatus, string> = {
   active: 'Active',
@@ -107,7 +108,7 @@ export function UbahMemberModal({
           <Input value={company} onChange={(e) => setCompany(e.target.value)} />
         </Field>
         <Field label="Bidang usaha">
-          <Input value={bidang} onChange={(e) => setBidang(e.target.value)} />
+          <PilihBidangUsaha value={bidang} onChange={setBidang} />
         </Field>
         <Field label="Jatuh tempo membership" hint="Renewal yang lunas memajukannya otomatis.">
           <Input type="date" value={jatuhTempo} onChange={(e) => setJatuhTempo(e.target.value)} />
