@@ -74,7 +74,7 @@ const TONE: Record<RenewalAnswer, 'gray' | 'green' | 'red' | 'amber'> = {
 type TabRenewal = 'konfirmasi' | 'pengajuan'
 
 /**
- * Konfirmasi Renewal dan Pengajuan ke BNI Global dalam satu halaman
+ * Konfirmasi Renewal dan Pengajuan Perpanjangan dalam satu halaman
  * (masukan klien 30 November 2026). Tab Pengajuan khusus admin; server juga
  * menolaknya dari peran lain.
  */
@@ -93,11 +93,11 @@ export function RenewalPage() {
       { replace: true },
     )
   const navigasi = bolehPengajuan ? (
-    <Card className="mb-5">
+    <Card className="mb-5" data-tour="renewal-tabs">
       <TabBar
         tabs={[
           { value: 'konfirmasi', label: 'Konfirmasi MC' },
-          { value: 'pengajuan', label: 'Pengajuan BNI Global' },
+          { value: 'pengajuan', label: 'Pengajuan Perpanjangan' },
         ]}
         value={tab}
         onChange={pilih}
@@ -891,7 +891,7 @@ function TombolMinta({
 
   return (
     <>
-      <Button onClick={() => setBuka(true)}>
+      <Button onClick={() => setBuka(true)} data-tour="renewal-masukkan">
         <Send className="h-4 w-4" />
         {olehMc ? 'Masukkan Daftar' : 'Minta Konfirmasi'}
       </Button>

@@ -576,7 +576,7 @@ export function InvoiceListPage() {
 
       <Card data-tour="invoice-table">
         {/* Status tab pills */}
-        <div className="flex gap-1 overflow-x-auto border-b border-ink-100 px-4 pt-3 pb-0">
+        <div data-tour="invoice-status-tabs" className="flex gap-1 overflow-x-auto border-b border-ink-100 px-4 pt-3 pb-0">
           {STATUS_TABS.map((tab) => {
             const count =
               tab.value === 'all'

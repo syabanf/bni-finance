@@ -97,7 +97,7 @@ export const router = createBrowserRouter([
           },
           // Laporan Renewal pindah ke tab Renewal di halaman Laporan.
           { path: '/renewal/report', element: <Navigate to="/reports?tab=renewal" replace /> },
-          // Pengajuan ke BNI Global pindah ke tab di Konfirmasi Renewal.
+          // Pengajuan perpanjangan pindah ke tab di Konfirmasi Renewal.
           { path: '/renewal/submissions', element: <Navigate to="/renewal?tab=pengajuan" replace /> },
           { path: '/settings/business-fields', element: <Navigate to="/settings?tab=master" replace /> },
           {

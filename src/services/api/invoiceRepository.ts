@@ -137,7 +137,6 @@ function paramFilter(f: InvoiceFilters | undefined) {
     chapterId: nilai(f?.chapterId),
     city: f?.city || undefined,
     aging: nilai(f?.aging),
-    submission: f?.submission,
     periodFrom: f?.periodFrom || undefined,
     periodTo: f?.periodTo || undefined,
     q: f?.search?.trim() || undefined,
@@ -329,16 +328,6 @@ export const apiInvoiceRepository: InvoiceRepository = {
     return api.post<HasilMassal>('/invoices/void', { invoiceIds: ids })
   },
 
-  async markRenewalSubmitted(ids, submittedAt) {
-    return api.post<{ ditandai: number; dilewati: number }>('/invoices/renewal-submissions', {
-      ids,
-      submittedAt: submittedAt || null,
-    })
-  },
-
-  async unmarkRenewalSubmitted(id) {
-    return api.delete<Invoice>(`/invoices/${encodeURIComponent(id)}/renewal-submission`)
-  },
 
   async getAuditLog(invoiceId) {
     const res = await api.get<ListResponse<AuditLogEntry>>(

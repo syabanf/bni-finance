@@ -457,7 +457,7 @@ Klien menetapkan alur ini pada 24 November 2026, lalu mengubah langkah 3 dan 4 p
 | 2 | Daftar member yang disetujui MC | Konfirmasi Renewal: MC memasukkan daftar dari laporan BNI Connect lalu menjawab (sejak 30 November). ST hanya melihat |
 | 3 dan 4 | MC menerima, invoice terbit dan terkirim | Jawaban **Diterima** memanggil `renewal.PenagihDari`: server membuat invoice renewal lalu mengirimnya lewat Paper.id atas nama pribadi |
 | 5 | ST memberikan bukti bayar ke finance | **Kirim bukti bayar** di detail invoice (`/payment-proofs`). Admin menyetujui di **Bukti Bayar**, dan persetujuan itulah yang menandai lunas |
-| 6 | Finance mengajukan renewal ke BNI Global | Tab **Pengajuan BNI Global** di Konfirmasi Renewal (`/renewal?tab=pengajuan`, API `/invoices/renewal-submissions`) |
+| 6 | Pengajuan perpanjangan member (sejak 30 November menggantikan pengajuan ke BNI Global) | Tab **Pengajuan Perpanjangan** di Konfirmasi Renewal (`/renewal?tab=pengajuan`): member aktif dengan `renewal_date` paling lambat 6 bulan lagi. Tanda di `members.extension_submitted_*` berlaku untuk jatuh tempo saat ditandai. API `/members?extension=`, `POST /members/extension-submissions`. Endpoint lama `/invoices/renewal-submissions` masih ada tetapi tidak dipakai tampilan |
 
 - **Invoice otomatis.** Nominalnya `fee_settings.renewal_fee`. Masa keanggotaannya melanjutkan
   invoice terakhir yang tidak batal, atau mulai dari tanggal jatuh tempo member. Invoice tidak

@@ -66,6 +66,13 @@ Putaran susulan pada hari yang sama:
   dari kota chapter: Semua Invoice, Pembayaran, Bukti Bayar, Member, Lama Keanggotaan,
   Konfirmasi Renewal dan Pengajuan, Perlu Tindakan, serta Laporan. Memilih kota menyempitkan
   daftar chapter ke chapter di kota itu.
+- **Pengajuan perpanjangan.** Tab Pengajuan di Konfirmasi Renewal kini berisi member aktif yang
+  masa keanggotaannya habis paling lambat 6 bulan lagi, dari jatuh tempo hasil impor Membership
+  Dues. Admin mencentang lalu menandai **sudah diajukan**; sistem hanya mencatat tanggal dan
+  pengajunya. Tanda itu gugur sendiri saat renewal lunas memajukan jatuh tempo. Pengajuan per
+  invoice ke BNI Global tidak lagi ada di tampilan.
+- **Panduan per peran.** Halaman Panduan dibagi Admin, MC, dan ST, mencakup semua fitur. Tombol
+  **Tunjukkan di aplikasi** membuka halamannya dan menunjuk tombol yang dimaksud langkah demi langkah.
 - **Pilih banyak di Perlu Tindakan.** Invoice overdue bisa dicentang lalu diingatkan, diunduh,
   atau di-void sekaligus.
 - **Lunas memperpanjang keanggotaan.** Pelunasan sudah memajukan jatuh tempo member ke akhir

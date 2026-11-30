@@ -1574,6 +1574,18 @@
             "$ref": "#/components/parameters/Kota"
           },
           {
+            "name": "extension",
+            "in": "query",
+            "description": "Pengajuan perpanjangan. `pending`: member aktif yang `renewalDate`-nya\npaling lambat 6 bulan lagi (termasuk yang sudah lewat) dan belum\ndiajukan untuk jatuh tempo itu. `done`: sudah diajukan untuk jatuh\ntempo yang sekarang.\n",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "done"
+              ]
+            }
+          },
+          {
             "name": "status",
             "in": "query",
             "schema": {
@@ -1817,6 +1829,99 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/v1/members/extension-submissions": {
+      "post": {
+        "tags": [
+          "Member"
+        ],
+        "summary": "Tandai perpanjangan member sudah diajukan",
+        "description": "**Admin saja.** Tanda berlaku untuk `renewalDate` saat ditandai, jadi\ngugur sendiri begitu renewal lunas memajukan jatuh tempo. Member tanpa\njatuh tempo, atau yang sudah ditandai untuk jatuh tempo itu, dilewati.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "memberIds"
+                ],
+                "properties": {
+                  "memberIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 500
+                  },
+                  "submittedAt": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Kosong berarti hari ini. Tidak boleh di masa depan."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hasil penandaan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ditandai": {
+                      "type": "integer"
+                    },
+                    "dilewati": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/api/v1/members/{id}/extension-submission": {
+      "delete": {
+        "tags": [
+          "Member"
+        ],
+        "summary": "Batalkan tanda pengajuan perpanjangan",
+        "description": "**Admin saja.**",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Tanda dihapus"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "description": "Member tidak ditemukan"
           }
         }
       }
@@ -7055,6 +7160,20 @@
           "syncedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "extensionSubmittedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Tanggal perpanjangan diajukan untuk jatuh tempo sekarang."
+          },
+          "extensionSubmittedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "chapter": {
             "allOf": [

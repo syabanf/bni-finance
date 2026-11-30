@@ -268,6 +268,9 @@ export interface MemberRepository {
   /** Hapus member tanpa invoice (admin). Permintaan konfirmasinya ikut terhapus. */
   remove(id: string): Promise<void>
   sync(): Promise<{ count: number; syncedAt: string; needsReview?: string[] }>
+  /** Tandai perpanjangan sudah diajukan (admin). Tanggal kosong = hari ini. */
+  markExtensionSubmitted(ids: string[], submittedAt?: string): Promise<{ ditandai: number; dilewati: number }>
+  unmarkExtensionSubmitted(id: string): Promise<void>
 }
 
 export type UpdateChapterInput = Partial<Pick<Chapter, 'displayName' | 'areaName' | 'cityName'>>
@@ -335,10 +338,6 @@ export interface InvoiceRepository {
   recordManualPayment(id: string, input: ManualPaymentInput): Promise<Invoice>
   /** Lampirkan atau ganti faktur pajak. Hanya untuk invoice yang sudah lunas. */
   attachTaxInvoice(id: string, file: File): Promise<Invoice>
-  /** Tandai invoice renewal lunas sudah diajukan ke BNI Global. Tanggal kosong = hari ini. */
-  markRenewalSubmitted(ids: string[], submittedAt?: string): Promise<{ ditandai: number; dilewati: number }>
-  /** Batalkan tanda pengajuan yang salah pasang. */
-  unmarkRenewalSubmitted(id: string): Promise<Invoice>
   getAuditLog(invoiceId: string): Promise<AuditLogEntry[]>
   /** Members at/near the end of their membership period. */
   renewalDue(withinDays?: number): Promise<RenewalDueMember[]>

@@ -87,7 +87,7 @@ export function PaymentProofsPage() {
             : 'Bukti transfer yang Anda kirim ke finance, beserta hasil pemeriksaannya.'
         }
       />
-      <Card>
+      <Card data-tour="proof-list">
         <TabBar tabs={TABS.map((t) => ({ ...t, count: jumlah[t.value] }))} value={status} onChange={setStatus} />
         <Saringan
           cari={cari}

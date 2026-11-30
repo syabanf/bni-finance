@@ -854,6 +854,15 @@ end $$;
 create index if not exists idx_invoices_renewal_belum_diajukan
   on invoices (paid_at) where type = 'renewal' and status = 'paid' and renewal_submitted_at is null;
 
+-- Pengajuan perpanjangan member (masukan klien 30 November 2026): admin
+-- menandai member yang jatuh temponya dekat sebagai sudah diajukan. Tanda
+-- berlaku untuk jatuh tempo saat ditandai (extension_submitted_for), jadi
+-- otomatis kosong lagi begitu renewal lunas memajukan renewal_date.
+alter table members
+  add column if not exists extension_submitted_for date,
+  add column if not exists extension_submitted_at  date,
+  add column if not exists extension_submitted_by  text;
+
 -- Bukti bayar yang dikirim ST dan menunggu verifikasi finance. Pembayaran baru
 -- tercatat di tabel payments saat finance menyetujuinya, jadi angka laporan
 -- tidak memuat bukti yang belum diperiksa.

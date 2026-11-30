@@ -20,6 +20,9 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	// Literal patterns beat wildcards in Go 1.22 routing, so this stays
 	// reachable alongside /members/{id}.
 	mux.HandleFunc("GET /api/v1/members/renewal-due", h.renewalDue)
+	// Pengajuan perpanjangan member: pekerjaan admin, sama seperti mengubah member.
+	mux.HandleFunc("POST /api/v1/members/extension-submissions", auth.RequireAdmin(h.ajukan))
+	mux.HandleFunc("DELETE /api/v1/members/{id}/extension-submission", auth.RequireAdmin(h.batalkanPengajuan))
 	mux.HandleFunc("GET /api/v1/members/{id}", h.get)
 	mux.HandleFunc("PATCH /api/v1/members/{id}", auth.RequireAdmin(h.update))
 	mux.HandleFunc("DELETE /api/v1/members/{id}", auth.RequireAdmin(h.remove))
@@ -29,6 +32,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	f := domain.MemberFilter{
 		ChapterID:   httpx.Query(r, "chapterId"),
 		City:        httpx.Query(r, "city"),
+		Pengajuan:   httpx.Query(r, "extension"),
 		Status:      httpx.Query(r, "status"),
 		Search:      httpx.Query(r, "q"),
 		RenewalFrom: httpx.Query(r, "renewalFrom"),
@@ -132,6 +136,32 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
 	if err := h.svc.Delete(r.Context(), r.PathValue("id")); err != nil {
+		httpx.Fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) ajukan(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		MemberIDs   []string `json:"memberIds"`
+		SubmittedAt string   `json:"submittedAt"`
+	}
+	if err := httpx.Decode(r, &in); err != nil {
+		httpx.Fail(w, err)
+		return
+	}
+	user, _ := auth.UserFrom(r.Context())
+	out, err := h.svc.AjukanPerpanjangan(r.Context(), in.MemberIDs, in.SubmittedAt, user.Name)
+	if err != nil {
+		httpx.Fail(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, out)
+}
+
+func (h *Handler) batalkanPengajuan(w http.ResponseWriter, r *http.Request) {
+	if err := h.svc.BatalkanPerpanjangan(r.Context(), r.PathValue("id")); err != nil {
 		httpx.Fail(w, err)
 		return
 	}

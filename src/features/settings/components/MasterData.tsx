@@ -10,7 +10,7 @@ import { BidangUsahaPanel } from "./BidangUsahaPanel";
 export function MasterData() {
   const periode = useAsync(() => periodService.list(), []);
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" data-tour="master-data">
       {/* Dipasang setelah daftar termuat: saran periode berikutnya dihitung
           dari daftar itu saat formulir pertama kali dibuka. */}
       {periode.data && (

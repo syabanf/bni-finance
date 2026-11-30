@@ -92,7 +92,22 @@ type Member struct {
 
 	SyncedAt time.Time `json:"syncedAt"`
 
+	// Pengajuan perpanjangan untuk jatuh tempo yang sekarang. Kosong bila
+	// belum diajukan, atau bila tandanya untuk jatuh tempo sebelumnya.
+	ExtensionSubmittedAt *Date   `json:"extensionSubmittedAt"`
+	ExtensionSubmittedBy *string `json:"extensionSubmittedBy"`
+
 	Chapter *Chapter `json:"chapter,omitempty"`
+}
+
+// JendelaPengajuan adalah jarak jatuh tempo terjauh yang masuk daftar
+// Pengajuan Perpanjangan.
+const JendelaPengajuan = "6 months"
+
+// HasilPengajuan melaporkan berapa member yang ditandai dan dilewati.
+type HasilPengajuan struct {
+	Ditandai int `json:"ditandai"`
+	Dilewati int `json:"dilewati"`
 }
 
 // RenewalDueMember is a member whose membership is about to lapse.
@@ -152,8 +167,12 @@ func (in UpdateMemberInput) Validate() error {
 
 // MemberFilter drives GET /members.
 type MemberFilter struct {
-	ChapterID   string
-	City        string
+	ChapterID string
+	City      string
+	// Pengajuan: "pending" = member aktif yang jatuh tempo dalam
+	// JendelaPengajuan dan belum diajukan; "done" = sudah diajukan untuk
+	// jatuh tempo sekarang.
+	Pengajuan   string
 	Status      string
 	Search      string
 	RenewalFrom string

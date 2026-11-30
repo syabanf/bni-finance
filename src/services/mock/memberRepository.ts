@@ -2,15 +2,34 @@ import { hapusPermintaanMember } from './renewalRepository'
 import type { MemberRepository } from '@/services/types'
 import type { Member, MemberFilters, MemberPage, MemberStatus, MemberWithChapter } from '@/types'
 import { bolehDitagih } from '@/lib/status'
+import { todayISO } from '@/lib/date'
 import { delay, diKota, nextId, nowISO, store } from './store'
+
+/** Cermin kolom extension_submitted_* di server, per member. */
+const pengajuan = new Map<string, { untuk: string; tanggal: string; oleh: string }>()
+
+/** Tanda hanya berlaku untuk jatuh tempo saat diajukan, sama dengan server. */
+function diajukan(m: Member) {
+  const p = pengajuan.get(m.id)
+  return p && p.untuk === m.renewalDate ? p : undefined
+}
 
 function withChapter(memberId: string): MemberWithChapter | null {
   const member = store.members.find((m) => m.id === memberId)
   if (!member) return null
+  const p = diajukan(member)
   return {
     ...member,
+    extensionSubmittedAt: p?.tanggal ?? null,
+    extensionSubmittedBy: p?.oleh ?? null,
     chapter: store.chapters.find((c) => c.id === member.chapterId) ?? null,
   }
+}
+
+const BATAS_PENGAJUAN = () => {
+  const d = new Date()
+  d.setMonth(d.getMonth() + 6)
+  return d.toISOString().slice(0, 10)
 }
 
 const STATUS_VISITOR: MemberStatus[] = ['pending', 'visitor']
@@ -35,6 +54,12 @@ function saring(f: MemberFilters | undefined, denganStatus: boolean): MemberWith
       if (f?.kontak === 'no-email' && !kosong(m.email)) return false
       if (f?.kontak === 'no-contact' && !(kosong(m.phone) && kosong(m.email))) return false
       if (f?.punyaJatuhTempo && !m.renewalDate) return false
+      if (
+        f?.extension === 'pending' &&
+        !(['active', 'new_member'].includes(m.status) && m.renewalDate && m.renewalDate <= BATAS_PENGAJUAN() && !diajukan(m))
+      )
+        return false
+      if (f?.extension === 'done' && !diajukan(m)) return false
       if (f?.dueFrom && (!m.renewalDate || m.renewalDate < f.dueFrom)) return false
       if (f?.dueTo && (!m.renewalDate || m.renewalDate > f.dueTo)) return false
       if (
@@ -52,6 +77,25 @@ function saring(f: MemberFilters | undefined, denganStatus: boolean): MemberWith
 }
 
 export const mockMemberRepository: MemberRepository = {
+  async markExtensionSubmitted(ids, submittedAt) {
+    const tanggal = submittedAt || todayISO()
+    if (tanggal > todayISO()) throw new Error('tanggal pengajuan tidak boleh di masa depan')
+    let ditandai = 0
+    const unik = [...new Set(ids)]
+    for (const id of unik) {
+      const m = store.members.find((x) => x.id === id)
+      if (!m?.renewalDate || diajukan(m)) continue
+      pengajuan.set(id, { untuk: m.renewalDate, tanggal, oleh: 'Admin Nasional' })
+      ditandai++
+    }
+    return delay({ ditandai, dilewati: unik.length - ditandai }, 300)
+  },
+
+  async unmarkExtensionSubmitted(id) {
+    pengajuan.delete(id)
+    return delay(undefined, 200)
+  },
+
   async list(params) {
     return delay(saring(params, true))
   },

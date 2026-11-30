@@ -21,6 +21,7 @@ export interface RentangTanggal {
 export function Saringan({
   cari,
   onCari,
+  placeholder = 'Cari nomor invoice atau nama member',
   chapterId,
   onChapter,
   chapters,
@@ -29,6 +30,7 @@ export function Saringan({
 }: {
   cari: string
   onCari: (v: string) => void
+  placeholder?: string
   chapterId: string
   onChapter: (v: string) => void
   chapters: { id: string; displayName: string }[]
@@ -42,7 +44,7 @@ export function Saringan({
         <Input
           value={cari}
           onChange={(e) => onCari(e.target.value)}
-          placeholder="Cari nomor invoice atau nama member"
+          placeholder={placeholder}
           aria-label="Cari"
           className="pl-9"
         />
