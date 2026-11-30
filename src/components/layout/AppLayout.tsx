@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/features/auth/AuthContext'
@@ -6,6 +6,7 @@ import { NotificationsProvider } from '@/features/notifications/NotificationsCon
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { BottomNav } from './BottomNav'
+import { LoadingState } from '@/components/ui'
 
 export function AppLayout() {
   const { user, loading } = useAuth()
@@ -71,7 +72,10 @@ export function AppLayout() {
         <Topbar />
         <main className="flex-1 px-4 py-6 pb-28 lg:px-8 lg:py-8 lg:pb-8">
           <div className="mx-auto max-w-[1400px] animate-fade-in">
-            <Outlet />
+            {/* Halaman dimuat saat dibuka; kerangkanya tetap tampil selama itu. */}
+            <Suspense fallback={<LoadingState />}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>

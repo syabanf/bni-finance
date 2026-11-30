@@ -1,40 +1,44 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { Providers } from './Providers'
+import { halaman } from './halaman'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
-import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
-import { DashboardPage } from '@/features/dashboard/DashboardPage'
-import { InvoiceListPage } from '@/features/invoices/InvoiceListPage'
-import { InvoiceNewPage } from '@/features/invoices/InvoiceNewPage'
-import { RenewalDuePage } from '@/features/invoices/RenewalDuePage'
-import { InvoiceDetailPage } from '@/features/invoices/InvoiceDetailPage'
-import { MemberListPage } from '@/features/members/MemberListPage'
-import { MemberDetailPage } from '@/features/members/MemberDetailPage'
-import { MembershipLengthPage } from '@/features/members/MembershipLengthPage'
-import { ChapterListPage } from '@/features/chapters/ChapterListPage'
-import { PaymentDetailPage } from '@/features/payments/PaymentDetailPage'
-import { PaymentProofsPage } from '@/features/payments/PaymentProofsPage'
-import { PaymentListPage } from '@/features/payments/PaymentListPage'
-import { SettingsPage } from '@/features/settings/SettingsPage'
-import { IntegrasiPage } from '@/features/settings/IntegrasiPage'
 import { JUDUL_INTEGRASI } from '@/lib/fitur'
-import { ImportPage } from '@/features/import/ImportPage'
-import { RenewalPage } from '@/features/renewal/RenewalPage'
-import { RenewalSubmissionPage } from '@/features/renewal/RenewalSubmissionPage'
-import { RenewalReportPage } from '@/features/renewal/RenewalReportPage'
-import { BusinessFieldsPage } from '@/features/settings/BusinessFieldsPage'
-import { UsersPage } from '@/features/users/UsersPage'
-import { BlackboxPage } from '@/features/blackbox/BlackboxPage'
-import { ApiConsolePage } from '@/features/apiconsole/ApiConsolePage'
 import { NotFoundPage } from '@/features/misc/NotFoundPage'
 import { RouteErrorPage } from '@/features/misc/RouteErrorPage'
 import { RequirePermission } from '@/features/auth/RequirePermission'
-import { UrgentPage } from '@/features/urgent/UrgentPage'
-import { NotificationsPage } from '@/features/notifications/NotificationsPage'
-import { ProfilePage } from '@/features/profile/ProfilePage'
-import { ReportPage } from '@/features/reports/ReportPage'
-import { PanduanPage } from '@/features/panduan/PanduanPage'
+
+// Halaman di bawah dimuat saat dibuka. Kerangka aplikasi, halaman login, dan
+// halaman galat tetap ikut unduhan awal supaya selalu bisa tampil.
+const ForgotPasswordPage = halaman(() => import('@/features/auth/ForgotPasswordPage'), 'ForgotPasswordPage')
+const ResetPasswordPage = halaman(() => import('@/features/auth/ResetPasswordPage'), 'ResetPasswordPage')
+const DashboardPage = halaman(() => import('@/features/dashboard/DashboardPage'), 'DashboardPage')
+const InvoiceListPage = halaman(() => import('@/features/invoices/InvoiceListPage'), 'InvoiceListPage')
+const InvoiceNewPage = halaman(() => import('@/features/invoices/InvoiceNewPage'), 'InvoiceNewPage')
+const RenewalDuePage = halaman(() => import('@/features/invoices/RenewalDuePage'), 'RenewalDuePage')
+const InvoiceDetailPage = halaman(() => import('@/features/invoices/InvoiceDetailPage'), 'InvoiceDetailPage')
+const MemberListPage = halaman(() => import('@/features/members/MemberListPage'), 'MemberListPage')
+const MemberDetailPage = halaman(() => import('@/features/members/MemberDetailPage'), 'MemberDetailPage')
+const MembershipLengthPage = halaman(() => import('@/features/members/MembershipLengthPage'), 'MembershipLengthPage')
+const ChapterListPage = halaman(() => import('@/features/chapters/ChapterListPage'), 'ChapterListPage')
+const PaymentDetailPage = halaman(() => import('@/features/payments/PaymentDetailPage'), 'PaymentDetailPage')
+const PaymentProofsPage = halaman(() => import('@/features/payments/PaymentProofsPage'), 'PaymentProofsPage')
+const PaymentListPage = halaman(() => import('@/features/payments/PaymentListPage'), 'PaymentListPage')
+const SettingsPage = halaman(() => import('@/features/settings/SettingsPage'), 'SettingsPage')
+const IntegrasiPage = halaman(() => import('@/features/settings/IntegrasiPage'), 'IntegrasiPage')
+const ImportPage = halaman(() => import('@/features/import/ImportPage'), 'ImportPage')
+const RenewalPage = halaman(() => import('@/features/renewal/RenewalPage'), 'RenewalPage')
+const RenewalSubmissionPage = halaman(() => import('@/features/renewal/RenewalSubmissionPage'), 'RenewalSubmissionPage')
+const RenewalReportPage = halaman(() => import('@/features/renewal/RenewalReportPage'), 'RenewalReportPage')
+const BusinessFieldsPage = halaman(() => import('@/features/settings/BusinessFieldsPage'), 'BusinessFieldsPage')
+const UsersPage = halaman(() => import('@/features/users/UsersPage'), 'UsersPage')
+const BlackboxPage = halaman(() => import('@/features/blackbox/BlackboxPage'), 'BlackboxPage')
+const ApiConsolePage = halaman(() => import('@/features/apiconsole/ApiConsolePage'), 'ApiConsolePage')
+const UrgentPage = halaman(() => import('@/features/urgent/UrgentPage'), 'UrgentPage')
+const NotificationsPage = halaman(() => import('@/features/notifications/NotificationsPage'), 'NotificationsPage')
+const ProfilePage = halaman(() => import('@/features/profile/ProfilePage'), 'ProfilePage')
+const ReportPage = halaman(() => import('@/features/reports/ReportPage'), 'ReportPage')
+const PanduanPage = halaman(() => import('@/features/panduan/PanduanPage'), 'PanduanPage')
 
 export const router = createBrowserRouter([
   {
