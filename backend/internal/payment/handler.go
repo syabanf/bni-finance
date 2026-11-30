@@ -37,15 +37,17 @@ type listResponse struct {
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	f := domain.PaymentFilter{
-		InvoiceID: httpx.Query(r, "invoiceId"),
-		Method:    httpx.Query(r, "method"),
-		PaidFrom:  httpx.Query(r, "paidFrom"),
-		PaidTo:    httpx.Query(r, "paidTo"),
-		Search:    httpx.Query(r, "q"),
-		ChapterID: httpx.Query(r, "chapterId"),
-		Type:      httpx.Query(r, "type"),
-		Limit:     httpx.QueryInt(r, "limit", 50, 1, 200),
-		Offset:    httpx.QueryInt(r, "offset", 0, 0, 1_000_000),
+		InvoiceID:  httpx.Query(r, "invoiceId"),
+		Method:     httpx.Query(r, "method"),
+		PaidFrom:   httpx.Query(r, "paidFrom"),
+		PaidTo:     httpx.Query(r, "paidTo"),
+		Search:     httpx.Query(r, "q"),
+		ChapterID:  httpx.Query(r, "chapterId"),
+		Type:       httpx.Query(r, "type"),
+		PeriodFrom: httpx.Query(r, "periodFrom"),
+		PeriodTo:   httpx.Query(r, "periodTo"),
+		Limit:      httpx.QueryInt(r, "limit", 50, 1, 200),
+		Offset:     httpx.QueryInt(r, "offset", 0, 0, 1_000_000),
 	}
 
 	items, total, err := h.svc.List(r.Context(), f)

@@ -24,6 +24,9 @@ function saring(f: PaymentFilters | undefined, denganMetode: boolean): PaymentWi
       const hari = p.paidAt ? p.paidAt.slice(0, 10) : ''
       if (f?.paidFrom && (!hari || hari < f.paidFrom)) return false
       if (f?.paidTo && (!hari || hari > f.paidTo)) return false
+      // Sama dengan server: saringan periode memakai awal masa keanggotaan invoice.
+      if (f?.periodFrom && (!p.invoice || p.invoice.periodStart < f.periodFrom)) return false
+      if (f?.periodTo && (!p.invoice || p.invoice.periodStart > f.periodTo)) return false
       if (
         q &&
         !(p.member?.name ?? '').toLowerCase().includes(q) &&

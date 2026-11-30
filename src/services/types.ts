@@ -18,6 +18,10 @@ import type {
   RenewalRequest,
   PaymentProof,
   ProofStatus,
+  BilledTo,
+  BusinessField,
+  HasilTagih,
+  LaporanRenewal,
   SimpanPeriodeInput,
   UserRole,
   AuditLogEntry,
@@ -157,17 +161,30 @@ export interface RenewalRepository {
     period: string,
     assignedMc?: string | null,
   ): Promise<{ dibuat: number; dilewati: number; visitor: number; total: number; email?: HasilEmailMC }>
-  /** MC menjawab satu permintaan. */
-  answer(id: string, answer: RenewalAnswer, note?: string): Promise<RenewalRequest>
+  /**
+   * MC menjawab satu permintaan. Jawaban Diterima ikut menerbitkan dan
+   * mengirim invoice renewal; hasilnya ada di `tagihan`.
+   */
+  answer(id: string, answer: RenewalAnswer, note?: string): Promise<RenewalRequest & { tagihan?: HasilTagih }>
   /** Batalkan permintaan yang belum dijawab (admin, ST). */
   cancel(id: string): Promise<void>
-  /**
-   * ST meminta finance menerbitkan invoice untuk konfirmasi yang Diterima MC.
-   * Yang belum Diterima, sudah diminta, atau sudah punya invoice dilewati.
-   */
-  requestInvoice(ids: string[]): Promise<{ diminta: number; dilewati: number; email?: HasilEmailMC }>
-  /** Tarik permintaan invoice selama finance belum membuat invoicenya. */
-  cancelInvoiceRequest(id: string): Promise<RenewalRequest>
+  /** Ringkasan per periode dan per chapter (periode terpilih), dalam lingkup chapter pengguna. */
+  report(params?: { period?: string; chapterId?: string }): Promise<LaporanRenewal>
+}
+
+export interface HasilMassal {
+  total: number
+  berhasil: number
+  gagal: number
+  baris: { invoiceId: string; number?: string; berhasil: boolean; alasan?: string }[]
+}
+
+/** Master data bidang usaha untuk formulir member. Mengubahnya khusus admin. */
+export interface BusinessFieldRepository {
+  list(): Promise<BusinessField[]>
+  create(name: string): Promise<BusinessField>
+  rename(id: number, name: string): Promise<BusinessField>
+  remove(id: number): Promise<void>
 }
 
 export interface KirimBuktiInput {
@@ -281,8 +298,13 @@ export interface InvoiceRepository {
   getById(id: string): Promise<InvoiceWithRelations | null>
   listByMember(memberId: string): Promise<Invoice[]>
   create(input: CreateInvoiceInput): Promise<Invoice>
-  /** Push to Paper.id and move the invoice to `sent`. */
-  send(id: string): Promise<Invoice>
+  /** Push to Paper.id and move the invoice to `sent`. Bawaannya atas nama pribadi. */
+  send(id: string, billedTo?: BilledTo): Promise<Invoice>
+  /**
+   * Void invoice yang belum dibayar, tanpa alasan, dan hapus dokumennya di
+   * Paper.id. Hasil per invoice; satu kegagalan tidak menghentikan sisanya.
+   */
+  voidBulk(ids: string[]): Promise<HasilMassal>
   /** Re-send an already-sent/overdue invoice to Paper.id (refreshes payment link). */
   resend(id: string): Promise<Invoice>
   cancel(id: string, reason: string): Promise<Invoice>

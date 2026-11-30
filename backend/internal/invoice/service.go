@@ -54,6 +54,9 @@ func (s *Service) kabari(ctx context.Context, err error) {
 }
 
 func (s *Service) List(ctx context.Context, f domain.InvoiceFilter) ([]domain.Invoice, int, error) {
+	if !domain.TanggalSah(f.PeriodFrom, f.PeriodTo) {
+		return nil, 0, httpx.BadRequest("periodFrom dan periodTo harus berformat YYYY-MM-DD")
+	}
 	items, total, err := s.repo.List(ctx, f)
 	if err != nil {
 		return nil, 0, err

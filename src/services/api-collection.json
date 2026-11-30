@@ -593,6 +593,20 @@
           "description": "Pengajuan renewal ke BNI Global. pending = invoice renewal lunas yang belum diajukan, done = yang sudah. Keduanya otomatis membatasi ke tipe renewal dan status paid."
         },
         {
+          "name": "periodFrom",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Awal masa keanggotaan (period_start) invoice paling awal, untuk saringan periode renewal. Format YYYY-MM-DD; format lain dijawab 400."
+        },
+        {
+          "name": "periodTo",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Awal masa keanggotaan paling akhir, inklusif."
+        },
+        {
           "name": "summary",
           "in": "query",
           "required": false,
@@ -1412,6 +1426,20 @@
           "description": "Inklusif — mencakup seluruh hari itu."
         },
         {
+          "name": "periodFrom",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Awal masa keanggotaan (period_start) invoice paling awal, untuk saringan periode renewal. Format YYYY-MM-DD; format lain dijawab 400."
+        },
+        {
+          "name": "periodTo",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Awal masa keanggotaan paling akhir, inklusif."
+        },
+        {
           "name": "q",
           "in": "query",
           "required": false,
@@ -1645,6 +1673,98 @@
           "label": "Catatan",
           "type": "string",
           "required": false,
+          "description": "",
+          "complex": false
+        }
+      ],
+      "bodyRequired": true,
+      "multipart": false,
+      "auth": true,
+      "admin": true
+    },
+    {
+      "id": "get:/api/v1/business-fields",
+      "method": "GET",
+      "path": "/api/v1/business-fields",
+      "tag": "Member",
+      "summary": "Daftar bidang usaha (master data)",
+      "description": "Semua peran. Pilihan bidang usaha di formulir member. `memberCount`\nmenghitung member yang bidang usahanya bernama sama.\n",
+      "params": [],
+      "bodyRequired": false,
+      "multipart": false,
+      "auth": true,
+      "admin": false
+    },
+    {
+      "id": "post:/api/v1/business-fields",
+      "method": "POST",
+      "path": "/api/v1/business-fields",
+      "tag": "Member",
+      "summary": "Tambah bidang usaha",
+      "description": "**Admin saja.** Nama dirapikan; nama yang sudah ada (tanpa membedakan huruf besar) dijawab 409.",
+      "params": [],
+      "body": {
+        "name": "Kuliner"
+      },
+      "bodyFields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "description": "",
+          "complex": false
+        }
+      ],
+      "bodyRequired": true,
+      "multipart": false,
+      "auth": true,
+      "admin": true
+    },
+    {
+      "id": "delete:/api/v1/business-fields/{id}",
+      "method": "DELETE",
+      "path": "/api/v1/business-fields/{id}",
+      "tag": "Member",
+      "summary": "Hapus bidang usaha dari pilihan",
+      "description": "**Admin saja.** Member yang sudah memakainya tetap menyimpan namanya.",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "type": "integer",
+          "description": ""
+        }
+      ],
+      "bodyRequired": false,
+      "multipart": false,
+      "auth": true,
+      "admin": true
+    },
+    {
+      "id": "patch:/api/v1/business-fields/{id}",
+      "method": "PATCH",
+      "path": "/api/v1/business-fields/{id}",
+      "tag": "Member",
+      "summary": "Ganti nama bidang usaha",
+      "description": "**Admin saja.** Bidang usaha member yang memakai nama lama ikut diganti,\ndalam satu transaksi.\n",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "type": "integer",
+          "description": ""
+        }
+      ],
+      "body": {
+        "name": "Kuliner"
+      },
+      "bodyFields": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
           "description": "",
           "complex": false
         }
@@ -2229,14 +2349,13 @@
             "will_renew",
             "will_not",
             "unsure",
-            "invoice_requested",
             "invoice_draft",
             "invoiced",
             "proof_pending",
             "paid",
             "submitted"
           ],
-          "description": "Tahap dalam alur renewal, dihitung server. Empat tahap awal sama dengan jawaban MC. Sesudah Diterima: invoice_requested (ST meminta invoice), invoice_draft, invoiced (terkirim, belum lunas), proof_pending (bukti bayar menunggu finance), paid (lunas, belum diajukan ke BNI Global), submitted. Nilai lain dijawab 400."
+          "description": "Tahap dalam alur renewal, dihitung server. Empat tahap awal sama dengan jawaban MC. Sesudah Diterima: invoice_draft (invoice terbit tetapi belum terkirim), invoiced (terkirim, belum lunas), proof_pending (bukti bayar menunggu finance), paid (lunas, belum diajukan ke BNI Global), submitted. Nilai lain dijawab 400."
         },
         {
           "name": "limit",
@@ -2329,7 +2448,7 @@
       "path": "/api/v1/renewal-requests/{id}",
       "tag": "Member",
       "summary": "MC menjawab konfirmasi renewal",
-      "description": "**MC dan admin saja.** ST tidak boleh menjawab — ia yang menanyakan,\njadi membiarkannya menjawab sendiri membuat konfirmasinya tidak berarti\napa-apa: ia hanya mencatat dugaannya sendiri sebagai jawaban orang lain.\n\nMC dari chapter lain dijawab **404**, bukan 403 — \"tidak boleh\"\nmengonfirmasi bahwa permintaannya ada.\n\n`pending` **ditolak** sebagai jawaban: itu keadaan awal, bukan jawaban.\n",
+      "description": "**MC dan admin saja.** ST tidak boleh menjawab — ia yang menanyakan,\njadi membiarkannya menjawab sendiri membuat konfirmasinya tidak berarti\napa-apa: ia hanya mencatat dugaannya sendiri sebagai jawaban orang lain.\n\nMC dari chapter lain dijawab **404**, bukan 403 — \"tidak boleh\"\nmengonfirmasi bahwa permintaannya ada.\n\n`pending` **ditolak** sebagai jawaban: itu keadaan awal, bukan jawaban.\n\n**Diterima menerbitkan invoice** (masukan klien 30 November 2026): server\nmembuat invoice renewal (nominal dari pengaturan biaya, masa keanggotaan\nmelanjutkan invoice terakhir atau tanggal jatuh tempo member) lalu\nmengirimnya lewat Paper.id atas nama pribadi. Hasilnya ada di `tagihan`.\nKegagalan membuat atau mengirim tidak menggagalkan jawaban: invoice yang\ngagal dikirim tetap draft, dan `tagihan.pesan` menyebut alasannya.\n",
       "params": [
         {
           "name": "id",
@@ -2367,54 +2486,6 @@
       "multipart": false,
       "auth": true,
       "admin": true
-    },
-    {
-      "id": "delete:/api/v1/renewal-requests/{id}/invoice-request",
-      "method": "DELETE",
-      "path": "/api/v1/renewal-requests/{id}/invoice-request",
-      "tag": "Member",
-      "summary": "Tarik permintaan invoice",
-      "description": "**Admin dan ST.** Hanya selama finance belum membuat invoicenya.\nSesudah invoice dibuat, atau bila invoice belum pernah diminta, dijawab 409.\n",
-      "params": [
-        {
-          "name": "id",
-          "in": "path",
-          "required": true,
-          "type": "string",
-          "description": ""
-        }
-      ],
-      "bodyRequired": false,
-      "multipart": false,
-      "auth": true,
-      "admin": false
-    },
-    {
-      "id": "post:/api/v1/renewal-requests/invoice-requests",
-      "method": "POST",
-      "path": "/api/v1/renewal-requests/invoice-requests",
-      "tag": "Member",
-      "summary": "ST meminta invoice renewal ke finance",
-      "description": "**Admin dan ST.** Langkah 3 alur renewal klien. Menandai konfirmasi\nyang **Diterima** MC sebagai \"invoice diminta\", lalu mengirim satu email\nke setiap admin (finance nasional).\n\nKonfirmasi yang belum Diterima, sudah diminta, sudah punya invoice, atau\nmilik chapter lain **dilewati** dan dihitung di `dilewati`, jadi menekan\ntombolnya dua kali tidak menggeser tanggal permintaan pertama.\n",
-      "params": [],
-      "body": {
-        "ids": [
-          ""
-        ]
-      },
-      "bodyFields": [
-        {
-          "name": "ids",
-          "type": "array",
-          "required": true,
-          "description": "Id permintaan konfirmasi",
-          "complex": true
-        }
-      ],
-      "bodyRequired": true,
-      "multipart": false,
-      "auth": true,
-      "admin": false
     },
     {
       "id": "get:/api/v1/chapters",
@@ -2914,6 +2985,34 @@
       "admin": false
     },
     {
+      "id": "get:/api/v1/reports/renewal",
+      "method": "GET",
+      "path": "/api/v1/reports/renewal",
+      "tag": "Laporan",
+      "summary": "Laporan renewal per periode dan per chapter",
+      "description": "Semua peran, **dibatasi chapter** pengguna. `perPeriod` merangkum semua\nperiode; `perChapter` merangkum periode di `period` (semua bila kosong).\nBagian jawaban (`accepted`, `rejected`, `unsure`) untuk laporan MC;\nbagian tagihan (`paid`, `unpaid`) untuk laporan ST.\n",
+      "params": [
+        {
+          "name": "period",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Id periode di /renewal-periods"
+        },
+        {
+          "name": "chapterId",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": ""
+        }
+      ],
+      "bodyRequired": false,
+      "multipart": false,
+      "auth": true,
+      "admin": false
+    },
+    {
       "id": "get:/api/v1/reports/summary",
       "method": "GET",
       "path": "/api/v1/reports/summary",
@@ -3111,7 +3210,9 @@
           "description": "UUID invoice. Format yang salah dijawab 404, bukan 500."
         }
       ],
-      "body": {},
+      "body": {
+        "billedTo": "personal"
+      },
       "bodyFields": [
         {
           "name": "sendEmail",
@@ -3127,6 +3228,19 @@
           "type": "boolean",
           "required": false,
           "description": "Paksa kanal WhatsApp nyala/mati. Bila tidak dikirim,",
+          "complex": false
+        },
+        {
+          "name": "billedTo",
+          "label": "Atas Nama",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "personal",
+            "company"
+          ],
+          "default": "personal",
+          "description": "Nama pelanggan di Paper.id: nama member (personal) atau nama",
           "complex": false
         }
       ],
@@ -3146,7 +3260,8 @@
       "body": {
         "invoiceIds": [
           ""
-        ]
+        ],
+        "billedTo": "personal"
       },
       "bodyFields": [
         {
@@ -3169,12 +3284,51 @@
           "required": false,
           "description": "",
           "complex": false
+        },
+        {
+          "name": "billedTo",
+          "type": "string",
+          "required": false,
+          "enum": [
+            "personal",
+            "company"
+          ],
+          "default": "personal",
+          "description": "",
+          "complex": false
         }
       ],
       "bodyRequired": true,
       "multipart": false,
       "auth": true,
       "admin": false
+    },
+    {
+      "id": "post:/api/v1/invoices/void",
+      "method": "POST",
+      "path": "/api/v1/invoices/void",
+      "tag": "Paper.id",
+      "summary": "Void invoice yang belum dibayar, massal",
+      "description": "**Admin saja.** Masukan klien 30 November 2026. Membatalkan invoice\n`draft`, `sent`, atau `overdue` tanpa alasan (`cancel_reason` berisi\n`Void`) dan menghapus dokumennya di Paper.id lewat\n`DELETE /api/v1/sales-invoice/{id}`, sehingga tautan bayarnya mati.\n\nPaper.id dihubungi lebih dulu. Bila Paper.id menolak atau tidak bisa\ndihubungi, invoice itu **tidak** di-void dan alasannya ada di barisnya.\nJawaban 404 dari Paper.id dianggap sudah terhapus. Invoice lunas atau\nsudah batal ditolak 409 per baris. Barisnya tetap tersimpan sebagai\nriwayat.\n",
+      "params": [],
+      "body": {
+        "invoiceIds": [
+          ""
+        ]
+      },
+      "bodyFields": [
+        {
+          "name": "invoiceIds",
+          "type": "array",
+          "required": true,
+          "description": "",
+          "complex": true
+        }
+      ],
+      "bodyRequired": true,
+      "multipart": false,
+      "auth": true,
+      "admin": true
     },
     {
       "id": "get:/api/v1/paperid/status",

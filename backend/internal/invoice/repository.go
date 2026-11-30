@@ -172,6 +172,12 @@ func klausaFilter(ctx context.Context, f domain.InvoiceFilter) (string, []any) {
 			SELECT 1 FROM members m WHERE m.id = invoices.member_id AND m.name ILIKE $%[1]d))`,
 			"%"+f.Search+"%")
 	}
+	if f.PeriodFrom != "" {
+		add("period_start >= $%d::date", f.PeriodFrom)
+	}
+	if f.PeriodTo != "" {
+		add("period_start <= $%d::date", f.PeriodTo)
+	}
 	if f.DueFrom != "" {
 		add("due_date >= $%d", f.DueFrom)
 	}

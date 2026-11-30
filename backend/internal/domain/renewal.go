@@ -157,3 +157,28 @@ type RenewalFilter struct {
 	Limit     int
 	Offset    int
 }
+
+// RingkasanRenewal adalah hitungan konfirmasi dan tagihan untuk satu periode
+// atau satu chapter. Bagian jawaban (Diterima, Ditolak, ...) untuk laporan
+// MC; bagian tagihan (Lunas, BelumBayar) untuk laporan ST.
+type RingkasanRenewal struct {
+	Kunci        string `json:"key"`
+	Nama         string `json:"name"`
+	Mulai        *Date  `json:"startDate,omitempty"`
+	Diminta      int    `json:"requested"`
+	BelumDijawab int    `json:"pending"`
+	Diterima     int    `json:"accepted"`
+	Ditolak      int    `json:"rejected"`
+	BelumPasti   int    `json:"unsure"`
+	Ditagih      int    `json:"invoiced"`
+	Lunas        int    `json:"paid"`
+	BelumBayar   int    `json:"unpaid"`
+	NominalLunas int64  `json:"paidAmount"`
+	NominalBelum int64  `json:"unpaidAmount"`
+}
+
+// LaporanRenewal adalah isi GET /reports/renewal.
+type LaporanRenewal struct {
+	PerPeriode []RingkasanRenewal `json:"perPeriod"`
+	PerChapter []RingkasanRenewal `json:"perChapter"`
+}

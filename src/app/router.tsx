@@ -22,6 +22,8 @@ import { JUDUL_INTEGRASI } from '@/lib/fitur'
 import { ImportPage } from '@/features/import/ImportPage'
 import { RenewalPage } from '@/features/renewal/RenewalPage'
 import { RenewalSubmissionPage } from '@/features/renewal/RenewalSubmissionPage'
+import { RenewalReportPage } from '@/features/renewal/RenewalReportPage'
+import { BusinessFieldsPage } from '@/features/settings/BusinessFieldsPage'
 import { UsersPage } from '@/features/users/UsersPage'
 import { BlackboxPage } from '@/features/blackbox/BlackboxPage'
 import { ApiConsolePage } from '@/features/apiconsole/ApiConsolePage'
@@ -92,6 +94,8 @@ export const router = createBrowserRouter([
             path: '/renewal',
             element: <RenewalPage />,
           },
+          // Semua peran: kolomnya mengikuti peran, dan server membatasi chapternya.
+          { path: '/renewal/report', element: <RenewalReportPage /> },
           {
             // Admin saja: menandai pengajuan ke BNI Global adalah pekerjaan
             // finance nasional, dan server menolaknya dari peran lain.
@@ -99,6 +103,14 @@ export const router = createBrowserRouter([
             element: (
               <RequirePermission permission="invoice:manage">
                 <RenewalSubmissionPage />
+              </RequirePermission>
+            ),
+          },
+          {
+            path: '/settings/business-fields',
+            element: (
+              <RequirePermission permission="settings:manage">
+                <BusinessFieldsPage />
               </RequirePermission>
             ),
           },

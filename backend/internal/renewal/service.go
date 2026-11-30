@@ -29,6 +29,7 @@ type Store interface {
 	NamaPeriode(ctx context.Context, id string) (string, error)
 	Create(ctx context.Context, memberIDs []string, period, requestedBy string, assignedMC *string) (*HasilCreate, error)
 	PenerimaMC(ctx context.Context, chapterIDs []string) ([]PenerimaMC, error)
+	Ringkasan(ctx context.Context, kunci, period, chapterID string) ([]domain.RingkasanRenewal, error)
 	Answer(ctx context.Context, id string, in domain.AnswerRenewalInput, answeredBy string) (*domain.RenewalRequest, error)
 	Delete(ctx context.Context, id string) error
 }
@@ -295,6 +296,21 @@ func (s *Service) Jawab(ctx context.Context, id string, in domain.AnswerRenewalI
 	return &HasilJawab{RenewalRequest: r, Tagihan: &tagihan}, nil
 }
 
+// Laporan merangkum konfirmasi renewal per periode (semua periode) dan per
+// chapter (periode terpilih, atau semua bila kosong), dalam lingkup chapter
+// pemanggil.
+func (s *Service) Laporan(ctx context.Context, period, chapterID string) (*domain.LaporanRenewal, error) {
+	perPeriode, err := s.repo.Ringkasan(ctx, "periode", "", chapterID)
+	if err != nil {
+		return nil, err
+	}
+	perChapter, err := s.repo.Ringkasan(ctx, "chapter", period, chapterID)
+	if err != nil {
+		return nil, err
+	}
+	return &domain.LaporanRenewal{PerPeriode: perPeriode, PerChapter: perChapter}, nil
+}
+
 // Batalkan menghapus permintaan yang belum dijawab MC. Jawaban yang sudah ada
 // menjadi dasar invoice renewal, jadi tidak ikut terhapus.
 func (s *Service) Batalkan(ctx context.Context, id string) error {
@@ -330,6 +346,16 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	// lain, tapi harus boleh menjawab di sini. Perannya diperiksa di service.
 	mux.HandleFunc("PATCH /api/v1/renewal-requests/{id}", h.jawab)
 	mux.HandleFunc("DELETE /api/v1/renewal-requests/{id}", auth.RequireWrite(h.batalkan))
+	mux.HandleFunc("GET /api/v1/reports/renewal", h.laporan)
+}
+
+func (h *Handler) laporan(w http.ResponseWriter, r *http.Request) {
+	out, err := h.svc.Laporan(r.Context(), httpx.Query(r, "period"), httpx.Query(r, "chapterId"))
+	if err != nil {
+		httpx.Fail(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, out)
 }
 
 func (h *Handler) batalkan(w http.ResponseWriter, r *http.Request) {

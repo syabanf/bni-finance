@@ -893,6 +893,24 @@
             }
           },
           {
+            "name": "periodFrom",
+            "in": "query",
+            "description": "Awal masa keanggotaan (period_start) invoice paling awal, untuk saringan periode renewal. Format YYYY-MM-DD; format lain dijawab 400.\n",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "periodTo",
+            "in": "query",
+            "description": "Awal masa keanggotaan paling akhir, inklusif.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
             "name": "summary",
             "in": "query",
             "description": "`true` menambahkan `meta.summary`: hitungan dan jumlah untuk **seluruh hasil filter**, bukan halaman yang dikirim. Halaman daftar membutuhkannya untuk kartu ringkasan dan angka pada tiap tab — menghitungnya dari satu halaman menampilkan angka jauh lebih kecil daripada kenyataannya, tanpa satu pun tanda bahwa itu keliru.\n\nIsinya `byStatus`, `byType`, dan `total`, dan dua yang pertama diperlakukan BERBEDA terhadap parameter `status`. `byStatus` mengabaikannya — kalau tidak, tab status lain akan selalu nol. `byType` mengikutinya, karena kartu pendaftaran/renewal menjawab \"dari yang sedang dilihat, berapa masing-masing\". Keduanya dihitung dari satu query `GROUP BY status, type` yang sama, sehingga angka tab dan angka kartu tidak bisa saling menyimpang.\n\n`total` mengecualikan `cancelled` dan `terminated`, dan dijumlahkan per baris hasil — bukan dari agregat `byStatus` — karena satu status kini muncul sekali per tipe, dan menjumlahkan agregatnya akan menghitung status bertipe ganda dua kali.\n\nSatu query agregat tambahan, jadi tidak dinyalakan untuk pemanggil yang tidak memerlukannya.\n",
@@ -1269,6 +1287,24 @@
             "name": "paidTo",
             "in": "query",
             "description": "Inklusif — mencakup seluruh hari itu.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "periodFrom",
+            "in": "query",
+            "description": "Awal masa keanggotaan (period_start) invoice paling awal, untuk saringan periode renewal. Format YYYY-MM-DD; format lain dijawab 400.\n",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "periodTo",
+            "in": "query",
+            "description": "Awal masa keanggotaan paling akhir, inklusif.",
             "schema": {
               "type": "string",
               "format": "date"
@@ -2626,6 +2662,90 @@
         }
       }
     },
+    "/api/v1/invoices/void": {
+      "post": {
+        "tags": [
+          "Paper.id"
+        ],
+        "summary": "Void invoice yang belum dibayar, massal",
+        "description": "**Admin saja.** Masukan klien 30 November 2026. Membatalkan invoice\n`draft`, `sent`, atau `overdue` tanpa alasan (`cancel_reason` berisi\n`Void`) dan menghapus dokumennya di Paper.id lewat\n`DELETE /api/v1/sales-invoice/{id}`, sehingga tautan bayarnya mati.\n\nPaper.id dihubungi lebih dulu. Bila Paper.id menolak atau tidak bisa\ndihubungi, invoice itu **tidak** di-void dan alasannya ada di barisnya.\nJawaban 404 dari Paper.id dianggap sudah terhapus. Invoice lunas atau\nsudah batal ditolak 409 per baris. Barisnya tetap tersimpan sebagai\nriwayat.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "invoiceIds"
+                ],
+                "properties": {
+                  "invoiceIds": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hasil per invoice",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer"
+                    },
+                    "berhasil": {
+                      "type": "integer"
+                    },
+                    "gagal": {
+                      "type": "integer"
+                    },
+                    "baris": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "invoiceId": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "berhasil": {
+                            "type": "boolean"
+                          },
+                          "alasan": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
     "/api/v1/invoices/{id}/remind": {
       "post": {
         "tags": [
@@ -2748,6 +2868,16 @@
                     "title": "Kirim via WhatsApp",
                     "type": "boolean",
                     "description": "Paksa kanal WhatsApp nyala/mati. Bila tidak dikirim,\nmengikuti `paperid_send_whatsapp` di app_settings.\n"
+                  },
+                  "billedTo": {
+                    "title": "Atas Nama",
+                    "type": "string",
+                    "enum": [
+                      "personal",
+                      "company"
+                    ],
+                    "default": "personal",
+                    "description": "Nama pelanggan di Paper.id: nama member (`personal`) atau nama\nperusahaannya (`company`). Perusahaan yang kosong dijawab 400.\n"
                   }
                 }
               }
@@ -3440,6 +3570,14 @@
                   "sendWhatsApp": {
                     "type": "boolean",
                     "nullable": true
+                  },
+                  "billedTo": {
+                    "type": "string",
+                    "enum": [
+                      "personal",
+                      "company"
+                    ],
+                    "default": "personal"
                   }
                 }
               }
@@ -3710,7 +3848,7 @@
           {
             "name": "stage",
             "in": "query",
-            "description": "Tahap dalam alur renewal, dihitung server. Empat tahap awal sama dengan jawaban MC. Sesudah Diterima: `invoice_requested` (ST meminta invoice), `invoice_draft`, `invoiced` (terkirim, belum lunas), `proof_pending` (bukti bayar menunggu finance), `paid` (lunas, belum diajukan ke BNI Global), `submitted`. Nilai lain dijawab 400.\n",
+            "description": "Tahap dalam alur renewal, dihitung server. Empat tahap awal sama dengan jawaban MC. Sesudah Diterima: `invoice_draft` (invoice terbit tetapi belum terkirim), `invoiced` (terkirim, belum lunas), `proof_pending` (bukti bayar menunggu finance), `paid` (lunas, belum diajukan ke BNI Global), `submitted`. Nilai lain dijawab 400.\n",
             "schema": {
               "type": "string",
               "enum": [
@@ -3718,7 +3856,6 @@
                 "will_renew",
                 "will_not",
                 "unsure",
-                "invoice_requested",
                 "invoice_draft",
                 "invoiced",
                 "proof_pending",
@@ -3824,16 +3961,6 @@
                         "type": "string",
                         "format": "date-time"
                       },
-                      "invoiceRequestedAt": {
-                        "type": "string",
-                        "format": "date-time",
-                        "nullable": true
-                      },
-                      "invoiceRequestedBy": {
-                        "type": "string",
-                        "nullable": true,
-                        "description": "Nama ST yang meminta invoice"
-                      },
                       "stage": {
                         "type": "string",
                         "enum": [
@@ -3841,7 +3968,6 @@
                           "will_renew",
                           "will_not",
                           "unsure",
-                          "invoice_requested",
                           "invoice_draft",
                           "invoiced",
                           "proof_pending",
@@ -4031,7 +4157,7 @@
           "Member"
         ],
         "summary": "MC menjawab konfirmasi renewal",
-        "description": "**MC dan admin saja.** ST tidak boleh menjawab — ia yang menanyakan,\njadi membiarkannya menjawab sendiri membuat konfirmasinya tidak berarti\napa-apa: ia hanya mencatat dugaannya sendiri sebagai jawaban orang lain.\n\nMC dari chapter lain dijawab **404**, bukan 403 — \"tidak boleh\"\nmengonfirmasi bahwa permintaannya ada.\n\n`pending` **ditolak** sebagai jawaban: itu keadaan awal, bukan jawaban.\n",
+        "description": "**MC dan admin saja.** ST tidak boleh menjawab — ia yang menanyakan,\njadi membiarkannya menjawab sendiri membuat konfirmasinya tidak berarti\napa-apa: ia hanya mencatat dugaannya sendiri sebagai jawaban orang lain.\n\nMC dari chapter lain dijawab **404**, bukan 403 — \"tidak boleh\"\nmengonfirmasi bahwa permintaannya ada.\n\n`pending` **ditolak** sebagai jawaban: itu keadaan awal, bukan jawaban.\n\n**Diterima menerbitkan invoice** (masukan klien 30 November 2026): server\nmembuat invoice renewal (nominal dari pengaturan biaya, masa keanggotaan\nmelanjutkan invoice terakhir atau tanggal jatuh tempo member) lalu\nmengirimnya lewat Paper.id atas nama pribadi. Hasilnya ada di `tagihan`.\nKegagalan membuat atau mengirim tidak menggagalkan jawaban: invoice yang\ngagal dikirim tetap draft, dan `tagihan.pesan` menyebut alasannya.\n",
         "parameters": [
           {
             "name": "id",
@@ -4146,6 +4272,25 @@
                     "updatedAt": {
                       "type": "string",
                       "format": "date-time"
+                    },
+                    "tagihan": {
+                      "type": "object",
+                      "nullable": true,
+                      "description": "Hanya pada jawaban Diterima.",
+                      "properties": {
+                        "invoiceId": {
+                          "type": "string"
+                        },
+                        "number": {
+                          "type": "string"
+                        },
+                        "terkirim": {
+                          "type": "boolean"
+                        },
+                        "pesan": {
+                          "type": "string"
+                        }
+                      }
                     }
                   }
                 }
@@ -4165,73 +4310,57 @@
         }
       }
     },
-    "/api/v1/renewal-requests/invoice-requests": {
-      "post": {
+    "/api/v1/business-fields": {
+      "get": {
         "tags": [
           "Member"
         ],
-        "summary": "ST meminta invoice renewal ke finance",
-        "description": "**Admin dan ST.** Langkah 3 alur renewal klien. Menandai konfirmasi\nyang **Diterima** MC sebagai \"invoice diminta\", lalu mengirim satu email\nke setiap admin (finance nasional).\n\nKonfirmasi yang belum Diterima, sudah diminta, sudah punya invoice, atau\nmilik chapter lain **dilewati** dan dihitung di `dilewati`, jadi menekan\ntombolnya dua kali tidak menggeser tanggal permintaan pertama.\n",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "ids"
-                ],
-                "properties": {
-                  "ids": {
-                    "type": "array",
-                    "maxItems": 500,
-                    "items": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "description": "Id permintaan konfirmasi"
-                  }
-                }
-              }
-            }
-          }
-        },
+        "summary": "Daftar bidang usaha (master data)",
+        "description": "Semua peran. Pilihan bidang usaha di formulir member. `memberCount`\nmenghitung member yang bidang usahanya bernama sama.\n",
         "responses": {
           "200": {
-            "description": "Permintaan tercatat",
+            "description": "Daftar bidang usaha, urut nama",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "diminta": {
-                      "type": "integer"
-                    },
-                    "dilewati": {
-                      "type": "integer"
-                    },
-                    "email": {
-                      "type": "object",
-                      "description": "Hasil pemberitahuan ke finance",
-                      "properties": {
-                        "terkirim": {
-                          "type": "integer"
-                        },
-                        "gagal": {
-                          "type": "integer"
-                        },
-                        "belumDikonfigurasi": {
-                          "type": "boolean"
-                        },
-                        "chapterTanpaMc": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BusinessField"
                       }
                     }
                   }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Member"
+        ],
+        "summary": "Tambah bidang usaha",
+        "description": "**Admin saja.** Nama dirapikan; nama yang sudah ada (tanpa membedakan huruf besar) dijawab 409.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBusinessField"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Bidang usaha tersimpan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessField"
                 }
               }
             }
@@ -4241,31 +4370,60 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "Nama sudah ada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         }
       }
     },
-    "/api/v1/renewal-requests/{id}/invoice-request": {
-      "delete": {
+    "/api/v1/business-fields/{id}": {
+      "patch": {
         "tags": [
           "Member"
         ],
-        "summary": "Tarik permintaan invoice",
-        "description": "**Admin dan ST.** Hanya selama finance belum membuat invoicenya.\nSesudah invoice dibuat, atau bila invoice belum pernah diminta, dijawab 409.\n",
+        "summary": "Ganti nama bidang usaha",
+        "description": "**Admin saja.** Bidang usaha member yang memakai nama lama ikut diganti,\ndalam satu transaksi.\n",
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "integer"
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveBusinessField"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "Permintaan konfirmasi sesudah ditarik"
+            "description": "Bidang usaha sesudah diganti",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessField"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
@@ -4274,11 +4432,91 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "Invoice belum diminta, atau sudah dibuat",
+            "description": "Nama sudah ada",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Member"
+        ],
+        "summary": "Hapus bidang usaha dari pilihan",
+        "description": "**Admin saja.** Member yang sudah memakainya tetap menyimpan namanya.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Dihapus"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/api/v1/reports/renewal": {
+      "get": {
+        "tags": [
+          "Laporan"
+        ],
+        "summary": "Laporan renewal per periode dan per chapter",
+        "description": "Semua peran, **dibatasi chapter** pengguna. `perPeriod` merangkum semua\nperiode; `perChapter` merangkum periode di `period` (semua bila kosong).\nBagian jawaban (`accepted`, `rejected`, `unsure`) untuk laporan MC;\nbagian tagihan (`paid`, `unpaid`) untuk laporan ST.\n",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Id periode di /renewal-periods"
+          },
+          {
+            "name": "chapterId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ringkasan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "perPeriod": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RingkasanRenewal"
+                      }
+                    },
+                    "perChapter": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RingkasanRenewal"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -5949,6 +6187,15 @@
             "nullable": true,
             "description": "Nama admin yang menandai pengajuan"
           },
+          "billedTo": {
+            "title": "Atas Nama",
+            "type": "string",
+            "enum": [
+              "personal",
+              "company"
+            ],
+            "description": "Nama di invoice Paper.id"
+          },
           "rincian": {
             "title": "Rincian Harga",
             "description": "Komponen harga yang berlaku saat invoice dibuat. Jumlahnya selalu sama dengan `amount`. Tidak ada bila invoice satu baris: dibuat sebelum rincian aktif, atau nominalnya diketik sendiri.\n",
@@ -6247,6 +6494,85 @@
             "title": "Catatan",
             "type": "string",
             "minLength": 1
+          }
+        }
+      },
+      "BusinessField": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "memberCount": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SaveBusinessField": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "example": "Kuliner"
+          }
+        }
+      },
+      "RingkasanRenewal": {
+        "type": "object",
+        "description": "Hitungan konfirmasi dan tagihan untuk satu periode atau satu chapter.",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Id periode atau id chapter"
+          },
+          "name": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "requested": {
+            "type": "integer"
+          },
+          "pending": {
+            "type": "integer"
+          },
+          "accepted": {
+            "type": "integer"
+          },
+          "rejected": {
+            "type": "integer"
+          },
+          "unsure": {
+            "type": "integer"
+          },
+          "invoiced": {
+            "type": "integer"
+          },
+          "paid": {
+            "type": "integer"
+          },
+          "unpaid": {
+            "type": "integer"
+          },
+          "paidAmount": {
+            "type": "integer"
+          },
+          "unpaidAmount": {
+            "type": "integer"
           }
         }
       },

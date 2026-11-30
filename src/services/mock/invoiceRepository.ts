@@ -90,6 +90,8 @@ function saring(semua: InvoiceWithRelations[], filters?: InvoiceFilters) {
         i.number.toLowerCase().includes(q) || (i.member?.name ?? '').toLowerCase().includes(q),
     )
   }
+  if (filters?.periodFrom) hasil = hasil.filter((i) => i.periodStart >= filters.periodFrom!)
+  if (filters?.periodTo) hasil = hasil.filter((i) => i.periodStart <= filters.periodTo!)
   if (filters?.dueFrom) hasil = hasil.filter((i) => i.dueDate >= filters.dueFrom!)
   if (filters?.dueTo) hasil = hasil.filter((i) => i.dueDate <= filters.dueTo!)
   // Server menyaring created_at untuk "tanggal terbit"; mock harus memakai
@@ -289,10 +291,16 @@ export const mockInvoiceRepository: InvoiceRepository = {
     return delay(invoice, 400)
   },
 
-  async send(id) {
+  async send(id, billedTo = 'personal') {
     const invoice = store.invoices.find((i) => i.id === id)
     if (!invoice) throw new Error('Invoice tidak ditemukan.')
     if (invoice.status !== 'draft') throw new Error('Hanya invoice draft yang bisa dikirim.')
+    // Seperti server: atas nama perusahaan butuh nama perusahaan member.
+    const member = store.members.find((m) => m.id === invoice.memberId)
+    if (billedTo === 'company' && !member?.company?.trim()) {
+      throw new Error('member belum punya nama perusahaan; isi di data member atau kirim atas nama pribadi')
+    }
+    invoice.billedTo = billedTo
 
     const old = invoice.status
     invoice.status = 'sent'
@@ -481,6 +489,34 @@ export const mockInvoiceRepository: InvoiceRepository = {
       notes: diganti ? 'faktur pajak diganti' : 'faktur pajak dilampirkan',
     })
     return delay(invoice, 400)
+  },
+
+  async voidBulk(ids) {
+    const baris = [...new Set(ids)].map((id) => {
+      const inv = store.invoices.find((i) => i.id === id)
+      if (!inv) return { invoiceId: id, berhasil: false, alasan: 'invoice tidak ditemukan' }
+      if (inv.status !== 'draft' && inv.status !== 'sent' && inv.status !== 'overdue') {
+        return { invoiceId: id, number: inv.number, berhasil: false, alasan: `invoice berstatus ${inv.status} tidak bisa di-void` }
+      }
+      const lama = inv.status
+      inv.status = 'cancelled'
+      inv.cancelReason = 'Void'
+      inv.cancelledAt = nowISO()
+      inv.cancelledBy = 'Admin Nasional'
+      inv.updatedAt = nowISO()
+      pushAudit({
+        invoiceId: id,
+        action: 'cancelled',
+        oldStatus: lama,
+        newStatus: 'cancelled',
+        actorId: 'admin-national',
+        actorName: 'Admin Nasional',
+        notes: inv.paperIdInvoiceId ? 'Void, dokumen Paper.id dihapus' : 'Void',
+      })
+      return { invoiceId: id, number: inv.number, berhasil: true }
+    })
+    const berhasil = baris.filter((b) => b.berhasil).length
+    return delay({ total: baris.length, berhasil, gagal: baris.length - berhasil, baris }, 400)
   },
 
   async markRenewalSubmitted(ids, submittedAt) {

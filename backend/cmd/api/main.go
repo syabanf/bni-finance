@@ -17,6 +17,7 @@ import (
 	"github.com/syabanf/bni-finance/backend/internal/audit"
 	"github.com/syabanf/bni-finance/backend/internal/auth"
 	"github.com/syabanf/bni-finance/backend/internal/blackbox"
+	"github.com/syabanf/bni-finance/backend/internal/businessfield"
 	"github.com/syabanf/bni-finance/backend/internal/cache"
 	"github.com/syabanf/bni-finance/backend/internal/chapter"
 	"github.com/syabanf/bni-finance/backend/internal/config"
@@ -208,6 +209,7 @@ func run(log *slog.Logger) error {
 		Renewal: renewal.NewService(renewal.NewRepository(pool), surat, cfg.AppBaseURL).
 			SetelahDiterima(renewal.PenagihDari(invoiceSvc, paperSvc)),
 		Period:   period.NewService(period.NewRepository(pool)),
+		Bidang:   businessfield.NewService(businessfield.NewRepository(pool)),
 		Proof:    proof.NewService(proof.NewRepository(pool)).SetelahTulis(angkaBerubah),
 		PaperID:  paperSvc,
 		Blackbox: recorder,

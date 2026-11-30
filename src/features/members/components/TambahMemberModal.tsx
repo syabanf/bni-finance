@@ -3,6 +3,7 @@ import { UserPlus } from 'lucide-react'
 import type { Chapter } from '@/types'
 import { Button, Field, Input, Modal, Select, useToast } from '@/components/ui'
 import { memberService } from '@/services'
+import { PilihBidangUsaha } from './PilihBidangUsaha'
 
 /**
  * Tambah satu member baru dengan status New Member.
@@ -114,7 +115,7 @@ export function TambahMemberModal({
           <Input value={company} onChange={(e) => setCompany(e.target.value)} />
         </Field>
         <Field label="Bidang usaha">
-          <Input value={bidang} onChange={(e) => setBidang(e.target.value)} />
+          <PilihBidangUsaha value={bidang} onChange={setBidang} />
         </Field>
       </div>
     </Modal>

@@ -1,12 +1,14 @@
 import type { RenewalRepository } from '@/services/types'
-import type { RenewalAnswer, RenewalRequest, RenewalStage } from '@/types'
+import type { HasilTagih, RenewalAnswer, RenewalRequest, RenewalStage, RingkasanRenewal } from '@/types'
+import { addDays, addYear, todayISO } from '@/lib/date'
 import { delay, nextId, nowISO, store } from './store'
 import { mockUserRepository } from './userRepository'
 // Kedua modul saling mengimpor. Aman karena tidak ada yang memanggil fungsi
 // modul lain saat dimuat, hanya saat repository dipakai.
-import { periodeTerdaftar } from './periodRepository'
+import { mockPeriodRepository, periodeTerdaftar } from './periodRepository'
+import { mockInvoiceRepository } from './invoiceRepository'
+import { mockSettingsRepository } from './settingsRepository'
 import { buktiMenunggu } from './proofRepository'
-import { mockAuthRepository } from './authRepository'
 
 /**
  * Konfirmasi renewal versi contoh.
@@ -46,8 +48,43 @@ function tahap(r: RenewalRequest): RenewalStage {
   if (inv && buktiMenunggu(inv.id)) return 'proof_pending'
   if (inv?.status === 'sent' || inv?.status === 'overdue') return 'invoiced'
   if (inv?.status === 'draft') return 'invoice_draft'
-  if (r.answer === 'will_renew' && r.invoiceRequestedAt) return 'invoice_requested'
   return r.answer
+}
+
+/**
+ * Meniru renewal.PenagihDari di server: jawaban Diterima membuat invoice
+ * renewal lalu mengirimnya atas nama pribadi. Kegagalan dilaporkan, jawaban
+ * MC tetap tersimpan.
+ */
+async function tagih(r: RenewalRequest): Promise<HasilTagih> {
+  if (invoiceKonfirmasi(r)) {
+    return { terkirim: false, pesan: 'invoice tidak dibuat: member ini sudah punya invoice renewal untuk konfirmasi terakhirnya' }
+  }
+  const m = store.members.find((x) => x.id === r.memberId)
+  const terakhir = store.invoices
+    .filter((i) => i.memberId === r.memberId && i.status !== 'cancelled' && i.status !== 'terminated')
+    .sort((a, b) => b.periodEnd.localeCompare(a.periodEnd))[0]
+  const mulai = terakhir ? addDays(terakhir.periodEnd, 1) : (m?.renewalDate?.slice(0, 10) ?? todayISO())
+  try {
+    const fees = await mockSettingsRepository.getFees()
+    const inv = await mockInvoiceRepository.create({
+      memberId: r.memberId,
+      type: 'renewal',
+      amount: fees.renewalFee,
+      dueDate: todayISO(),
+      periodStart: mulai,
+      periodEnd: addYear(mulai),
+    })
+    try {
+      await mockInvoiceRepository.send(inv.id)
+      return { invoiceId: inv.id, number: inv.number, terkirim: true }
+    } catch (err) {
+      const alasan = err instanceof Error ? err.message : 'gagal dikirim'
+      return { invoiceId: inv.id, number: inv.number, terkirim: false, pesan: `invoice ${inv.number} tersimpan sebagai draft, belum terkirim: ${alasan}` }
+    }
+  } catch (err) {
+    return { terkirim: false, pesan: `invoice tidak dibuat: ${err instanceof Error ? err.message : err}` }
+  }
 }
 
 function isiRelasi(r: RenewalRequest): RenewalRequest {
@@ -163,28 +200,51 @@ export const mockRenewalRepository: RenewalRepository = {
     return delay(undefined, 200)
   },
 
-  async requestInvoice(ids) {
-    let diminta = 0
-    for (const id of new Set(ids)) {
-      const r = requests.find((x) => x.id === id)
-      if (!r || r.answer !== 'will_renew' || r.invoiceRequestedAt || invoiceKonfirmasi(r)) continue
-      r.invoiceRequestedAt = nowISO()
-      r.invoiceRequestedBy = mockAuthRepository.getCurrentUser()?.name ?? 'Pengguna Demo'
-      r.updatedAt = r.invoiceRequestedAt
-      diminta++
+  async report(params) {
+    const daftar = requests
+      .map(isiRelasi)
+      .filter((r) => !params?.chapterId || r.chapterId === params.chapterId)
+    const ringkas = (kunci: string, nama: string, baris: RenewalRequest[], startDate?: string): RingkasanRenewal => {
+      const inv = baris.map(invoiceKonfirmasi)
+      const belum = inv.filter((i) => i && ['draft', 'sent', 'overdue'].includes(i.status))
+      const lunas = inv.filter((i) => i?.status === 'paid')
+      return {
+        key: kunci,
+        name: nama,
+        startDate,
+        requested: baris.length,
+        pending: baris.filter((r) => r.answer === 'pending').length,
+        accepted: baris.filter((r) => r.answer === 'will_renew').length,
+        rejected: baris.filter((r) => r.answer === 'will_not').length,
+        unsure: baris.filter((r) => r.answer === 'unsure').length,
+        invoiced: inv.filter(Boolean).length,
+        paid: lunas.length,
+        unpaid: belum.length,
+        paidAmount: lunas.reduce((a, i) => a + (i?.amount ?? 0), 0),
+        unpaidAmount: belum.reduce((a, i) => a + (i?.amount ?? 0), 0),
+      }
     }
-    return delay({ diminta, dilewati: new Set(ids).size - diminta }, 250)
-  },
-
-  async cancelInvoiceRequest(id) {
-    const r = requests.find((x) => x.id === id)
-    if (!r) throw new Error('Permintaan tidak ditemukan.')
-    if (!r.invoiceRequestedAt) throw new Error('invoice member ini belum diminta')
-    if (invoiceKonfirmasi(r)) throw new Error('finance sudah membuat invoicenya; permintaan tidak bisa ditarik')
-    r.invoiceRequestedAt = null
-    r.invoiceRequestedBy = null
-    r.updatedAt = nowISO()
-    return delay(isiRelasi(r), 200)
+    const kelompok = (kunci: (r: RenewalRequest) => string, baris: RenewalRequest[]) => {
+      const m = new Map<string, RenewalRequest[]>()
+      for (const r of baris) m.set(kunci(r), [...(m.get(kunci(r)) ?? []), r])
+      return m
+    }
+    const periode = await mockPeriodRepository.list()
+    const perPeriod = [...kelompok((r) => r.period, daftar)]
+      .map(([id, baris]) => {
+        const p = periode.find((x) => x.id === id)
+        return ringkas(id, p?.name ?? id, baris, p?.startDate)
+      })
+      .sort((a, b) => (b.startDate ?? '').localeCompare(a.startDate ?? ''))
+    const perChapter = [
+      ...kelompok(
+        (r) => r.chapterId,
+        daftar.filter((r) => !params?.period || r.period === params.period),
+      ),
+    ]
+      .map(([id, baris]) => ringkas(id, baris[0].chapterName ?? id, baris))
+      .sort((a, b) => a.name.localeCompare(b.name))
+    return delay({ perPeriod, perChapter }, 200)
   },
 
   async answer(id, answer: RenewalAnswer, note) {
@@ -198,6 +258,7 @@ export const mockRenewalRepository: RenewalRepository = {
     r.answeredBy = 'mc-demo'
     r.answeredAt = nowISO()
     r.updatedAt = nowISO()
-    return delay(isiRelasi(r), 250)
+    const tagihan = answer === 'will_renew' ? await tagih(r) : undefined
+    return delay({ ...isiRelasi(r), tagihan }, 250)
   },
 }

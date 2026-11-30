@@ -81,8 +81,12 @@ type PaymentFilter struct {
 	// menyimpan chapter maupun tipe sendiri.
 	ChapterID string
 	Type      string
-	Limit     int
-	Offset    int
+	// PeriodFrom dan PeriodTo menyaring menurut awal masa keanggotaan invoice
+	// induknya, untuk saringan periode renewal.
+	PeriodFrom string
+	PeriodTo   string
+	Limit      int
+	Offset     int
 }
 
 // PaymentSummary adalah agregat untuk SELURUH hasil filter, bukan halaman yang

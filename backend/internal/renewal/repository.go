@@ -44,7 +44,7 @@ const from = `
 	JOIN chapters c ON c.id = r.chapter_id
 	LEFT JOIN users mc ON mc.id = r.assigned_mc
 	LEFT JOIN LATERAL (
-		SELECT i.id, i.number, i.status, i.renewal_submitted_at,
+		SELECT i.id, i.number, i.status, i.amount, i.renewal_submitted_at,
 		       EXISTS (SELECT 1 FROM payment_proofs pp
 		                WHERE pp.invoice_id = i.id AND pp.status = 'pending') AS bukti_menunggu
 		  FROM invoices i
@@ -339,4 +339,65 @@ func (r *Repository) Answer(ctx context.Context, id string, in domain.AnswerRene
 		return nil, fmt.Errorf("simpan jawaban renewal: %w", err)
 	}
 	return r.GetByID(ctx, id)
+}
+
+// Ringkasan menghitung konfirmasi dan tagihannya per kelompok, di dalam lingkup
+// chapter pemanggil. kunci menentukan kelompoknya: "periode" atau "chapter".
+// period yang terisi membatasi ke satu periode.
+func (r *Repository) Ringkasan(ctx context.Context, kunci, period, chapterID string) ([]domain.RingkasanRenewal, error) {
+	kelompok := map[string]struct{ kolom, gabung, urut string }{
+		"periode": {"r.period, p.name, p.start_date", "JOIN renewal_periods p ON p.id = r.period", "p.start_date DESC"},
+		"chapter": {"r.chapter_id, c.display_name, NULL::date", "", "c.display_name"},
+	}[kunci]
+	where := []string{"1=1"}
+	args := []any{}
+	if klausa, arg, pakai := scope.Chapter(ctx).SQL("r.chapter_id", 1); klausa != "" {
+		if pakai {
+			args = append(args, arg)
+		}
+		where = append(where, klausa)
+	}
+	if period != "" {
+		args = append(args, period)
+		where = append(where, fmt.Sprintf("r.period = $%d", len(args)))
+	}
+	if chapterID != "" {
+		args = append(args, chapterID)
+		where = append(where, fmt.Sprintf("r.chapter_id = $%d", len(args)))
+	}
+	q := `SELECT ` + kelompok.kolom + `,
+		count(*)::int,
+		(count(*) FILTER (WHERE r.answer = 'pending'))::int,
+		(count(*) FILTER (WHERE r.answer = 'will_renew'))::int,
+		(count(*) FILTER (WHERE r.answer = 'will_not'))::int,
+		(count(*) FILTER (WHERE r.answer = 'unsure'))::int,
+		(count(*) FILTER (WHERE inv.id IS NOT NULL))::int,
+		(count(*) FILTER (WHERE inv.status = 'paid'))::int,
+		(count(*) FILTER (WHERE inv.status IN ('draft', 'sent', 'overdue')))::int,
+		coalesce(sum(inv.amount) FILTER (WHERE inv.status = 'paid'), 0)::bigint,
+		coalesce(sum(inv.amount) FILTER (WHERE inv.status IN ('draft', 'sent', 'overdue')), 0)::bigint
+		` + from + ` ` + kelompok.gabung + `
+		WHERE ` + strings.Join(where, " AND ") + `
+		GROUP BY ` + kelompok.kolom + `
+		ORDER BY ` + kelompok.urut
+	rows, err := r.db.Query(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("hitung ringkasan renewal: %w", err)
+	}
+	defer rows.Close()
+	out := []domain.RingkasanRenewal{}
+	for rows.Next() {
+		var x domain.RingkasanRenewal
+		var mulai *time.Time
+		if err := rows.Scan(&x.Kunci, &x.Nama, &mulai, &x.Diminta, &x.BelumDijawab, &x.Diterima, &x.Ditolak,
+			&x.BelumPasti, &x.Ditagih, &x.Lunas, &x.BelumBayar, &x.NominalLunas, &x.NominalBelum); err != nil {
+			return nil, fmt.Errorf("baca ringkasan renewal: %w", err)
+		}
+		if mulai != nil {
+			d := domain.NewDate(*mulai)
+			x.Mulai = &d
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
 }

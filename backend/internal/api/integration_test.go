@@ -18,6 +18,7 @@ import (
 	"github.com/syabanf/bni-finance/backend/internal/api"
 	"github.com/syabanf/bni-finance/backend/internal/audit"
 	"github.com/syabanf/bni-finance/backend/internal/auth"
+	"github.com/syabanf/bni-finance/backend/internal/businessfield"
 	"github.com/syabanf/bni-finance/backend/internal/chapter"
 	"github.com/syabanf/bni-finance/backend/internal/config"
 	"github.com/syabanf/bni-finance/backend/internal/dashboard"
@@ -147,6 +148,7 @@ func newLiveServer(t *testing.T) *liveStack {
 		PaperID: paperSvc,
 		Period:  period.NewService(period.NewRepository(pool)),
 		Proof:   proof.NewService(proof.NewRepository(pool)),
+		Bidang:  businessfield.NewService(businessfield.NewRepository(pool)),
 	}, pool.Ping)
 
 	srv := httptest.NewServer(h)

@@ -54,11 +54,29 @@ export function labelLama(bulan: number | null): string {
   return sisa === 0 ? `${tahun} tahun` : `${tahun} tahun ${sisa} bulan`
 }
 
+/** Rentang lama keanggotaan untuk saringan, dalam bulan penuh [dari, sampai). */
+const RENTANG_LAMA = [
+  { value: 'lt1', label: 'Kurang dari 1 tahun', dari: 0, sampai: 12 },
+  { value: '1-2', label: '1 sampai 2 tahun', dari: 12, sampai: 24 },
+  { value: '2-5', label: '2 sampai 5 tahun', dari: 24, sampai: 60 },
+  { value: 'gt5', label: '5 tahun atau lebih', dari: 60, sampai: Infinity },
+] as const
+
+function cocokLama(bulan: number | null, rentang: string): boolean {
+  if (rentang === 'all') return true
+  if (rentang === 'none') return bulan === null
+  const r = RENTANG_LAMA.find((x) => x.value === rentang)
+  return !!r && bulan !== null && bulan >= r.dari && bulan < r.sampai
+}
+
 export function MembershipLengthPage() {
   const { data: members, loading } = useAsync<MemberWithChapter[]>(() => memberService.list())
   const { data: chapters } = useAsync<Chapter[]>(() => chapterService.list())
   const [chapterId, setChapterId] = useState('all')
   const [search, setSearch] = useState('')
+  // Aktif mencakup New Member: keduanya anggota yang keanggotaannya berjalan.
+  const [status, setStatus] = useState<'all' | 'aktif' | 'inactive'>('all')
+  const [lama, setLama] = useState('all')
 
   const rows = useMemo(() => {
     if (!members) return []
@@ -66,11 +84,17 @@ export function MembershipLengthPage() {
     return members
       .filter((m) => chapterId === 'all' || m.chapterId === chapterId)
       .filter((m) => !q || m.name.toLowerCase().includes(q))
+      .filter(
+        (m) =>
+          status === 'all' ||
+          (status === 'aktif' ? m.status === 'active' || m.status === 'new_member' : m.status === 'inactive'),
+      )
       .map((m) => ({ m, bulan: bulanKeanggotaan(m.joinedDate) }))
+      .filter((r) => cocokLama(r.bulan, lama))
       // Terlama di atas. Yang tanpa tanggal bergabung di bawah, bukan dibuang:
       // merekalah yang paling perlu dilengkapi lewat impor laporan Length.
       .sort((a, b) => (b.bulan ?? -1) - (a.bulan ?? -1) || a.m.name.localeCompare(b.m.name))
-  }, [members, chapterId, search])
+  }, [members, chapterId, search, status, lama])
   const { potongan, paginasi } = usePaginasi(rows)
 
   const tanpaTanggal = rows.filter((r) => r.bulan === null).length
@@ -104,6 +128,25 @@ export function MembershipLengthPage() {
                 </option>
               ))}
             </Select>
+            <Select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as typeof status)}
+              className="w-full sm:w-44"
+              aria-label="Filter status"
+            >
+              <option value="all">Semua status</option>
+              <option value="aktif">Aktif</option>
+              <option value="inactive">Tidak aktif</option>
+            </Select>
+            <Select value={lama} onChange={(e) => setLama(e.target.value)} className="w-full sm:w-52" aria-label="Filter lama keanggotaan">
+              <option value="all">Semua lama keanggotaan</option>
+              {RENTANG_LAMA.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+              <option value="none">Tanpa tanggal bergabung</option>
+            </Select>
             <span className="text-xs text-ink-500">
               {rows.length} member
               {tanpaTanggal > 0 && `, ${tanpaTanggal} tanpa tanggal bergabung`}
@@ -112,7 +155,7 @@ export function MembershipLengthPage() {
         </div>
 
         {rows.length === 0 ? (
-          <EmptyState title="Tidak ada member" description="Ubah saringan chapter atau kata kuncinya." />
+          <EmptyState title="Tidak ada member" description="Ubah saringan chapter, status, lama keanggotaan, atau kata kuncinya." />
         ) : (
           <Table>
             <THead>
