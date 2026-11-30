@@ -109,7 +109,7 @@ export function UsersPage() {
         }
       />
 
-      <Card>
+      <Card data-tour="users-list">
         <CardHeader
           title="Daftar akun"
           subtitle="Peran menentukan APA yang boleh dilakukan; chapter menentukan DI MANA."

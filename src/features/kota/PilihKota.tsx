@@ -14,7 +14,7 @@ export function PilihKota({
 }) {
   if (daftar.length < 2) return null
   return (
-    <Select value={value} onChange={(e) => onChange(e.target.value)} className={className} aria-label="Filter kota">
+    <Select value={value} onChange={(e) => onChange(e.target.value)} className={className} aria-label="Filter kota" data-tour="filter-kota">
       <option value="">Semua kota</option>
       {daftar.map((k) => (
         <option key={k} value={k}>

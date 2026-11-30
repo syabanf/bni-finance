@@ -3,7 +3,7 @@ import { Card, CardHeader, ErrorState, LoadingState } from '@/components/ui'
 import { useAsync } from '@/hooks/useAsync'
 import { useCan } from '@/features/auth/usePermission'
 import { usePeriode } from '@/features/periode/usePeriode'
-import { invoiceService, proofService } from '@/services'
+import { invoiceService, memberService, proofService } from '@/services'
 import { formatCurrency } from '@/lib/format'
 import { INVOICE_STATUS_LABEL } from '@/lib/status'
 import type { InvoiceStatus } from '@/types'
@@ -34,12 +34,22 @@ export function LaporanOperasional({ chapterId, city }: { chapterId: string; cit
   // Tautan membawa saringan yang sama ke halaman daftarnya.
   const q = [periode.id && `periode=${periode.id}`, chapterId && `chapter=${chapterId}`, city && `kota=${encodeURIComponent(city)}`].filter(Boolean).join('&')
 
+  // Pengajuan perpanjangan memakai jatuh tempo member, jadi periode menyaring
+  // jatuh temponya.
+  const pengajuan = {
+    chapterId: masa.chapterId,
+    city: masa.city,
+    dueFrom: masa.periodFrom,
+    dueTo: masa.periodTo,
+    limit: 1,
+  }
+
   const data = useAsync(async () => {
     const [ringkas, bukti, belum, sudah, ...umur] = await Promise.all([
       invoiceService.listPaged({ ...masa, limit: 1, summary: true }),
       proofService.list(masa),
-      bolehPengajuan ? invoiceService.listPaged({ ...masa, submission: 'pending', limit: 1 }) : null,
-      bolehPengajuan ? invoiceService.listPaged({ ...masa, submission: 'done', limit: 1 }) : null,
+      bolehPengajuan ? memberService.listPaged({ ...pengajuan, extension: 'pending' }) : null,
+      bolehPengajuan ? memberService.listPaged({ ...pengajuan, extension: 'done' }) : null,
       ...UMUR.map((u) => invoiceService.listPaged({ ...masa, aging: u.aging, limit: 1, summary: true })),
     ])
     return { ringkas, bukti, belum, sudah, umur }
@@ -96,7 +106,10 @@ export function LaporanOperasional({ chapterId, city }: { chapterId: string; cit
 
       {belum && sudah && (
         <Card>
-          <CardHeader title="Pengajuan ke BNI Global" subtitle="Invoice renewal yang sudah lunas." />
+          <CardHeader
+            title="Pengajuan perpanjangan"
+            subtitle="Member aktif yang masa keanggotaannya habis dalam 6 bulan."
+          />
           <Daftar
             baris={[
               { label: 'Belum diajukan', jumlah: belum.total },

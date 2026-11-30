@@ -3,6 +3,8 @@ package member
 import (
 	"context"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/syabanf/bni-finance/backend/internal/domain"
 	"github.com/syabanf/bni-finance/backend/internal/httpx"
@@ -17,6 +19,8 @@ type Store interface {
 	Update(ctx context.Context, id string, in domain.UpdateMemberInput) (*domain.Member, error)
 	Delete(ctx context.Context, id string) error
 	CountInvoices(ctx context.Context, id string) (int, error)
+	AjukanPerpanjangan(ctx context.Context, ids []string, tanggal, oleh string) (int, error)
+	BatalkanPerpanjangan(ctx context.Context, id string) error
 }
 
 var _ Store = (*Repository)(nil)
@@ -52,7 +56,47 @@ func validasiFilter(f domain.MemberFilter) error {
 	if !domain.KontakMemberValid(f.Kontak) {
 		return httpx.BadRequest("kontak harus 'no-phone', 'no-email', atau 'no-contact'")
 	}
+	if f.Pengajuan != "" && f.Pengajuan != "pending" && f.Pengajuan != "done" {
+		return httpx.BadRequest("pengajuan harus 'pending' atau 'done'")
+	}
 	return nil
+}
+
+// AjukanPerpanjangan menandai member sebagai sudah diajukan perpanjangannya.
+// Tanggal kosong berarti hari ini; tanggal di masa depan ditolak.
+func (s *Service) AjukanPerpanjangan(ctx context.Context, ids []string, tanggal, oleh string) (*domain.HasilPengajuan, error) {
+	ids = unik(ids)
+	if len(ids) == 0 || len(ids) > 500 {
+		return nil, httpx.BadRequest("pilih 1 sampai 500 member")
+	}
+	hariIni := time.Now().Format("2006-01-02")
+	if tanggal == "" {
+		tanggal = hariIni
+	}
+	if !domain.TanggalSah(tanggal) || tanggal > hariIni {
+		return nil, httpx.BadRequest("tanggal pengajuan harus YYYY-MM-DD dan tidak di masa depan")
+	}
+	n, err := s.repo.AjukanPerpanjangan(ctx, ids, tanggal, oleh)
+	if err != nil {
+		return nil, err
+	}
+	return &domain.HasilPengajuan{Ditandai: n, Dilewati: len(ids) - n}, nil
+}
+
+func (s *Service) BatalkanPerpanjangan(ctx context.Context, id string) error {
+	return s.repo.BatalkanPerpanjangan(ctx, id)
+}
+
+func unik(ids []string) []string {
+	lihat := map[string]bool{}
+	out := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if id = strings.TrimSpace(id); id != "" && !lihat[id] {
+			lihat[id] = true
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 func (s *Service) Get(ctx context.Context, id string) (*domain.Member, error) {

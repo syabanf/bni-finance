@@ -22,6 +22,8 @@ import (
 const columns = `
 	m.id, m.chapter_id, m.name, m.email, m.phone, m.company, m.business_field,
 	m.status, m.joined_date, m.renewal_date, m.synced_at,
+	CASE WHEN m.extension_submitted_for = m.renewal_date THEN m.extension_submitted_at END,
+	CASE WHEN m.extension_submitted_for = m.renewal_date THEN m.extension_submitted_by END,
 	c.id, c.name, c.display_name, c.area_name, c.city_name, c.synced_at`
 
 const from = `FROM members m LEFT JOIN chapters c ON c.id = m.chapter_id`
@@ -41,7 +43,7 @@ type scannable interface {
 // pointers and only assembled when present.
 func scan(row scannable, extra ...any) (*domain.Member, error) {
 	var m domain.Member
-	var joined, renewal domain.Date
+	var joined, renewal, diajukan domain.Date
 
 	var (
 		chID, chName, chDisplay *string
@@ -52,6 +54,7 @@ func scan(row scannable, extra ...any) (*domain.Member, error) {
 	dest := []any{
 		&m.ID, &m.ChapterID, &m.Name, &m.Email, &m.Phone, &m.Company, &m.BusinessField,
 		&m.Status, &joined, &renewal, &m.SyncedAt,
+		&diajukan, &m.ExtensionSubmittedBy,
 		&chID, &chName, &chDisplay, &chArea, &chCity, &chSynced,
 	}
 	dest = append(dest, extra...)
@@ -68,6 +71,9 @@ func scan(row scannable, extra ...any) (*domain.Member, error) {
 	}
 	if !renewal.IsZero() {
 		m.RenewalDate = &renewal
+	}
+	if !diajukan.IsZero() {
+		m.ExtensionSubmittedAt = &diajukan
 	}
 	if chID != nil && chName != nil && chDisplay != nil && chSynced != nil {
 		m.Chapter = &domain.Chapter{
@@ -142,6 +148,15 @@ func klausaMember(ctx context.Context, f domain.MemberFilter, denganStatus bool)
 		where = append(where, fmt.Sprintf(
 			"(m.name ILIKE $%d OR m.id ILIKE $%d OR coalesce(m.email,'') ILIKE $%d OR coalesce(m.company,'') ILIKE $%d)",
 			n, n, n, n))
+	}
+	switch f.Pengajuan {
+	case "pending":
+		where = append(where,
+			"m.status IN ('active','new_member')",
+			"m.renewal_date <= CURRENT_DATE + interval '"+domain.JendelaPengajuan+"'",
+			"m.extension_submitted_for IS DISTINCT FROM m.renewal_date")
+	case "done":
+		where = append(where, "m.extension_submitted_for = m.renewal_date")
 	}
 	if f.RenewalFrom != "" {
 		add("m.renewal_date >= $%d", f.RenewalFrom)
@@ -419,6 +434,38 @@ func NaikkanStatusSetelahLunas(ctx context.Context, tx pgx.Tx, invoiceID string)
 		   AND (i.type = 'renewal' OR m.status IN ('visitor', 'pending', 'new_member'))`, invoiceID)
 	if err != nil {
 		return fmt.Errorf("naikkan status member setelah lunas: %w", err)
+	}
+	return nil
+}
+
+// AjukanPerpanjangan menandai member sebagai sudah diajukan perpanjangannya
+// untuk jatuh tempo yang sekarang. Member tanpa jatuh tempo, atau yang sudah
+// ditandai untuk jatuh tempo itu, dilewati.
+func (r *Repository) AjukanPerpanjangan(ctx context.Context, ids []string, tanggal, oleh string) (int, error) {
+	tag, err := r.db.Exec(ctx, `
+		UPDATE members
+		   SET extension_submitted_for = renewal_date,
+		       extension_submitted_at = $2::date,
+		       extension_submitted_by = $3
+		 WHERE id = ANY($1) AND renewal_date IS NOT NULL
+		   AND extension_submitted_for IS DISTINCT FROM renewal_date`, ids, tanggal, oleh)
+	if err != nil {
+		return 0, fmt.Errorf("tandai pengajuan perpanjangan: %w", err)
+	}
+	return int(tag.RowsAffected()), nil
+}
+
+// BatalkanPerpanjangan mengosongkan tanda pengajuan yang salah pasang.
+func (r *Repository) BatalkanPerpanjangan(ctx context.Context, id string) error {
+	tag, err := r.db.Exec(ctx, `
+		UPDATE members
+		   SET extension_submitted_for = NULL, extension_submitted_at = NULL, extension_submitted_by = NULL
+		 WHERE id = $1`, id)
+	if err != nil {
+		return fmt.Errorf("batalkan pengajuan perpanjangan: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return httpx.ErrNotFound
 	}
 	return nil
 }

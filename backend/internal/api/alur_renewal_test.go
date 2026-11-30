@@ -635,3 +635,69 @@ func TestSaringKota(t *testing.T) {
 	s.req(t, http.MethodGet, "/api/v1/payment-proofs?city=Jakarta", "", http.StatusOK)
 	s.req(t, http.MethodGet, "/api/v1/reports/renewal?city=Jakarta", "", http.StatusOK)
 }
+
+// Pengajuan perpanjangan memakai jatuh tempo member dari impor: member aktif
+// yang jatuh tempo dalam 6 bulan masuk daftar, tanda berlaku untuk jatuh tempo
+// itu saja, dan renewal yang lunas memajukannya sehingga tandanya gugur.
+func TestPengajuanPerpanjangan(t *testing.T) {
+	s := newLiveServer(t)
+	s.req(t, http.MethodPost, "/api/v1/chapters", `{"id":"ch-aju","name":"Aju"}`, http.StatusCreated)
+	buat := func(nama, status, jatuhTempo string) domain.Member {
+		var m domain.Member
+		mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members",
+			`{"chapterId":"ch-aju","name":"`+nama+`","status":"`+status+`","renewalDate":"`+jatuhTempo+`"}`,
+			http.StatusCreated), &m)
+		return m
+	}
+	dekat := buat("Dekat", "active", inDays(40))
+	buat("Jauh", "active", inDays(250))
+	buat("Nonaktif", "inactive", inDays(40))
+	lewat := buat("Lewat", "active", inDays(-10))
+
+	daftar := func(q string) []string {
+		t.Helper()
+		var out struct{ Data []domain.Member }
+		mustJSON(t, s.req(t, http.MethodGet, "/api/v1/members?chapterId=ch-aju&extension="+q, "", http.StatusOK), &out)
+		nama := []string{}
+		for _, m := range out.Data {
+			nama = append(nama, m.Name)
+		}
+		return nama
+	}
+	if got := strings.Join(daftar("pending"), ","); got != "Dekat,Lewat" && got != "Lewat,Dekat" {
+		t.Fatalf("belum diajukan = %q, mau Dekat dan Lewat", got)
+	}
+
+	st := s.tokenPeran(t, domain.RoleST, "ch-aju")
+	aju := `{"memberIds":["` + dekat.ID + `","` + dekat.ID + `"]}`
+	s.reqAs(t, st, http.MethodPost, "/api/v1/members/extension-submissions", aju, http.StatusForbidden)
+	var hasil domain.HasilPengajuan
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members/extension-submissions", aju, http.StatusOK), &hasil)
+	if hasil.Ditandai != 1 || hasil.Dilewati != 0 {
+		t.Fatalf("hasil = %+v, mau 1 ditandai", hasil)
+	}
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members/extension-submissions", aju, http.StatusOK), &hasil)
+	if hasil.Ditandai != 0 || hasil.Dilewati != 1 {
+		t.Fatalf("pengajuan ulang = %+v, mau dilewati", hasil)
+	}
+	s.req(t, http.MethodPost, "/api/v1/members/extension-submissions",
+		`{"memberIds":["`+lewat.ID+`"],"submittedAt":"2999-01-01"}`, http.StatusBadRequest)
+	if got := daftar("done"); len(got) != 1 || got[0] != "Dekat" {
+		t.Fatalf("sudah diajukan = %v", got)
+	}
+
+	// Batalkan lalu ajukan lagi, kemudian renewal lunas memajukan jatuh tempo.
+	s.req(t, http.MethodDelete, "/api/v1/members/"+dekat.ID+"/extension-submission", "", http.StatusNoContent)
+	if got := daftar("done"); len(got) != 0 {
+		t.Fatalf("setelah batal, sudah diajukan = %v", got)
+	}
+	s.req(t, http.MethodPost, "/api/v1/members/extension-submissions", aju, http.StatusOK)
+	_, err := s.pool.Exec(context.Background(), `UPDATE members SET renewal_date = renewal_date + 365 WHERE id = $1`, dekat.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := daftar("done"); len(got) != 0 {
+		t.Fatalf("jatuh tempo maju, tanda lama masih dihitung: %v", got)
+	}
+	s.req(t, http.MethodGet, "/api/v1/members?extension=ngawur", "", http.StatusBadRequest)
+}

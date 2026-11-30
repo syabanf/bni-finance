@@ -1834,6 +1834,17 @@
           "description": "Saring ke chapter di satu kota (city_name chapter). Lingkup chapter ST dan MC tetap berlaku."
         },
         {
+          "name": "extension",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "enum": [
+            "pending",
+            "done"
+          ],
+          "description": "Pengajuan perpanjangan. pending: member aktif yang renewalDate-nya"
+        },
+        {
           "name": "status",
           "in": "query",
           "required": false,
@@ -2190,6 +2201,62 @@
           "format": "date",
           "required": false,
           "description": "",
+          "complex": false
+        }
+      ],
+      "bodyRequired": true,
+      "multipart": false,
+      "auth": true,
+      "admin": true
+    },
+    {
+      "id": "delete:/api/v1/members/{id}/extension-submission",
+      "method": "DELETE",
+      "path": "/api/v1/members/{id}/extension-submission",
+      "tag": "Member",
+      "summary": "Batalkan tanda pengajuan perpanjangan",
+      "description": "**Admin saja.**",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "type": "string",
+          "description": ""
+        }
+      ],
+      "bodyRequired": false,
+      "multipart": false,
+      "auth": true,
+      "admin": true
+    },
+    {
+      "id": "post:/api/v1/members/extension-submissions",
+      "method": "POST",
+      "path": "/api/v1/members/extension-submissions",
+      "tag": "Member",
+      "summary": "Tandai perpanjangan member sudah diajukan",
+      "description": "**Admin saja.** Tanda berlaku untuk `renewalDate` saat ditandai, jadi\ngugur sendiri begitu renewal lunas memajukan jatuh tempo. Member tanpa\njatuh tempo, atau yang sudah ditandai untuk jatuh tempo itu, dilewati.\n",
+      "params": [],
+      "body": {
+        "memberIds": [
+          ""
+        ]
+      },
+      "bodyFields": [
+        {
+          "name": "memberIds",
+          "type": "array",
+          "required": true,
+          "description": "",
+          "complex": true
+        },
+        {
+          "name": "submittedAt",
+          "type": "string",
+          "format": "date",
+          "required": false,
+          "description": "Kosong berarti hari ini. Tidak boleh di masa depan.",
           "complex": false
         }
       ],

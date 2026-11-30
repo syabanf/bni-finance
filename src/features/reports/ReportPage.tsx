@@ -128,7 +128,7 @@ export function ReportPage() {
   return (
     <div>
       <PageHeader title="Laporan" description="Keuangan, renewal, dan pekerjaan yang masih terbuka, per periode." />
-      <Card className="mb-5">
+      <Card className="mb-5" data-tour="report-tabs">
         <TabBar tabs={TABS} value={tab} onChange={pilihTab} />
         <div className="flex flex-wrap items-center gap-3 px-4 py-3">
           <span className="text-[13px] font-medium text-ink-600">Saring</span>

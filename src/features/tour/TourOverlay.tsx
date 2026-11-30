@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, MousePointer2, X } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import type { TourStep } from './tourSteps'
 
@@ -45,16 +45,26 @@ export function TourOverlay({
   // Ukur SETELAH elemen digulir ke layar, bukan sebelumnya: mengukur lebih dulu
   // menghasilkan koordinat posisi lama, dan sorotannya mendarat di tempat yang
   // salah persis pada langkah yang butuh digulir.
+  //
+  // Elemennya ditunggu sampai muncul. Panduan yang berpindah halaman menyorot
+  // elemen yang baru ada setelah halaman dan datanya selesai dimuat.
   useLayoutEffect(() => {
-    const el = step?.anchor
-      ? document.querySelector<HTMLElement>(`[data-tour="${step.anchor}"]`)
-      : null
-    el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-
+    let t: number | undefined
+    let coba = 0
     const sync = () => setSpot(measure(step?.anchor))
-    sync()
-    // Gulirannya halus, jadi posisi akhirnya baru stabil beberapa frame kemudian.
-    const t = window.setTimeout(sync, 420)
+    const tunggu = () => {
+      const el = step?.anchor ? document.querySelector<HTMLElement>(`[data-tour="${step.anchor}"]`) : null
+      if (step?.anchor && !el && coba++ < 30) {
+        t = window.setTimeout(tunggu, 150)
+        return
+      }
+      el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      sync()
+      // Gulirannya halus, jadi posisi akhirnya baru stabil beberapa frame kemudian.
+      t = window.setTimeout(sync, 420)
+    }
+    setSpot(null)
+    tunggu()
     window.addEventListener('resize', sync)
     window.addEventListener('scroll', sync, true)
     return () => {
@@ -123,6 +133,17 @@ export function TourOverlay({
         />
       ) : (
         <div className="absolute inset-0 bg-ink-900/45" />
+      )}
+
+      {/* Penunjuk yang mengetuk elemen yang sedang dijelaskan. */}
+      {spot && (
+        <div
+          className="pointer-events-none absolute z-[1] transition-all duration-300 ease-out"
+          style={{ top: spot.top + spot.height / 2, left: spot.left + Math.min(spot.width / 2, 56) }}
+          aria-hidden
+        >
+          <MousePointer2 className="h-8 w-8 animate-tunjuk fill-brand-500 text-white drop-shadow-lg" />
+        </div>
       )}
 
       {/* Klik di luar panel menutup tur. */}

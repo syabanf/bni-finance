@@ -128,7 +128,7 @@ export function MembershipLengthPage() {
               className="pl-10"
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div data-tour="lama-filters" className="flex flex-wrap items-center gap-2">
             <PilihKota
               value={kota.kota}
               daftar={kota.daftar}

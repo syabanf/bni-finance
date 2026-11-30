@@ -1,87 +1,400 @@
 /**
- * Isi halaman Panduan. Dipisah dari tampilannya supaya mengubah jawaban tidak
- * perlu menyentuh tata letak.
+ * Isi halaman Panduan, dikelompokkan per peran. Dipisah dari tampilannya
+ * supaya mengubah jawaban tidak perlu menyentuh tata letak.
+ *
+ * Setiap langkah boleh membawa `buka` (rute yang dibuka) dan `tunjuk` (nilai
+ * data-tour elemen yang disorot). Tombol "Tunjukkan di aplikasi" menjalankan
+ * langkah-langkah itu sebagai tur berpenunjuk lintas halaman, dan
+ * scripts/check-tour-anchors.mjs memeriksa setiap `tunjuk` benar-benar ada.
  *
  * Berkas video ada di public/video-panduan dan direkam oleh scripts/rekam-panduan.cjs.
- * `id` di sini menjadi nama berkasnya. Rekam ulang saat tampilan alurnya berubah.
+ * `id` menjadi nama berkasnya, dan `video: true` hanya untuk alur yang videonya
+ * masih sesuai tampilan sekarang. Rekam ulang saat tampilan alurnya berubah.
  */
+
+export type PeranPanduan = 'admin' | 'mc' | 'st'
+
+export const PERAN_PANDUAN: { value: PeranPanduan; label: string }[] = [
+  { value: 'admin', label: 'Admin' },
+  { value: 'mc', label: 'MC' },
+  { value: 'st', label: 'ST' },
+]
+
+export interface LangkahPanduan {
+  teks: string
+  /** Rute yang dibuka sebelum langkah ini ditunjukkan. */
+  buka?: string
+  /** Nilai data-tour elemen yang disorot. Kosong = panel di tengah layar. */
+  tunjuk?: string
+}
 
 export interface AlurPanduan {
   id: string
   judul: string
   ringkas: string
-  khususAdmin?: boolean
-  langkah: string[]
+  peran: PeranPanduan[]
+  video?: boolean
+  langkah: LangkahPanduan[]
 }
 
 export const ALUR: AlurPanduan[] = [
+  // --- Admin ----------------------------------------------------------------
   {
     id: 'impor-member',
     judul: 'Impor member dari Business Network International Connect',
     ringkas: 'Dua laporan Business Network International Connect mengisi data member dan jatuh temponya.',
-    khususAdmin: true,
+    peran: ['admin'],
+    video: true,
     langkah: [
-      'Buka Pengaturan, lalu Impor Data. Biarkan Chapter tujuan pada pilihan Dari laporan Business Network International Connect.',
-      'Unggah Chapter Roster Report, lalu tekan Tinjau. Chapter dibaca dari laporan, dan chapter yang belum ada dibuat saat Terapkan.',
-      'Periksa pratinjau, tekan Terapkan, lalu Lanjut ke langkah 2.',
-      'Unggah Membership Dues Report, atau template jatuh tempo yang diunduh di langkah itu.',
-      'Tekan Tinjau, Terapkan, lalu Selesai.',
+      {
+        teks: 'Buka Pengaturan, lalu Impor Data. Biarkan Chapter tujuan pada pilihan Dari laporan Business Network International Connect.',
+        buka: '/settings/import',
+      },
+      { teks: 'Unggah Chapter Roster Report, lalu tekan Tinjau. Chapter dibaca dari laporan, dan chapter yang belum ada dibuat saat Terapkan.' },
+      { teks: 'Periksa pratinjau, tekan Terapkan, lalu Lanjut ke langkah 2.' },
+      { teks: 'Unggah Membership Dues Report, atau template jatuh tempo yang diunduh di langkah itu.' },
+      { teks: 'Tekan Tinjau, Terapkan, lalu Selesai.' },
     ],
   },
   {
     id: 'member-baru',
     judul: 'Tambah member dan tagih pendaftaran',
     ringkas: 'Untuk member baru yang tidak datang dari daftar visitor.',
-    khususAdmin: true,
+    peran: ['admin'],
+    video: true,
     langkah: [
-      'Buka Member, lalu tekan Tambah Member. Isi nama dan chapter.',
-      'Member masuk dengan status New Member.',
-      'Buka detail member, lalu tekan Buat Invoice. Tipe Pendaftaran dan nama member sudah terpilih.',
-      'Periksa nominal dan masa berlaku, lalu tekan Simpan sebagai Draft atau Buat & Kirim ke Paper.id.',
+      { teks: 'Buka Member, lalu tekan Tambah Member. Isi nama, chapter, dan bidang usaha.', buka: '/members', tunjuk: 'member-filters' },
+      { teks: 'Member masuk dengan status New Member dan tampil di daftar ini.', buka: '/members', tunjuk: 'member-table' },
+      { teks: 'Buka detail member, lalu tekan Buat Invoice. Tipe Pendaftaran dan nama member sudah terpilih.' },
+      { teks: 'Periksa nominal dan masa berlaku, lalu tekan Simpan sebagai Draft atau Buat & Kirim ke Paper.id.' },
+      { teks: 'Saat pendaftaran lunas, tanggal bergabung dan jatuh tempo member terisi otomatis, jadi Lama Keanggotaan langsung terhitung.' },
     ],
   },
   {
     id: 'ubah-member',
     judul: 'Ubah kontak atau status member',
     ringkas: 'Memperbaiki email dan no. HP, atau menandai member drop.',
-    khususAdmin: true,
+    peran: ['admin'],
+    video: true,
     langkah: [
-      'Buka Member, lalu pilih nama member.',
-      'Tekan Ubah Data, lalu perbaiki email atau no. HP.',
-      'Untuk member drop, ubah Status keanggotaan ke Inactive.',
-      'Tekan Simpan. Invoice yang sudah terbit tidak ikut berubah.',
-    ],
-  },
-  {
-    id: 'konfirmasi-renewal',
-    judul: 'Konfirmasi renewal sampai invoice',
-    ringkas: 'MC memasukkan daftar dan menjawabnya, ST memantau, dan jawaban Diterima langsung menerbitkan invoice.',
-    langkah: [
-      'MC membuka Konfirmasi Renewal, memilih periode, lalu menekan Masukkan Daftar.',
-      'Unggah laporan Membership Dues dari BNI Connect, atau centang member yang jatuh tempo, lalu tekan Simpan daftar.',
-      'MC menjawab tiap member: Diterima, Tolak, atau Belum pasti. ST melihat hasilnya di halaman yang sama.',
-      'Jawaban Diterima membuat invoice renewal dan mengirimnya lewat Paper.id atas nama pribadi. Bila gagal terkirim, invoice tetap draft dan alasannya muncul di layar.',
-      'Kolom Status renewal menunjukkan tahap tiap member sampai lunas. Ringkasannya ada di Laporan Renewal.',
-    ],
-  },
-  {
-    id: 'bukti-bayar',
-    judul: 'Bukti bayar dan pengajuan ke BNI Global',
-    ringkas: 'ST mengirim bukti, finance memverifikasi, lalu finance mengajukan renewal.',
-    langkah: [
-      'ST membuka detail invoice yang sudah terkirim, lalu tekan Kirim bukti bayar ke finance.',
-      'Finance membuka Bukti Bayar, lalu tekan Setujui. Invoice menjadi lunas. Tolak dengan alasan bila buktinya salah.',
-      'Setelah mengajukan renewal ke BNI Global, finance membuka tab Pengajuan BNI Global di Konfirmasi Renewal, mencentang membernya, lalu tekan Tandai sudah diajukan.',
+      { teks: 'Buka Member, lalu pilih nama member.', buka: '/members', tunjuk: 'member-table' },
+      { teks: 'Tekan Ubah Data, lalu perbaiki email atau no. HP.' },
+      { teks: 'Untuk member drop, ubah Status keanggotaan ke Inactive.' },
+      { teks: 'Tekan Simpan. Invoice yang sudah terbit tidak ikut berubah.' },
     ],
   },
   {
     id: 'kirim-bayar',
     judul: 'Kirim invoice dan catat pembayaran',
     ringkas: 'Dari draft sampai lunas, termasuk pembayaran di luar Paper.id.',
+    peran: ['admin'],
+    video: true,
     langkah: [
-      'Buka Semua Invoice, centang draft yang akan dikirim, lalu tekan Kirim ke Paper.id. Tautan pembayaran dan jatuh tempo terisi otomatis.',
-      'Pembayaran lewat Paper.id tercatat otomatis, dan due date member ikut maju.',
-      'Untuk transfer bank atau tunai, buka detail invoice lalu tekan Catat Pembayaran Manual.',
+      { teks: 'Buka tab Draft di Semua Invoice.', buka: '/invoices?status=draft', tunjuk: 'invoice-status-tabs' },
+      {
+        teks: 'Centang draft yang akan dikirim, pilih atas nama Pribadi atau Perusahaan, lalu tekan Kirim ke Paper.id. Tautan pembayaran dan jatuh tempo terisi otomatis.',
+        buka: '/invoices?status=draft',
+        tunjuk: 'invoice-table',
+      },
+      { teks: 'Pembayaran lewat Paper.id tercatat otomatis, dan jatuh tempo member ikut maju ke akhir masa invoice.' },
+      { teks: 'Untuk transfer bank atau tunai, buka detail invoice lalu tekan Catat Pembayaran Manual.' },
+    ],
+  },
+  {
+    id: 'void-invoice',
+    judul: 'Void invoice yang belum dibayar',
+    ringkas: 'Membatalkan banyak invoice sekaligus dan mematikan tautan bayarnya di Paper.id.',
+    peran: ['admin'],
+    langkah: [
+      {
+        teks: 'Di Semua Invoice, centang invoice yang belum dibayar, lalu tekan Void. Sistem membatalkannya dan menghapus dokumennya di Paper.id.',
+        buka: '/invoices?status=sent',
+        tunjuk: 'invoice-table',
+      },
+      {
+        teks: 'Invoice yang di-void pindah ke tab Void, terpisah dari Dibatalkan, supaya mudah diperiksa ulang.',
+        buka: '/invoices?status=void',
+        tunjuk: 'invoice-status-tabs',
+      },
+      { teks: 'Bila Pengaturan, Alur Renewal diatur untuk tidak menghapus di Paper.id, batalkan juga invoicenya di dashboard Paper.id.' },
+    ],
+  },
+  {
+    id: 'perlu-tindakan',
+    judul: 'Tindak lanjut tagihan terlambat',
+    ringkas: 'Mengingatkan, mengunduh, atau void banyak invoice terlambat sekaligus.',
+    peran: ['admin'],
+    langkah: [
+      {
+        teks: 'Perlu Tindakan mengumpulkan invoice yang lewat jatuh tempo. Centang beberapa, atau tekan Pilih semua.',
+        buka: '/urgent',
+        tunjuk: 'urgent-overdue',
+      },
+      { teks: 'Tekan Ingatkan untuk mengirim pengingat lewat Paper.id, Unduh untuk menyimpan PDF-nya, atau Void untuk membatalkannya.' },
+      {
+        teks: 'Di bawahnya, Renewal Jatuh Tempo memuat member yang masa keanggotaannya segera berakhir. Yang sudah diterima MC bisa langsung dibuatkan invoice.',
+        buka: '/urgent',
+        tunjuk: 'urgent-renewal',
+      },
+    ],
+  },
+  {
+    id: 'verifikasi-bukti',
+    judul: 'Verifikasi bukti bayar',
+    ringkas: 'Finance memeriksa bukti transfer dari ST.',
+    peran: ['admin'],
+    langkah: [
+      {
+        teks: 'Buka Bukti Bayar. Tekan Setujui bila buktinya benar, dan invoice menjadi lunas. Tolak dengan alasan bila salah.',
+        buka: '/payments/proofs',
+        tunjuk: 'proof-list',
+      },
+      { teks: 'Persetujuan mencatat pembayaran dan memajukan jatuh tempo member, sama seperti pembayaran lewat Paper.id.' },
+    ],
+  },
+  {
+    id: 'pengajuan-perpanjangan',
+    judul: 'Pengajuan perpanjangan member',
+    ringkas: 'Member yang masa keanggotaannya habis dalam 6 bulan, dari jatuh tempo hasil impor.',
+    peran: ['admin'],
+    langkah: [
+      {
+        teks: 'Buka Konfirmasi Renewal, tab Pengajuan Perpanjangan. Daftarnya member aktif yang jatuh temponya paling lambat 6 bulan lagi, termasuk yang sudah lewat.',
+        buka: '/renewal?tab=pengajuan',
+        tunjuk: 'renewal-tabs',
+      },
+      { teks: 'Centang member yang perpanjangannya sudah diajukan, isi tanggalnya, lalu tekan Tandai sudah diajukan.' },
+      { teks: 'Tandanya berlaku untuk jatuh tempo itu. Setelah renewal lunas dan jatuh tempo maju, member muncul lagi 6 bulan sebelum jatuh tempo berikutnya.' },
+    ],
+  },
+  {
+    id: 'pengaturan',
+    judul: 'Pengaturan biaya dan alur',
+    ringkas: 'Biaya per komponen, kurs, alur renewal, invoice, pengingat, dan master data.',
+    peran: ['admin'],
+    langkah: [
+      {
+        teks: 'Pengaturan dibagi lima tab: Biaya, Alur Renewal, Invoice & Paper.id, Pengingat & Denda, dan Master Data.',
+        buka: '/settings',
+        tunjuk: 'settings-tabs',
+      },
+      {
+        teks: 'Tab Biaya punya tab sendiri: Biaya Pendaftaran, Biaya Renewal, Kurs, dan Catatan. Tab pertama menampilkan rincian per komponen.',
+        buka: '/settings',
+        tunjuk: 'biaya-tabs',
+      },
+      {
+        teks: 'Centang Pakai rincian per komponen lalu Simpan supaya invoice baru memuat satu baris per komponen. Selama mati, invoice memakai harga satu angka di bawah rincian.',
+        buka: '/settings',
+        tunjuk: 'settings-fee',
+      },
+      { teks: 'Tab Alur Renewal mengatur invoice otomatis saat MC menerima, atas nama bawaan, dan apakah void ikut menghapus di Paper.id.' },
+    ],
+  },
+  {
+    id: 'konfirmasi-admin',
+    judul: 'Konfirmasi renewal untuk beberapa chapter',
+    ringkas: 'Admin bisa menyusun daftar untuk beberapa chapter sekaligus, dan MC tiap chapter menerima email.',
+    peran: ['admin'],
+    langkah: [
+      { teks: 'Buka Konfirmasi Renewal, pilih periode, lalu tekan Minta Konfirmasi.', buka: '/renewal', tunjuk: 'renewal-masukkan' },
+      { teks: 'Pilih chapter atau Semua chapter, periksa member yang dicentang, lalu tekan Kirim permintaan. MC tiap chapter menerima email.' },
+      { teks: 'Kolom Status renewal menunjukkan tahap tiap member sampai lunas.', buka: '/renewal', tunjuk: 'renewal-list' },
+    ],
+  },
+
+  {
+    id: 'laporan-keuangan',
+    judul: 'Laporan keuangan dan operasional',
+    ringkas: 'Penagihan, penerimaan, umur piutang, dan pekerjaan yang masih terbuka.',
+    peran: ['admin'],
+    langkah: [
+      { teks: 'Buka Laporan. Tab Keuangan merangkum yang ditagih dan diterima per chapter.', buka: '/reports', tunjuk: 'report-tabs' },
+      { teks: 'Pilih rentang tanggal terbit dan bayar: bulan ini, tahun ini, atau tanggal sendiri.', buka: '/reports', tunjuk: 'report-range' },
+      { teks: 'Unduh laporannya sebagai Excel atau PDF.', buka: '/reports', tunjuk: 'report-export' },
+      {
+        teks: 'Tab Operasional menghitung invoice per status, umur piutang, bukti bayar, dan pengajuan perpanjangan. Setiap angka membuka daftarnya.',
+        buka: '/reports?tab=operasional',
+        tunjuk: 'report-tabs',
+      },
+    ],
+  },
+  {
+    id: 'pembayaran',
+    judul: 'Daftar pembayaran',
+    ringkas: 'Semua pembayaran yang masuk, dari Paper.id maupun catat manual.',
+    peran: ['admin'],
+    langkah: [
+      {
+        teks: 'Buka Pembayaran. Setiap baris menyebut invoice, member, metode, dan tanggal bayarnya. Saring per kota, chapter, metode, atau periode.',
+        buka: '/payments',
+        tunjuk: 'payment-table',
+      },
+      { teks: 'Tekan satu baris untuk melihat rinciannya, lalu Export untuk menyimpan daftarnya.' },
+    ],
+  },
+  {
+    id: 'chapter',
+    judul: 'Kelola chapter',
+    ringkas: 'Nama tampil, area, dan kota tiap chapter.',
+    peran: ['admin'],
+    langkah: [
+      {
+        teks: 'Buka Chapter. Tekan ikon pensil untuk mengubah nama tampil, area, dan kota. Kota dipakai saringan kota di semua halaman.',
+        buka: '/chapters',
+        tunjuk: 'chapter-list',
+      },
+      { teks: 'Chapter hanya bisa dihapus bila tidak lagi punya member, invoice, atau akun ST dan MC.' },
+    ],
+  },
+  {
+    id: 'pengguna',
+    judul: 'Buat akun ST dan MC',
+    ringkas: 'Setiap akun punya peran dan, untuk ST dan MC, satu chapter.',
+    peran: ['admin'],
+    langkah: [
+      { teks: 'Buka Pengaturan, Pengguna, lalu tekan Tambah Pengguna.', buka: '/settings/users', tunjuk: 'users-list' },
+      { teks: 'Isi nama dan email, pilih peran ST atau MC, lalu pilih chapternya. Admin tidak berchapter dan melihat semua.' },
+      { teks: 'Akun ST dan MC hanya melihat data chapternya sendiri. Peran dan chapter bisa diubah dari daftar ini.' },
+    ],
+  },
+  {
+    id: 'master-data',
+    judul: 'Master data periode dan bidang usaha',
+    ringkas: 'Daftar periode renewal dan bidang usaha yang dipakai formulir.',
+    peran: ['admin'],
+    langkah: [
+      {
+        teks: 'Buka Pengaturan, tab Master Data. Tambah periode renewal berikutnya; formulirnya sudah terisi periode sesudah periode terakhir.',
+        buka: '/settings?tab=master',
+        tunjuk: 'master-data',
+      },
+      { teks: 'Di bawahnya, kelola bidang usaha. Mengganti nama bidang usaha ikut mengubah member yang memakainya.' },
+    ],
+  },
+  {
+    id: 'pengingat',
+    judul: 'Pengingat dan denda',
+    ringkas: 'Jadwal pengingat otomatis sebelum jatuh tempo dan denda keterlambatan.',
+    peran: ['admin'],
+    langkah: [
+      { teks: 'Buka Pengaturan, tab Pengingat & Denda.', buka: '/settings?tab=pengingat', tunjuk: 'settings-tabs' },
+      { teks: 'Nyalakan Pengingat otomatis dan isi jadwalnya, misalnya 7,3,1 untuk tujuh, tiga, dan satu hari sebelum jatuh tempo.' },
+      { teks: 'Denda keterlambatan hanya ditampilkan sebagai informasi dan tidak mengubah nominal invoice. Tekan Simpan.' },
+    ],
+  },
+
+  // --- MC -------------------------------------------------------------------
+  {
+    id: 'konfirmasi-renewal',
+    judul: 'Masukkan daftar renewal dan jawab',
+    ringkas: 'MC memasukkan daftar dari laporan BNI Connect, lalu menjawab tiap member.',
+    peran: ['mc'],
+    langkah: [
+      { teks: 'Buka Konfirmasi Renewal, pilih periode, lalu tekan Masukkan Daftar.', buka: '/renewal', tunjuk: 'renewal-masukkan' },
+      { teks: 'Unggah laporan Membership Dues dari BNI Connect, atau centang member yang jatuh tempo, lalu tekan Simpan daftar.' },
+      {
+        teks: 'Jawab tiap member di daftar ini: Diterima, Tolak, atau Belum pasti. Baris yang belum dijawab masih bisa dibatalkan.',
+        buka: '/renewal',
+        tunjuk: 'renewal-list',
+      },
+      { teks: 'Jawaban Diterima membuat invoice renewal dan mengirimnya lewat Paper.id. Bila gagal terkirim, invoice tetap draft dan alasannya muncul di layar.' },
+    ],
+  },
+  {
+    id: 'laporan-mc',
+    judul: 'Laporan konfirmasi',
+    ringkas: 'Jumlah yang diterima, ditolak, dan belum dijawab per periode dan per chapter.',
+    peran: ['mc'],
+    langkah: [
+      { teks: 'Buka Laporan, lalu tab Renewal.', buka: '/reports?tab=renewal', tunjuk: 'report-tabs' },
+      { teks: 'Tabel per periode dan per chapter menghitung jawaban Anda. Tekan Unduh Excel untuk menyimpannya.' },
+    ],
+  },
+
+  // --- ST -------------------------------------------------------------------
+  {
+    id: 'pantau-renewal',
+    judul: 'Pantau konfirmasi renewal',
+    ringkas: 'ST melihat jawaban MC dan tahap tiap member sampai lunas.',
+    peran: ['st'],
+    langkah: [
+      {
+        teks: 'Buka Konfirmasi Renewal. MC yang memasukkan daftar dan menjawabnya; ST melihat hasilnya di sini.',
+        buka: '/renewal',
+        tunjuk: 'renewal-list',
+      },
+      { teks: 'Kolom Status renewal menunjukkan tahapnya: belum dijawab, diterima, invoice terkirim, bukti menunggu, sampai lunas.' },
+      { teks: 'Laporan, tab Renewal, merangkum member yang sudah dan belum membayar.', buka: '/reports?tab=renewal', tunjuk: 'report-tabs' },
+    ],
+  },
+  {
+    id: 'kirim-bukti',
+    judul: 'Kirim bukti bayar ke finance',
+    ringkas: 'Untuk member yang membayar lewat transfer di luar tautan Paper.id.',
+    peran: ['st'],
+    langkah: [
+      { teks: 'Buka invoice yang sudah terkirim dari tab Belum Dibayar.', buka: '/invoices?status=sent', tunjuk: 'invoice-table' },
+      { teks: 'Di detail invoice, tekan Kirim bukti bayar ke finance, isi tanggal dan nominal, lalu unggah buktinya.' },
+      {
+        teks: 'Pantau hasil pemeriksaannya di Bukti Bayar. Bila ditolak, alasannya tampil di baris itu.',
+        buka: '/payments/proofs',
+        tunjuk: 'proof-list',
+      },
+    ],
+  },
+
+  // --- Semua peran ----------------------------------------------------------
+  {
+    id: 'dashboard',
+    judul: 'Membaca Dashboard',
+    ringkas: 'Ringkasan tagihan, pembayaran, dan keanggotaan, dibatasi chapter Anda.',
+    peran: ['admin', 'mc', 'st'],
+    langkah: [
+      {
+        teks: 'Empat angka teratas: total ditagih, lunas, belum dibayar, dan terlambat. Setiap angka membuka daftar invoicenya.',
+        buka: '/dashboard',
+        tunjuk: 'dashboard-summary',
+      },
+      { teks: 'Lonceng di kanan atas menandai tagihan yang mendekati jatuh tempo dan bukti bayar yang menunggu.', buka: '/dashboard', tunjuk: 'topbar-notifications' },
+      { teks: 'Kolom pencarian di atas menerima nomor invoice atau nama member.', buka: '/dashboard', tunjuk: 'topbar-search' },
+    ],
+  },
+  {
+    id: 'lama-keanggotaan',
+    judul: 'Lama keanggotaan',
+    ringkas: 'Berapa lama tiap member bergabung, terlama di atas.',
+    peran: ['admin', 'mc', 'st'],
+    langkah: [
+      {
+        teks: 'Buka Lama Keanggotaan. Saring per status aktif atau tidak, lama keanggotaan, chapter, dan periode.',
+        buka: '/members/lama-keanggotaan',
+        tunjuk: 'lama-filters',
+      },
+      { teks: 'Lamanya dihitung dari tanggal bergabung sampai hari ini. Jatuh tempo maju otomatis setiap renewal lunas.' },
+    ],
+  },
+  {
+    id: 'saringan',
+    judul: 'Menyaring daftar dan laporan',
+    ringkas: 'Kota, chapter, dan periode renewal menyaring setiap daftar dan laporan.',
+    peran: ['admin', 'mc', 'st'],
+    langkah: [
+      {
+        teks: 'Pilih kota untuk melihat chapter di kota itu saja, dan daftar chapter di sebelahnya ikut menyempit. ST dan MC hanya melihat chapternya sendiri, jadi pilihan kota tidak tampil untuk mereka.',
+        buka: '/invoices',
+        tunjuk: 'filter-kota',
+      },
+      {
+        teks: 'Saringan chapter, tipe, periode renewal, dan tanggal ada di baris yang sama. Periode yang dipilih ikut terbawa ke halaman lain.',
+        buka: '/invoices',
+        tunjuk: 'invoice-filters',
+      },
+      {
+        teks: 'Laporan punya saringan periode, kota, dan chapter di atas ketiga tabnya: Keuangan, Renewal, dan Operasional.',
+        buka: '/reports',
+        tunjuk: 'report-tabs',
+      },
     ],
   },
 ]
@@ -89,6 +402,8 @@ export const ALUR: AlurPanduan[] = [
 export interface FaqPanduan {
   tanya: string
   jawab: string
+  /** Kosong berarti untuk semua peran. */
+  peran?: PeranPanduan[]
 }
 
 export const FAQ: { kelompok: string; butir: FaqPanduan[] }[] = [
@@ -97,27 +412,32 @@ export const FAQ: { kelompok: string; butir: FaqPanduan[] }[] = [
     butir: [
       {
         tanya: 'Bagaimana cara mengubah email atau no. HP member?',
-        jawab: 'Buka Member, pilih nama member, lalu tekan Ubah Data. Email dan no. HP bisa diubah di sana. Khusus Admin.',
+        jawab: 'Buka Member, pilih nama member, lalu tekan Ubah Data. Email dan no. HP bisa diubah di sana.',
+        peran: ['admin'],
       },
       {
         tanya: 'Bagaimana cara mengubah status Active menjadi Inactive saat member drop?',
-        jawab: 'Buka detail member, tekan Ubah Data, lalu ubah Status keanggotaan ke Inactive. Invoice yang sudah terbit tidak ikut berubah; batalkan dari halaman invoice bila perlu. Khusus Admin.',
+        jawab: 'Buka detail member, tekan Ubah Data, lalu ubah Status keanggotaan ke Inactive. Invoice yang sudah terbit tidak ikut berubah; void dari halaman invoice bila perlu.',
+        peran: ['admin'],
       },
       {
-        tanya: 'Bagaimana cara mengubah jatuh tempo membership?',
-        jawab: 'Buka detail member, tekan Ubah Data, lalu isi Jatuh tempo membership. Renewal yang lunas memajukan tanggal ini otomatis, jadi pengubahan manual hanya untuk koreksi. Khusus Admin.',
+        tanya: 'Apakah masa keanggotaan otomatis diperpanjang saat lunas?',
+        jawab: 'Ya. Saat invoice lunas, lewat Paper.id, catat manual, atau bukti bayar yang disetujui, jatuh tempo member maju ke akhir masa invoice dan tidak pernah mundur. Pendaftaran yang lunas juga mengisi tanggal bergabung bila masih kosong.',
       },
       {
         tanya: 'Bagaimana cara menghapus member?',
-        jawab: 'Buka detail member, lalu tekan Hapus. Member yang sudah punya invoice tidak bisa dihapus; ubah statusnya ke Inactive supaya riwayat tagihannya utuh. Khusus Admin.',
+        jawab: 'Buka detail member, lalu tekan Hapus. Member yang sudah punya invoice tidak bisa dihapus; ubah statusnya ke Inactive supaya riwayat tagihannya utuh.',
+        peran: ['admin'],
       },
       {
-        tanya: 'Bagaimana cara mengubah chapter?',
-        jawab: 'Buka Chapter, lalu tekan ikon pensil di kartu chapter untuk mengubah nama tampil, area, dan kota. Khusus Admin.',
+        tanya: 'Bagaimana cara mengubah chapter atau kotanya?',
+        jawab: 'Buka Chapter, lalu tekan ikon pensil di kartu chapter untuk mengubah nama tampil, area, dan kota. Kota inilah yang dipakai saringan kota.',
+        peran: ['admin'],
       },
       {
         tanya: 'Bagaimana cara menghapus chapter?',
-        jawab: 'Buka Chapter, lalu tekan ikon tempat sampah di kartu chapter. Chapter hanya bisa dihapus bila tidak lagi punya member, invoice, atau akun ST/MC. Khusus Admin.',
+        jawab: 'Buka Chapter, lalu tekan ikon tempat sampah di kartu chapter. Chapter hanya bisa dihapus bila tidak lagi punya member, invoice, atau akun ST/MC.',
+        peran: ['admin'],
       },
     ],
   },
@@ -125,20 +445,22 @@ export const FAQ: { kelompok: string; butir: FaqPanduan[] }[] = [
     kelompok: 'Konfirmasi renewal',
     butir: [
       {
-        tanya: 'Bagaimana membatalkan permintaan konfirmasi yang salah kirim?',
-        jawab: 'Di Konfirmasi Renewal, tekan Batalkan pada baris yang belum dijawab MC. Permintaan yang sudah dijawab tidak bisa dibatalkan, karena jawabannya menjadi dasar invoice renewal.',
+        tanya: 'Siapa yang memasukkan daftar renewal?',
+        jawab: 'MC, dari laporan Membership Dues BNI Connect atau dengan mencentang member yang jatuh tempo. ST hanya melihat. Admin juga bisa menyusun daftar untuk beberapa chapter sekaligus.',
+      },
+      {
+        tanya: 'Bagaimana membatalkan daftar yang salah masuk?',
+        jawab: 'Di Konfirmasi Renewal, tekan Batalkan pada baris yang belum dijawab. Baris yang sudah dijawab tidak bisa dibatalkan, karena jawabannya menjadi dasar invoice renewal.',
+        peran: ['admin', 'mc'],
       },
       {
         tanya: 'Bagaimana cara menambah periode renewal?',
-        jawab: 'Tidak perlu ditambah. Dropdown periode di Konfirmasi Renewal otomatis berisi semester berjalan dan 5 semester berikutnya.',
-      },
-      {
-        tanya: 'Apakah harus memilih chapter, atau otomatis ke chapter masing-masing?',
-        jawab: 'Tidak harus memilih. Dengan Semua chapter, tiap permintaan otomatis masuk ke chapter member masing-masing, dan tiap MC menerima email untuk chapternya. Chapter hanya wajib dipilih bila memakai unggahan laporan Business Network International Connect.',
+        jawab: 'Admin menekan Kelola Periode di Konfirmasi Renewal. Formulirnya sudah terisi periode sesudah periode terakhir, jadi cukup tekan Tambah periode.',
       },
       {
         tanya: 'Email konfirmasi tidak masuk ke MC. Apa yang harus diperiksa?',
-        jawab: 'Lihat pesan setelah menekan Kirim permintaan: pesan itu menyebut jumlah email yang terkirim, yang gagal, dan chapter yang belum punya akun MC. Pastikan MC punya akun di chapter yang benar, lalu periksa folder spam. Untuk mengirim ulang, centang lagi member yang belum dijawab di Minta Konfirmasi.',
+        jawab: 'Lihat pesan setelah menekan Kirim permintaan: pesan itu menyebut jumlah email yang terkirim, yang gagal, dan chapter yang belum punya akun MC. Pastikan MC punya akun di chapter yang benar, lalu periksa folder spam. MC yang menyusun daftarnya sendiri tidak menerima email.',
+        peran: ['admin'],
       },
     ],
   },
@@ -147,31 +469,27 @@ export const FAQ: { kelompok: string; butir: FaqPanduan[] }[] = [
     butir: [
       {
         tanya: 'Apakah Membership Fee otomatis berubah mengikuti KMK?',
-        jawab: 'Ya. Sistem memeriksa kurs KMK setiap hari dan menghitung ulang biaya Rupiah, selama pilihan kurs otomatis di Biaya Keanggotaan menyala. Invoice yang sudah dibuat nominalnya tidak berubah.',
+        jawab: 'Ya. Sistem memeriksa kurs KMK setiap hari dan menghitung ulang biaya Rupiah, selama Perbarui otomatis dari kurs pajak KMK di Pengaturan, Biaya, tab Kurs menyala. Invoice yang sudah dibuat nominalnya tidak berubah.',
+        peran: ['admin'],
       },
       {
-        tanya: 'Bagaimana membuat invoice pendaftaran untuk yang bukan dari visitor?',
-        jawab: 'Pakai Tambah Member di halaman Member. Member masuk dengan status New Member, lalu tekan Buat Invoice di detail member untuk menagih pendaftaran. Member berstatus Active hanya bisa ditagih renewal.',
-      },
-      {
-        tanya: 'Apakah invoice dari hasil konfirmasi renewal harus dibuat satu per satu?',
-        jawab: 'Tidak. Di Konfirmasi Renewal, tekan Buat Invoice (N) untuk semua member yang dijawab Diterima oleh MC. Invoice terbuat sebagai draft, lalu centang di Semua Invoice untuk dikirim bersamaan.',
+        tanya: 'Apakah invoice renewal harus dibuat satu per satu?',
+        jawab: 'Tidak. Saat MC menjawab Diterima, sistem membuat dan mengirim invoicenya sendiri. Untuk yang lain, di Perlu Tindakan centang member di Renewal Jatuh Tempo lalu tekan Buat Invoice Renewal.',
+        peran: ['admin'],
       },
       {
         tanya: 'Apakah bisa melihat invoice sudah diterima member?',
-        jawab: 'Kartu Laporan Pengiriman di halaman Laporan menampilkan tanggal kirim, jumlah pengingat, dan status bayar tiap invoice. Paper.id hanya memberi kabar ke sistem saat invoice lunas, jadi sistem tidak tahu kapan invoice dibuka member.',
+        jawab: 'Tab Operasional di Laporan dan kartu Laporan Pengiriman menampilkan tanggal kirim, jumlah pengingat, dan status bayar tiap invoice. Paper.id hanya memberi kabar ke sistem saat invoice lunas, jadi sistem tidak tahu kapan invoice dibuka member.',
       },
       {
-        tanya: 'Apakah link invoice yang sudah jatuh tempo masih bisa dipakai?',
-        jawab: 'Pembayaran atas invoice yang lewat jatuh tempo tetap tercatat di sistem. Masa berlaku link ditentukan Paper.id. Bila link tidak bisa dibuka, kirim Pengingat dari detail invoice untuk menerbitkan tagihan baru.',
-      },
-      {
-        tanya: 'Bagaimana bila invoice yang sudah dikirim dibatalkan?',
-        jawab: 'Membatalkan invoice di sistem tidak mematikan link di Paper.id, dan pembayaran lewat link itu tidak tercatat di sistem. Batalkan juga invoice tersebut di dashboard Paper.id. Untuk banyak invoice Terlambat sekaligus, centang di Semua Invoice lalu tekan Batalkan Terlambat.',
+        tanya: 'Bagaimana bila invoice yang sudah dikirim perlu dibatalkan?',
+        jawab: 'Pakai Void: centang invoicenya di Semua Invoice atau Perlu Tindakan, lalu tekan Void. Sistem ikut menghapus dokumennya di Paper.id sehingga tautan bayarnya mati. Invoice itu pindah ke tab Void.',
+        peran: ['admin'],
       },
       {
         tanya: 'Bagaimana mengubah atau menghapus invoice?',
-        jawab: 'Invoice draft bisa diubah nominal, masa berlaku, dan catatannya lewat Ubah Draft, atau dihapus lewat Hapus Draft. Invoice yang sudah dikirim tidak bisa dihapus; batalkan saja supaya riwayatnya utuh.',
+        jawab: 'Invoice draft bisa diubah nominal, masa berlaku, dan catatannya lewat Ubah Draft, atau dihapus lewat Hapus Draft. Invoice yang sudah dikirim tidak bisa dihapus; void saja supaya riwayatnya utuh.',
+        peran: ['admin'],
       },
     ],
   },
@@ -179,12 +497,13 @@ export const FAQ: { kelompok: string; butir: FaqPanduan[] }[] = [
     kelompok: 'Laporan dan saldo',
     butir: [
       {
-        tanya: 'Apakah due date member otomatis diperbarui?',
-        jawab: 'Ya. Saat invoice lunas, lewat Paper.id maupun catat manual, due date member otomatis maju ke akhir masa invoice dan tidak pernah mundur.',
+        tanya: 'Bagaimana melihat laporan satu kota atau satu chapter?',
+        jawab: 'Di Laporan, pilih kota lalu chapter di samping periode. Saringan itu berlaku untuk tab Keuangan, Renewal, dan Operasional, dan ikut tersimpan di alamat halaman.',
       },
       {
         tanya: 'Bagaimana cara menarik dana (withdraw)?',
         jawab: 'Platform ini tidak memiliki menu saldo atau penarikan. Dana pembayaran masuk ke akun Paper.id, jadi saldo dan penarikan diurus di sana.',
+        peran: ['admin'],
       },
     ],
   },

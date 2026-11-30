@@ -22,10 +22,22 @@ function paramFilter(f: MemberFilters | undefined) {
     punyaJatuhTempo: f?.punyaJatuhTempo ? 'true' : undefined,
     renewalFrom: f?.dueFrom || undefined,
     renewalTo: f?.dueTo || undefined,
+    extension: f?.extension,
   }
 }
 
 export const apiMemberRepository: MemberRepository = {
+  async markExtensionSubmitted(ids, submittedAt) {
+    return api.post<{ ditandai: number; dilewati: number }>('/members/extension-submissions', {
+      memberIds: ids,
+      submittedAt: submittedAt || undefined,
+    })
+  },
+
+  async unmarkExtensionSubmitted(id) {
+    await api.delete(`/members/${encodeURIComponent(id)}/extension-submission`)
+  },
+
   async list(params) {
     return tarikSemua<MemberWithChapter>('/members', paramFilter(params))
   },

@@ -603,3 +603,11 @@ func (f *fakeUserStore) PakaiOTP(context.Context, string, string, time.Time, int
 }
 func (f *fakeUserStore) HapusOTPLama(context.Context, time.Time) (int64, error) { return 0, nil }
 func (f *fakeUserStore) OTPAktif(context.Context) bool                          { return false }
+
+// Pengajuan perpanjangan diuji terhadap Postgres di TestPengajuanPerpanjangan;
+// fake ini hanya memenuhi kontraknya.
+func (s *fakeMemberStore) AjukanPerpanjangan(_ context.Context, ids []string, _, _ string) (int, error) {
+	return len(ids), nil
+}
+
+func (s *fakeMemberStore) BatalkanPerpanjangan(_ context.Context, _ string) error { return nil }

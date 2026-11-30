@@ -47,6 +47,11 @@ const referenced = new Map()
 for (const m of stepsSrc.matchAll(/anchor:\s*'([^']+)'/g)) {
   referenced.set(m[1], (referenced.get(m[1]) ?? 0) + 1)
 }
+// Langkah panduan per peran ("Tunjukkan di aplikasi") menunjuk lewat `tunjuk`.
+const panduanSrc = readFileSync(join(SRC, 'features/panduan/panduanData.ts'), 'utf8')
+for (const m of panduanSrc.matchAll(/tunjuk:\s*'([^']+)'/g)) {
+  referenced.set(m[1], (referenced.get(m[1]) ?? 0) + 1)
+}
 
 const problems = []
 

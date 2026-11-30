@@ -52,10 +52,15 @@ export default {
         shimmer: {
           '100%': { transform: 'translateX(100%)' },
         },
+        tunjuk: {
+          '0%, 100%': { transform: 'translate(0, 0) scale(1)' },
+          '50%': { transform: 'translate(-6px, -6px) scale(0.9)' },
+        },
       },
       animation: {
         'fade-in': 'fade-in 0.3s ease-out',
         shimmer: 'shimmer 1.5s infinite',
+        tunjuk: 'tunjuk 1.1s ease-in-out infinite',
       },
     },
   },

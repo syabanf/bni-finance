@@ -52,7 +52,6 @@ import { InvoicePreview } from './components/InvoicePreview'
 import { PilihAtasNama } from './components/PilihAtasNama'
 import { useAtasNamaBawaan } from './components/useAtasNamaBawaan'
 import { BuktiBayarCard } from '@/features/payments/components/BuktiBayarCard'
-import { PengajuanCard } from '@/features/renewal/components/PengajuanCard'
 import { downloadInvoice } from './lib/invoiceDocument'
 
 const AUDIT_META: Record<AuditAction, { icon: typeof FilePlus2; tone: string }> = {
@@ -524,7 +523,6 @@ export function InvoiceDetailPage() {
           </Card>
 
           <BuktiBayarCard invoice={invoice} onBerubah={refresh} />
-          <PengajuanCard invoice={invoice} onBerubah={refresh} />
 
           {/* Faktur pajak terbit atas pembayaran yang sudah diterima, jadi
               kartunya baru ada setelah invoice lunas. */}

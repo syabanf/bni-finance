@@ -49,6 +49,9 @@ export interface Member {
   joinedDate: string | null
   renewalDate: string | null
   syncedAt: string
+  /** Tanggal perpanjangan diajukan untuk jatuh tempo sekarang; null bila belum. */
+  extensionSubmittedAt?: string | null
+  extensionSubmittedBy?: string | null
 }
 
 /** Member enriched with its chapter — convenience for list/detail views. */
@@ -280,8 +283,6 @@ export interface InvoiceFilters {
   search?: string
   /** Umur tunggakan; dihitung server terhadap tanggal basis data. */
   aging?: '1-30' | '31-60' | '60+' | 'all'
-  /** Invoice renewal lunas yang belum (`pending`) atau sudah (`done`) diajukan ke BNI Global. */
-  submission?: 'pending' | 'done'
   /** Awal masa keanggotaan (period_start), untuk saringan periode renewal. */
   periodFrom?: string
   periodTo?: string
@@ -352,6 +353,11 @@ export interface MemberFilters {
   kontak?: 'all' | 'no-phone' | 'no-email' | 'no-contact'
   /** Hanya member yang tanggal jatuh temponya terisi. */
   punyaJatuhTempo?: boolean
+  /**
+   * Pengajuan perpanjangan: `pending` = aktif, jatuh tempo paling lambat 6 bulan
+   * lagi, belum diajukan; `done` = sudah diajukan untuk jatuh tempo sekarang.
+   */
+  extension?: 'pending' | 'done'
   dueFrom?: string
   dueTo?: string
   limit?: number

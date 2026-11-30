@@ -218,7 +218,7 @@ export function SettingsPage() {
         title="Pengaturan"
         description="Biaya, alur renewal, invoice, pengingat, dan master data."
       />
-      <Card className="mb-5">
+      <Card className="mb-5" data-tour="settings-tabs">
         <TabBar tabs={TAB_PENGATURAN} value={tab} onChange={pilihTab} />
       </Card>
 
@@ -230,11 +230,13 @@ export function SettingsPage() {
                 title="Nominal Biaya"
                 subtitle="Nilai ini otomatis terisi saat membuat invoice baru."
               />
-              <TabBar
-                tabs={TAB_BIAYA}
-                value={tabBiaya}
-                onChange={setTabBiaya}
-              />
+              <div data-tour="biaya-tabs">
+                <TabBar
+                  tabs={TAB_BIAYA}
+                  value={tabBiaya}
+                  onChange={setTabBiaya}
+                />
+              </div>
               <CardBody className="space-y-5">
                 {(tabBiaya === "registration" || tabBiaya === "renewal") && (
                   <>

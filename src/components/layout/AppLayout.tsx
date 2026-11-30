@@ -7,6 +7,7 @@ import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { BottomNav } from './BottomNav'
 import { LoadingState } from '@/components/ui'
+import { PanduanBerjalan } from '@/features/panduan/PanduanBerjalan'
 
 export function AppLayout() {
   const { user, loading } = useAuth()
@@ -21,6 +22,7 @@ export function AppLayout() {
 
   return (
     <NotificationsProvider>
+      <PanduanBerjalan>
       <div className="relative isolate min-h-screen">
       {/* Latar diam di tempat saat halaman bergulir. Elemen fixed tersendiri,
           bukan background-attachment: fixed, yang diabaikan Safari iOS. */}
@@ -83,6 +85,7 @@ export function AppLayout() {
       {/* Mobile bottom tab bar */}
       <BottomNav onMore={() => setMobileOpen(true)} />
       </div>
+      </PanduanBerjalan>
     </NotificationsProvider>
   )
 }
