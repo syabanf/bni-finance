@@ -39,6 +39,8 @@ import { bolehDitagih } from '@/lib/status'
 import { cn } from '@/lib/cn'
 import { usePaginasi } from '@/hooks/usePaginasi'
 import { RenewalSubmissionPage } from './RenewalSubmissionPage'
+import { useKota } from '@/features/kota/useKota'
+import { PilihKota } from '@/features/kota/PilihKota'
 
 /**
  * Konfirmasi renewal — ST menanyakan, MC menjawab.
@@ -160,6 +162,7 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   const bolehMeminta = user?.role === 'mc' || user?.role === 'admin'
 
   const chapters = useAsync(() => chapterService.list().catch(() => []), [])
+  const kota = useKota(chapters.data)
   const namaChapterDari = useMemo(() => {
     const map = new Map<string, string>()
     for (const c of chapters.data ?? []) map.set(c.id, c.displayName)
@@ -196,9 +199,12 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   const tersaring = useMemo(
     () =>
       (permintaan.data ?? []).filter(
-        (r) => (chapterFilter === 'all' || r.chapterId === chapterFilter) && (tahap === 'all' || r.stage === tahap),
+        (r) =>
+          (chapterFilter === 'all' || r.chapterId === chapterFilter) &&
+          kota.cocok(r.chapterId) &&
+          (tahap === 'all' || r.stage === tahap),
       ),
-    [permintaan.data, chapterFilter, tahap],
+    [permintaan.data, chapterFilter, kota, tahap],
   )
   const { potongan, paginasi } = usePaginasi(tersaring)
 
@@ -235,7 +241,7 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   // tampil tetap ikut terkirim saat tombol massal ditekan.
   useEffect(() => {
     setTerpilih(new Set())
-  }, [period, chapterFilter, tahap, permintaan.data])
+  }, [period, chapterFilter, kota.kota, tahap, permintaan.data])
 
   const jawabMassal = async (answer: RenewalAnswer) => {
     const daftar = bisaDipilih.filter((r) => terpilih.has(r.id))
@@ -404,6 +410,15 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                   Kelola Periode
                 </Button>
               )}
+              <PilihKota
+                value={kota.kota}
+                daftar={kota.daftar}
+                onChange={(k) => {
+                  kota.setKota(k)
+                  setChapterFilter('all')
+                }}
+                className="w-40"
+              />
               <Select
                 value={chapterFilter}
                 onChange={(e) => setChapterFilter(e.target.value)}
@@ -411,7 +426,7 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                 className="w-44"
               >
                 <option value="all">Semua Chapter</option>
-                {(chapters.data ?? []).map((c) => (
+                {kota.saringChapter(chapters.data ?? []).map((c) => (
                   <option key={c.id} value={c.id}>{c.displayName}</option>
                 ))}
               </Select>
@@ -493,13 +508,14 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
             // konfirmasi yang sebenarnya sudah ada.
             <EmptyState
               title="Tidak ada yang cocok dengan saringan"
-              description={`${permintaan.data.length} permintaan di periode ini tersembunyi oleh saringan chapter atau status.`}
+              description={`${permintaan.data.length} permintaan di periode ini tersembunyi oleh saringan kota, chapter, atau status.`}
               action={
                 <Button
                   size="sm"
                   variant="outline"
                   onClick={() => {
                     setChapterFilter('all')
+                    kota.setKota('')
                     setTahap('all')
                   }}
                 >

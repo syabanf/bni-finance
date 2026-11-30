@@ -40,6 +40,8 @@ import { INVOICE_STATUS_LABEL } from '@/lib/status'
 import { downloadXlsx } from '@/lib/xlsx'
 import { printTableReport } from '@/lib/pdfReport'
 import { useTampilan } from '@/hooks/useTampilan'
+import { useKota } from '@/features/kota/useKota'
+import { PilihKota } from '@/features/kota/PilihKota'
 
 type StatusFilter = InvoiceStatus | 'all' | 'outstanding' | 'void'
 
@@ -109,6 +111,7 @@ export function InvoiceListPage() {
   const initialChapter = searchParams.get('chapter') ?? 'all'
 
   const { data: chapters } = useAsync<Chapter[]>(() => chapterService.list())
+  const kota = useKota(chapters)
 
   const canCreate = useCan('invoice:create')
   const canManage = useCan('invoice:manage')
@@ -153,6 +156,7 @@ export function InvoiceListPage() {
       status,
       type,
       chapterId,
+      city: kota.kota || undefined,
       search: searchTertunda,
       aging,
       dueFrom,
@@ -162,7 +166,7 @@ export function InvoiceListPage() {
       periodFrom: periode.dari,
       periodTo: periode.sampai,
     }),
-    [status, type, chapterId, searchTertunda, aging, dueFrom, dueTo, issuedFrom, issuedTo, periode.dari, periode.sampai],
+    [status, type, chapterId, kota.kota, searchTertunda, aging, dueFrom, dueTo, issuedFrom, issuedTo, periode.dari, periode.sampai],
   )
 
   // Filter berubah, halaman kembali ke satu. Tanpa ini, menyaring dari 300 baris
@@ -630,9 +634,17 @@ export function InvoiceListPage() {
                 </option>
               ))}
             </Select>
+            <PilihKota
+              value={kota.kota}
+              daftar={kota.daftar}
+              onChange={(k) => {
+                kota.setKota(k)
+                setChapterId('all')
+              }}
+            />
             <Select value={chapterId} onChange={(e) => setChapterId(e.target.value)} className="w-full sm:w-44" aria-label="Filter chapter">
               <option value="all">Semua Chapter</option>
-              {chapters?.map((c) => (
+              {kota.saringChapter(chapters ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.displayName}
                 </option>

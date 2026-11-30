@@ -25,6 +25,7 @@ import { usePaginasi } from '@/hooks/usePaginasi'
 import { chapterService, invoiceService } from '@/services'
 import { Saringan } from '@/features/payments/components/Saringan'
 import { usePeriode } from '@/features/periode/usePeriode'
+import { useKota } from '@/features/kota/useKota'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { dalamRentang, todayISO } from '@/lib/date'
 
@@ -48,6 +49,7 @@ export function RenewalSubmissionPage({ navigasi }: { navigasi?: ReactNode }) {
   const [dari, setDari] = useState('')
   const [sampai, setSampai] = useState('')
   const chapters = useAsync(() => chapterService.list().catch(() => []), [])
+  const kota = useKota(chapters.data)
   const periode = usePeriode()
   const masa = { periodFrom: periode.dari || undefined, periodTo: periode.sampai || undefined }
   const belum = useAsync(() => invoiceService.list({ submission: 'pending', ...masa }), [periode.dari, periode.sampai])
@@ -59,9 +61,10 @@ export function RenewalSubmissionPage({ navigasi }: { navigasi?: ReactNode }) {
     // tanggal pengajuannya.
     return (i: InvoiceWithRelations) =>
       (chapterId === 'all' || i.chapterId === chapterId) &&
+      kota.cocok(i.chapterId) &&
       dalamRentang(tab === 'pending' ? i.paidAt : i.renewalSubmittedAt, dari, sampai) &&
       (!q || i.number.toLowerCase().includes(q) || (i.member?.name ?? '').toLowerCase().includes(q))
-  }, [cari, chapterId, dari, sampai, tab])
+  }, [cari, chapterId, kota, dari, sampai, tab])
   const daftar = useMemo(
     () =>
       (aktif.data ?? []).filter(cocok).sort((a, b) =>
@@ -73,7 +76,7 @@ export function RenewalSubmissionPage({ navigasi }: { navigasi?: ReactNode }) {
   )
   const { potongan, paginasi } = usePaginasi(daftar)
 
-  useEffect(() => setTerpilih(new Set()), [tab, belum.data, cari, chapterId, dari, sampai])
+  useEffect(() => setTerpilih(new Set()), [tab, belum.data, cari, chapterId, kota.kota, dari, sampai])
 
   const muatUlang = () => {
     belum.reload()
@@ -138,6 +141,7 @@ export function RenewalSubmissionPage({ navigasi }: { navigasi?: ReactNode }) {
           chapterId={chapterId}
           onChapter={setChapterId}
           chapters={chapters.data ?? []}
+          kota={kota}
           tanggal={{
             label: tab === 'pending' ? 'Tanggal lunas' : 'Tanggal diajukan',
             dari,
@@ -182,6 +186,7 @@ export function RenewalSubmissionPage({ navigasi }: { navigasi?: ReactNode }) {
                 onClick={() => {
                   setCari('')
                   setChapterId('all')
+                  kota.setKota('')
                   setDari('')
                   setSampai('')
                 }}

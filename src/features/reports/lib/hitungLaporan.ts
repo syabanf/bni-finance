@@ -40,7 +40,9 @@ export function hitungLaporan(
     return true
   }
   const cocokTipe = (t: InvoiceType | undefined) => !f.type || f.type === 'all' || t === f.type
-  const cocokChapter = (id: string | undefined) => !f.chapterId || id === f.chapterId
+  const kotaDari = new Map(chapters.map((c) => [c.id, c.cityName?.trim()]))
+  const cocokChapter = (id: string | undefined) =>
+    (!f.chapterId || id === f.chapterId) && (!f.city || (!!id && kotaDari.get(id) === f.city))
   // Periode renewal memakai awal masa keanggotaan invoice, sama dengan server.
   const cocokMasa = (mulai?: string) =>
     (!f.periodFrom || (!!mulai && mulai >= f.periodFrom)) && (!f.periodTo || (!!mulai && mulai <= f.periodTo))

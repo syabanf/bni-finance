@@ -2,7 +2,7 @@ import { hapusPermintaanMember } from './renewalRepository'
 import type { MemberRepository } from '@/services/types'
 import type { Member, MemberFilters, MemberPage, MemberStatus, MemberWithChapter } from '@/types'
 import { bolehDitagih } from '@/lib/status'
-import { delay, nextId, nowISO, store } from './store'
+import { delay, diKota, nextId, nowISO, store } from './store'
 
 function withChapter(memberId: string): MemberWithChapter | null {
   const member = store.members.find((m) => m.id === memberId)
@@ -27,6 +27,7 @@ function saring(f: MemberFilters | undefined, denganStatus: boolean): MemberWith
   return store.members
     .filter((m) => {
       if (f?.chapterId && f.chapterId !== 'all' && m.chapterId !== f.chapterId) return false
+      if (!diKota(m.chapterId, f?.city)) return false
       if (denganStatus && f?.status && f.status !== 'all' && m.status !== f.status) return false
       if (f?.kelompok && f.kelompok !== 'all' && STATUS_VISITOR.includes(m.status) !== (f.kelompok === 'visitor'))
         return false

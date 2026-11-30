@@ -275,6 +275,8 @@ export interface InvoiceFilters {
   status?: InvoiceStatus | 'all' | 'outstanding' | 'void'
   type?: InvoiceType | 'all'
   chapterId?: string | 'all'
+  /** Kota chapter (chapters.city_name). */
+  city?: string
   search?: string
   /** Umur tunggakan; dihitung server terhadap tanggal basis data. */
   aging?: '1-30' | '31-60' | '60+' | 'all'
@@ -343,6 +345,7 @@ export interface InvoicePage {
 export interface MemberFilters {
   search?: string
   chapterId?: string | 'all'
+  city?: string
   status?: MemberStatus | 'all'
   /** `visitor` mencakup tamu dan yang pendaftarannya masih diproses. */
   kelompok?: 'all' | 'member' | 'visitor'
@@ -371,6 +374,7 @@ export interface PaymentFilters {
   search?: string
   method?: string | 'all'
   chapterId?: string | 'all'
+  city?: string
   /** Tipe invoice yang dibayar. */
   type?: InvoiceType | 'all'
   paidFrom?: string
@@ -407,6 +411,7 @@ export interface ReportFilters {
   periodFrom?: string
   periodTo?: string
   chapterId?: string
+  city?: string
   limit?: number
   offset?: number
 }

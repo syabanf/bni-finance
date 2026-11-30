@@ -2,6 +2,8 @@ import { Search } from 'lucide-react'
 import { DateRangeFilter, Input, Select } from '@/components/ui'
 import { PilihPeriode } from '@/features/periode/PilihPeriode'
 import { usePeriode } from '@/features/periode/usePeriode'
+import { PilihKota } from '@/features/kota/PilihKota'
+import type { useKota } from '@/features/kota/useKota'
 
 export interface RentangTanggal {
   label: string
@@ -12,7 +14,7 @@ export interface RentangTanggal {
 }
 
 /**
- * Pencarian nomor invoice atau nama member, saring chapter, periode renewal,
+ * Pencarian nomor invoice atau nama member, saring kota dan chapter, periode renewal,
  * dan rentang tanggal. Periode dibaca dari usePeriode, jadi pilihannya sama
  * dengan halaman lain.
  */
@@ -22,6 +24,7 @@ export function Saringan({
   chapterId,
   onChapter,
   chapters,
+  kota,
   tanggal,
 }: {
   cari: string
@@ -29,6 +32,7 @@ export function Saringan({
   chapterId: string
   onChapter: (v: string) => void
   chapters: { id: string; displayName: string }[]
+  kota: ReturnType<typeof useKota>
   tanggal: RentangTanggal
 }) {
   return (
@@ -43,11 +47,19 @@ export function Saringan({
           className="pl-9"
         />
       </div>
+      <PilihKota
+        value={kota.kota}
+        daftar={kota.daftar}
+        onChange={(k) => {
+          kota.setKota(k)
+          onChapter('all')
+        }}
+      />
       {/* ST hanya menerima chapternya sendiri dari server, jadi pilihannya
           tidak pernah memuat chapter lain. */}
       <Select value={chapterId} onChange={(e) => onChapter(e.target.value)} aria-label="Chapter" className="w-52">
         <option value="all">Semua Chapter</option>
-        {chapters.map((c) => (
+        {kota.saringChapter(chapters).map((c) => (
           <option key={c.id} value={c.id}>
             {c.displayName}
           </option>

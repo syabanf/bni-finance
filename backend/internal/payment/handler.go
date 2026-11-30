@@ -43,6 +43,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		PaidTo:     httpx.Query(r, "paidTo"),
 		Search:     httpx.Query(r, "q"),
 		ChapterID:  httpx.Query(r, "chapterId"),
+		City:       httpx.Query(r, "city"),
 		Type:       httpx.Query(r, "type"),
 		PeriodFrom: httpx.Query(r, "periodFrom"),
 		PeriodTo:   httpx.Query(r, "periodTo"),

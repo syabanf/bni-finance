@@ -27,6 +27,7 @@ import { dalamRentang } from '@/lib/date'
 import { AksiBukti, BadgeBukti } from './components/AksiBukti'
 import { Saringan } from './components/Saringan'
 import { usePeriode } from '@/features/periode/usePeriode'
+import { useKota } from '@/features/kota/useKota'
 
 const TABS: { value: ProofStatus; label: string }[] = [
   { value: 'pending', label: 'Menunggu verifikasi' },
@@ -55,6 +56,7 @@ export function PaymentProofsPage() {
     [periode.dari, periode.sampai],
   )
   const chapters = useAsync(() => chapterService.list().catch(() => []), [])
+  const kota = useKota(chapters.data)
 
   // Pencarian dan chapter menyaring semua tab, jadi angka di tab ikut berubah.
   const tersaring = useMemo(() => {
@@ -62,10 +64,11 @@ export function PaymentProofsPage() {
     return (daftar.data ?? []).filter(
       (b) =>
         (chapterId === 'all' || b.chapterId === chapterId) &&
+        kota.cocok(b.chapterId) &&
         dalamRentang(b.paidAt, dari, sampai) &&
         (!q || b.invoiceNumber.toLowerCase().includes(q) || (b.memberName ?? '').toLowerCase().includes(q)),
     )
-  }, [daftar.data, cari, chapterId, dari, sampai])
+  }, [daftar.data, cari, chapterId, kota, dari, sampai])
   const jumlah = useMemo(() => {
     const n: Record<ProofStatus, number> = { pending: 0, approved: 0, rejected: 0 }
     for (const b of tersaring) n[b.status]++
@@ -92,6 +95,7 @@ export function PaymentProofsPage() {
           chapterId={chapterId}
           onChapter={setChapterId}
           chapters={chapters.data ?? []}
+          kota={kota}
           tanggal={{ label: 'Tanggal bayar', dari, sampai, onDari: setDari, onSampai: setSampai }}
         />
         {daftar.loading ? (
@@ -109,6 +113,7 @@ export function PaymentProofsPage() {
                 onClick={() => {
                   setCari('')
                   setChapterId('all')
+                  kota.setKota('')
                   setDari('')
                   setSampai('')
                 }}

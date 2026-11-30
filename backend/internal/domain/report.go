@@ -21,6 +21,7 @@ type ReportFilter struct {
 	// ChapterID membatasi laporan ke satu chapter, di dalam lingkup chapter
 	// pemanggil.
 	ChapterID string
+	City      string
 }
 
 // ReportChapterRow adalah satu chapter di laporan, termasuk yang belum punya

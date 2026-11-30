@@ -116,3 +116,9 @@ func KunciChapter(s string) string {
 	}
 	return s
 }
+
+// KlausaKota menyaring baris ke chapter di satu kota (chapters.city_name).
+// kolom adalah kolom chapter_id baris itu, dan %%d diisi nomor argumennya.
+func KlausaKota(kolom string) string {
+	return kolom + " IN (SELECT id FROM chapters WHERE city_name = $%d)"
+}

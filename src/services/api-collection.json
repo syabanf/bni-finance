@@ -520,6 +520,13 @@
           "description": ""
         },
         {
+          "name": "city",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Saring ke chapter di satu kota (city_name chapter). Lingkup chapter ST dan MC tetap berlaku."
+        },
+        {
           "name": "memberId",
           "in": "query",
           "required": false,
@@ -1199,6 +1206,13 @@
           "description": ""
         },
         {
+          "name": "city",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Saring ke chapter di satu kota (city_name chapter). Lingkup chapter ST dan MC tetap berlaku."
+        },
+        {
           "name": "periodFrom",
           "in": "query",
           "required": false,
@@ -1468,6 +1482,13 @@
           "required": false,
           "type": "string",
           "description": "Chapter invoice yang dibayar."
+        },
+        {
+          "name": "city",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Saring ke chapter di satu kota (city_name chapter). Lingkup chapter ST dan MC tetap berlaku."
         },
         {
           "name": "type",
@@ -1804,6 +1825,13 @@
           "required": false,
           "type": "string",
           "description": ""
+        },
+        {
+          "name": "city",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Saring ke chapter di satu kota (city_name chapter). Lingkup chapter ST dan MC tetap berlaku."
         },
         {
           "name": "status",
@@ -3000,6 +3028,13 @@
           "description": "Saring ke satu chapter. ST dan MC tetap dibatasi ke chapternya sendiri."
         },
         {
+          "name": "city",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Saring ke chapter di satu kota (city_name chapter). Lingkup chapter ST dan MC tetap berlaku."
+        },
+        {
           "name": "periodFrom",
           "in": "query",
           "required": false,
@@ -3056,6 +3091,13 @@
           "required": false,
           "type": "string",
           "description": ""
+        },
+        {
+          "name": "city",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Saring ke chapter di satu kota (city_name chapter). Lingkup chapter ST dan MC tetap berlaku."
         }
       ],
       "bodyRequired": false,
@@ -3102,6 +3144,13 @@
           "required": false,
           "type": "string",
           "description": "Saring ke satu chapter. ST dan MC tetap dibatasi ke chapternya sendiri."
+        },
+        {
+          "name": "city",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "description": "Saring ke chapter di satu kota (city_name chapter). Lingkup chapter ST dan MC tetap berlaku."
         },
         {
           "name": "periodFrom",

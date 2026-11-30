@@ -12,7 +12,7 @@ import type {
 } from '@/types'
 import { addDays, daysUntil, todayISO } from '@/lib/date'
 import { getMockAppSetting } from './appSettings'
-import { delay, nextId, nowISO, store } from './store'
+import { delay, diKota, nextId, nowISO, store } from './store'
 
 /** Mark sent invoices past their due date as overdue. Called lazily before reads. */
 function syncOverdueStatus() {
@@ -84,6 +84,7 @@ function saring(semua: InvoiceWithRelations[], filters?: InvoiceFilters) {
   if (filters?.type && filters.type !== 'all') {
     hasil = hasil.filter((i) => i.type === filters.type)
   }
+  if (filters?.city) hasil = hasil.filter((i) => diKota(i.chapterId, filters.city))
   if (filters?.chapterId && filters.chapterId !== 'all') {
     hasil = hasil.filter((i) => i.chapterId === filters.chapterId)
   }

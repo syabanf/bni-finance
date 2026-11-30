@@ -62,6 +62,10 @@ Putaran susulan pada hari yang sama:
 - **Filter laporan.** Laporan punya saringan chapter di samping periode, berlaku untuk
   ketiga tab.
 - **Filter void.** Semua Invoice punya tab **Void**, terpisah dari Dibatalkan.
+- **Filter kota.** Setiap halaman yang punya saringan chapter kini juga punya saringan kota,
+  dari kota chapter: Semua Invoice, Pembayaran, Bukti Bayar, Member, Lama Keanggotaan,
+  Konfirmasi Renewal dan Pengajuan, Perlu Tindakan, serta Laporan. Memilih kota menyempitkan
+  daftar chapter ke chapter di kota itu.
 - **Pilih banyak di Perlu Tindakan.** Invoice overdue bisa dicentang lalu diingatkan, diunduh,
   atau di-void sekaligus.
 - **Lunas memperpanjang keanggotaan.** Pelunasan sudah memajukan jatuh tempo member ke akhir

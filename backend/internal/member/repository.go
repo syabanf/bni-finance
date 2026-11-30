@@ -98,6 +98,9 @@ func klausaMember(ctx context.Context, f domain.MemberFilter, denganStatus bool)
 	if f.ChapterID != "" {
 		add("m.chapter_id = $%d", f.ChapterID)
 	}
+	if f.City != "" {
+		add(domain.KlausaKota("m.chapter_id"), f.City)
+	}
 	// Batas chapter pemanggil, di atas filter apa pun yang ia kirim. Klausa
 	// terpisah, bukan menimpa f.ChapterID — lihat alasannya di invoice.
 	if klausa, arg, pakai := scope.Chapter(ctx).SQL("m.chapter_id", len(args)+1); klausa != "" {

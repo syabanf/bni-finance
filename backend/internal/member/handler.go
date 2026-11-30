@@ -28,6 +28,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	f := domain.MemberFilter{
 		ChapterID:   httpx.Query(r, "chapterId"),
+		City:        httpx.Query(r, "city"),
 		Status:      httpx.Query(r, "status"),
 		Search:      httpx.Query(r, "q"),
 		RenewalFrom: httpx.Query(r, "renewalFrom"),

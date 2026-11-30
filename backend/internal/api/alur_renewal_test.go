@@ -587,3 +587,51 @@ func TestLunasMemperpanjangKeanggotaan(t *testing.T) {
 	bayar("renewal", "2027-01-11", "2028-01-10")
 	cek("active", "2026-01-10", "2028-01-10")
 }
+
+// Saringan kota memilih chapter lewat chapters.city_name di setiap daftar dan
+// laporan yang juga menyaring chapter.
+func TestSaringKota(t *testing.T) {
+	s := newLiveServer(t)
+	buat := func(chapter, kota string) {
+		s.req(t, http.MethodPost, "/api/v1/chapters",
+			`{"id":"`+chapter+`","name":"`+chapter+`","cityName":"`+kota+`"}`, http.StatusCreated)
+		var m domain.Member
+		mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members",
+			`{"chapterId":"`+chapter+`","name":"Anggota `+chapter+`","status":"pending"}`, http.StatusCreated), &m)
+		var inv domain.Invoice
+		mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices",
+			`{"memberId":"`+m.ID+`","chapterId":"`+chapter+`","type":"registration","amount":1000,`+
+				`"dueDate":"2026-07-10","periodStart":"2026-07-15","periodEnd":"2027-07-15"}`, http.StatusCreated), &inv)
+		s.req(t, http.MethodPost, "/api/v1/payments", `{"invoiceId":"`+inv.ID+`","amount":1000}`, http.StatusCreated)
+	}
+	buat("ch-jkt-1", "Jakarta")
+	buat("ch-jkt-2", "Jakarta")
+	buat("ch-bdg", "Bandung")
+
+	jumlah := func(path string) int {
+		t.Helper()
+		var out struct{ Meta struct{ Total int } }
+		mustJSON(t, s.req(t, http.MethodGet, path, "", http.StatusOK), &out)
+		return out.Meta.Total
+	}
+	for _, k := range []struct {
+		kota string
+		mau  int
+	}{{"Jakarta", 2}, {"Bandung", 1}, {"Medan", 0}} {
+		for _, daftar := range []string{"invoices", "payments", "members"} {
+			if n := jumlah("/api/v1/" + daftar + "?city=" + k.kota); n != k.mau {
+				t.Errorf("%s kota %s: dapat %d, mau %d", daftar, k.kota, n, k.mau)
+			}
+		}
+		var lap struct {
+			Count    int
+			Chapters []struct{ ID string }
+		}
+		mustJSON(t, s.req(t, http.MethodGet, "/api/v1/reports/summary?city="+k.kota, "", http.StatusOK), &lap)
+		if lap.Count != k.mau || len(lap.Chapters) != k.mau {
+			t.Errorf("laporan kota %s: %d invoice, %d chapter, mau %d", k.kota, lap.Count, len(lap.Chapters), k.mau)
+		}
+	}
+	s.req(t, http.MethodGet, "/api/v1/payment-proofs?city=Jakarta", "", http.StatusOK)
+	s.req(t, http.MethodGet, "/api/v1/reports/renewal?city=Jakarta", "", http.StatusOK)
+}

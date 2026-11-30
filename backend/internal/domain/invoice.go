@@ -245,9 +245,11 @@ func (in UpdateInvoiceInput) Validate() error {
 
 // InvoiceFilter drives GET /invoices.
 type InvoiceFilter struct {
-	Status     string
-	Type       string
-	ChapterID  string
+	Status    string
+	Type      string
+	ChapterID string
+	// City menyaring ke chapter di satu kota (chapters.city_name).
+	City       string
 	MemberID   string
 	Search     string
 	DueFrom    string

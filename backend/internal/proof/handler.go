@@ -30,6 +30,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		Status:     httpx.Query(r, "status"),
 		InvoiceID:  httpx.Query(r, "invoiceId"),
 		ChapterID:  httpx.Query(r, "chapterId"),
+		City:       httpx.Query(r, "city"),
 		PeriodFrom: httpx.Query(r, "periodFrom"),
 		PeriodTo:   httpx.Query(r, "periodTo"),
 		Limit:      httpx.QueryInt(r, "limit", 50, 1, 200),

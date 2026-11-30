@@ -49,6 +49,7 @@ function paramFilter(f: PaymentFilters | undefined) {
     q: f?.search?.trim() || undefined,
     method: nilai(f?.method),
     chapterId: nilai(f?.chapterId),
+    city: f?.city || undefined,
     type: nilai(f?.type),
     paidFrom: f?.paidFrom || undefined,
     paidTo: f?.paidTo || undefined,

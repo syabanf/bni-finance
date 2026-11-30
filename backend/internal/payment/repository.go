@@ -77,6 +77,9 @@ func klausaPayment(ctx context.Context, f domain.PaymentFilter, denganMetode boo
 	if f.ChapterID != "" {
 		add("invoice_id IN (SELECT id FROM invoices WHERE chapter_id = $%d)", f.ChapterID)
 	}
+	if f.City != "" {
+		add("invoice_id IN (SELECT id FROM invoices WHERE "+domain.KlausaKota("chapter_id")+")", f.City)
+	}
 	if f.PeriodFrom != "" {
 		add("invoice_id IN (SELECT id FROM invoices WHERE period_start >= $%d::date)", f.PeriodFrom)
 	}

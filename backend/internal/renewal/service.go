@@ -29,7 +29,7 @@ type Store interface {
 	NamaPeriode(ctx context.Context, id string) (string, error)
 	Create(ctx context.Context, memberIDs []string, period, requestedBy string, assignedMC *string) (*HasilCreate, error)
 	PenerimaMC(ctx context.Context, chapterIDs []string) ([]PenerimaMC, error)
-	Ringkasan(ctx context.Context, kunci, period, chapterID string) ([]domain.RingkasanRenewal, error)
+	Ringkasan(ctx context.Context, kunci, period, chapterID, city string) ([]domain.RingkasanRenewal, error)
 	Answer(ctx context.Context, id string, in domain.AnswerRenewalInput, answeredBy string) (*domain.RenewalRequest, error)
 	Delete(ctx context.Context, id string) error
 }
@@ -328,12 +328,12 @@ func (s *Service) Jawab(ctx context.Context, id string, in domain.AnswerRenewalI
 // Laporan merangkum konfirmasi renewal per periode (semua periode) dan per
 // chapter (periode terpilih, atau semua bila kosong), dalam lingkup chapter
 // pemanggil.
-func (s *Service) Laporan(ctx context.Context, period, chapterID string) (*domain.LaporanRenewal, error) {
-	perPeriode, err := s.repo.Ringkasan(ctx, "periode", "", chapterID)
+func (s *Service) Laporan(ctx context.Context, period, chapterID, city string) (*domain.LaporanRenewal, error) {
+	perPeriode, err := s.repo.Ringkasan(ctx, "periode", "", chapterID, city)
 	if err != nil {
 		return nil, err
 	}
-	perChapter, err := s.repo.Ringkasan(ctx, "chapter", period, chapterID)
+	perChapter, err := s.repo.Ringkasan(ctx, "chapter", period, chapterID, city)
 	if err != nil {
 		return nil, err
 	}
@@ -379,7 +379,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 }
 
 func (h *Handler) laporan(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.Laporan(r.Context(), httpx.Query(r, "period"), httpx.Query(r, "chapterId"))
+	out, err := h.svc.Laporan(r.Context(), httpx.Query(r, "period"), httpx.Query(r, "chapterId"), httpx.Query(r, "city"))
 	if err != nil {
 		httpx.Fail(w, err)
 		return

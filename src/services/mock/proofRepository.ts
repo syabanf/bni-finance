@@ -2,7 +2,7 @@ import type { ProofRepository } from '@/services/types'
 import type { PaymentProof } from '@/types'
 import { mockAuthRepository } from './authRepository'
 import { mockInvoiceRepository } from './invoiceRepository'
-import { delay, nextId, nowISO, store } from './store'
+import { delay, diKota, nextId, nowISO, store } from './store'
 
 /**
  * Bukti bayar versi contoh, dengan aturan yang sama dengan backend: satu bukti
@@ -44,6 +44,7 @@ export const mockProofRepository: ProofRepository = {
       .filter((p) => !params?.status || p.status === params.status)
       .filter((p) => !params?.invoiceId || p.invoiceId === params.invoiceId)
       .filter((p) => !params?.chapterId || p.chapterId === params.chapterId)
+      .filter((p) => diKota(p.chapterId, params?.city))
       .filter((p) => {
         const mulai = store.invoices.find((i) => i.id === p.invoiceId)?.periodStart ?? ''
         return (!params?.periodFrom || mulai >= params.periodFrom) && (!params?.periodTo || mulai <= params.periodTo)

@@ -34,6 +34,8 @@ import { KonfirmasiPembayaranCard } from './components/KonfirmasiPembayaranCard'
 import { LaporanOperasional } from './components/LaporanOperasional'
 import { LaporanRenewal } from './components/LaporanRenewal'
 import { PilihPeriode } from '@/features/periode/PilihPeriode'
+import { useKota } from '@/features/kota/useKota'
+import { PilihKota } from '@/features/kota/PilihKota'
 import { usePeriode } from '@/features/periode/usePeriode'
 import { INVOICE_STATUS_LABEL } from '@/lib/status'
 import { usePaginasi } from '@/hooks/usePaginasi'
@@ -107,18 +109,21 @@ export function ReportPage() {
   const periode = usePeriode()
   const chapterId = params.get('chapter') ?? ''
   const chapters = useAsync(() => chapterService.list().catch(() => []), [])
+  const kota = useKota(chapters.data)
   // Tab dan chapter tersimpan di alamat, jadi tautan membuka laporan yang sama.
-  const ubahParam = (kunci: string, nilai: string) =>
+  const ubahParam = (ubah: Record<string, string>) =>
     setParams(
       (lama) => {
         const p = new URLSearchParams(lama)
-        if (nilai) p.set(kunci, nilai)
-        else p.delete(kunci)
+        for (const [kunci, nilai] of Object.entries(ubah)) {
+          if (nilai) p.set(kunci, nilai)
+          else p.delete(kunci)
+        }
         return p
       },
       { replace: true },
     )
-  const pilihTab = (t: Tab) => ubahParam('tab', t === 'keuangan' ? '' : t)
+  const pilihTab = (t: Tab) => ubahParam({ tab: t === 'keuangan' ? '' : t })
 
   return (
     <div>
@@ -128,15 +133,23 @@ export function ReportPage() {
         <div className="flex flex-wrap items-center gap-3 px-4 py-3">
           <span className="text-[13px] font-medium text-ink-600">Saring</span>
           <PilihPeriode value={periode.id ?? ''} daftar={periode.daftar} onChange={periode.pilih} />
+          <PilihKota
+            value={kota.kota}
+            daftar={kota.daftar}
+            onChange={(k) => {
+              kota.setKota(k)
+              ubahParam({ kota: k, chapter: '' })
+            }}
+          />
           {(chapters.data?.length ?? 0) > 1 && (
             <Select
               value={chapterId}
-              onChange={(e) => ubahParam('chapter', e.target.value)}
+              onChange={(e) => ubahParam({ chapter: e.target.value })}
               className="w-full sm:w-56"
               aria-label="Chapter"
             >
               <option value="">Semua chapter</option>
-              {(chapters.data ?? []).map((c) => (
+              {kota.saringChapter(chapters.data ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.displayName}
                 </option>
@@ -151,17 +164,17 @@ export function ReportPage() {
         </div>
       </Card>
       {tab === 'renewal' ? (
-        <LaporanRenewal chapterId={chapterId} />
+        <LaporanRenewal chapterId={chapterId} city={kota.kota} />
       ) : tab === 'operasional' ? (
-        <LaporanOperasional chapterId={chapterId} />
+        <LaporanOperasional chapterId={chapterId} city={kota.kota} />
       ) : (
-        <LaporanKeuangan chapterId={chapterId} />
+        <LaporanKeuangan chapterId={chapterId} city={kota.kota} />
       )}
     </div>
   )
 }
 
-function LaporanKeuangan({ chapterId }: { chapterId: string }) {
+function LaporanKeuangan({ chapterId, city }: { chapterId: string; city: string }) {
   const navigate = useNavigate()
   const periode = usePeriode()
   const { toast } = useToast()
@@ -182,8 +195,9 @@ function LaporanKeuangan({ chapterId }: { chapterId: string }) {
       periodFrom: periode.dari,
       periodTo: periode.sampai,
       chapterId,
+      city,
     }),
-    [range.from, range.to, tipe, periode.dari, periode.sampai, chapterId],
+    [range.from, range.to, tipe, periode.dari, periode.sampai, chapterId, city],
   )
 
   // Seluruh angka dihitung server dari view v_laporan_invoice dan

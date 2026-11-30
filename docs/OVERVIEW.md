@@ -500,6 +500,11 @@ Pengingat & Denda, dan Master Data (periode renewal dan bidang usaha).
 | `invoice_atas_nama_bawaan` | `personal`, `company` | `personal` |
 | `void_hapus_paperid` | `true`, `false` | `true` |
 
+Saringan kota memakai `chapters.city_name`. Server menerima `?city=` di `/invoices`,
+`/payments`, `/members`, `/payment-proofs`, `/reports/summary`, `/reports/detail`, dan
+`/reports/renewal`, lewat `domain.KlausaKota`. Di browser, `src/features/kota/useKota` menyusun
+daftar kota dari chapter yang terlihat pengguna dan menyempitkan saringan chapter.
+
 Saringan periode renewal ada di Dashboard, Laporan, Semua Invoice, Pembayaran, Bukti Bayar,
 Pengajuan BNI Global, Member, Lama Keanggotaan, dan Konfirmasi Renewal. Komponennya di
 `src/features/periode/`, dan `usePeriode` menyimpan pilihannya di `?periode=` serta

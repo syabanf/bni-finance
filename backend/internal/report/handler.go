@@ -26,6 +26,7 @@ func filter(r *http.Request) domain.ReportFilter {
 		PeriodFrom: httpx.Query(r, "periodFrom"),
 		PeriodTo:   httpx.Query(r, "periodTo"),
 		ChapterID:  httpx.Query(r, "chapterId"),
+		City:       httpx.Query(r, "city"),
 	}
 }
 

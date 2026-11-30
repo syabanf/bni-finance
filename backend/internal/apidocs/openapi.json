@@ -810,6 +810,9 @@
             }
           },
           {
+            "$ref": "#/components/parameters/Kota"
+          },
+          {
             "name": "memberId",
             "in": "query",
             "schema": {
@@ -1329,6 +1332,9 @@
             }
           },
           {
+            "$ref": "#/components/parameters/Kota"
+          },
+          {
             "name": "type",
             "in": "query",
             "description": "Tipe invoice yang dibayar.",
@@ -1563,6 +1569,9 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/Kota"
           },
           {
             "name": "status",
@@ -2397,6 +2406,9 @@
             "$ref": "#/components/parameters/LaporanChapter"
           },
           {
+            "$ref": "#/components/parameters/Kota"
+          },
+          {
             "$ref": "#/components/parameters/MasaDari"
           },
           {
@@ -2435,6 +2447,9 @@
           },
           {
             "$ref": "#/components/parameters/LaporanChapter"
+          },
+          {
+            "$ref": "#/components/parameters/Kota"
           },
           {
             "$ref": "#/components/parameters/MasaDari"
@@ -4528,6 +4543,9 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/Kota"
           }
         ],
         "responses": {
@@ -4592,6 +4610,9 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/Kota"
           },
           {
             "$ref": "#/components/parameters/MasaDari"
@@ -5723,6 +5744,14 @@
             "registration",
             "renewal"
           ]
+        }
+      },
+      "Kota": {
+        "name": "city",
+        "in": "query",
+        "description": "Saring ke chapter di satu kota (`city_name` chapter). Lingkup chapter ST dan MC tetap berlaku.",
+        "schema": {
+          "type": "string"
         }
       },
       "LaporanChapter": {

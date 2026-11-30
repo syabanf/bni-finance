@@ -21,7 +21,7 @@ const UMUR = [
  * tahap alur renewal, dalam periode yang dipilih. Setiap angka membuka daftar
  * yang menghasilkannya.
  */
-export function LaporanOperasional({ chapterId }: { chapterId: string }) {
+export function LaporanOperasional({ chapterId, city }: { chapterId: string; city: string }) {
   const navigate = useNavigate()
   const bolehPengajuan = useCan('invoice:manage')
   const periode = usePeriode()
@@ -29,9 +29,10 @@ export function LaporanOperasional({ chapterId }: { chapterId: string }) {
     periodFrom: periode.dari || undefined,
     periodTo: periode.sampai || undefined,
     chapterId: chapterId || undefined,
+    city: city || undefined,
   }
   // Tautan membawa saringan yang sama ke halaman daftarnya.
-  const q = [periode.id && `periode=${periode.id}`, chapterId && `chapter=${chapterId}`].filter(Boolean).join('&')
+  const q = [periode.id && `periode=${periode.id}`, chapterId && `chapter=${chapterId}`, city && `kota=${encodeURIComponent(city)}`].filter(Boolean).join('&')
 
   const data = useAsync(async () => {
     const [ringkas, bukti, belum, sudah, ...umur] = await Promise.all([
@@ -42,7 +43,7 @@ export function LaporanOperasional({ chapterId }: { chapterId: string }) {
       ...UMUR.map((u) => invoiceService.listPaged({ ...masa, aging: u.aging, limit: 1, summary: true })),
     ])
     return { ringkas, bukti, belum, sudah, umur }
-  }, [periode.dari, periode.sampai, chapterId, bolehPengajuan])
+  }, [periode.dari, periode.sampai, chapterId, city, bolehPengajuan])
 
   if (data.loading && !data.data) return <LoadingState />
   if (data.error) return <ErrorState message={data.error} onRetry={data.reload} />

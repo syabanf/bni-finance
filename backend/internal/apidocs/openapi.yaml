@@ -531,6 +531,7 @@ paths:
         - name: chapterId
           in: query
           schema: { type: string }
+        - $ref: "#/components/parameters/Kota"
         - name: memberId
           in: query
           schema: { type: string }
@@ -839,6 +840,7 @@ paths:
           in: query
           description: Chapter invoice yang dibayar.
           schema: { type: string }
+        - $ref: "#/components/parameters/Kota"
         - name: type
           in: query
           description: Tipe invoice yang dibayar.
@@ -965,6 +967,7 @@ paths:
         - name: chapterId
           in: query
           schema: { type: string }
+        - $ref: "#/components/parameters/Kota"
         - name: status
           in: query
           schema: { $ref: "#/components/schemas/MemberStatus" }
@@ -1430,6 +1433,7 @@ paths:
         - $ref: "#/components/parameters/LaporanTo"
         - $ref: "#/components/parameters/LaporanType"
         - $ref: "#/components/parameters/LaporanChapter"
+        - $ref: "#/components/parameters/Kota"
         - $ref: "#/components/parameters/MasaDari"
         - $ref: "#/components/parameters/MasaSampai"
       responses:
@@ -1452,6 +1456,7 @@ paths:
         - $ref: "#/components/parameters/LaporanTo"
         - $ref: "#/components/parameters/LaporanType"
         - $ref: "#/components/parameters/LaporanChapter"
+        - $ref: "#/components/parameters/Kota"
         - $ref: "#/components/parameters/MasaDari"
         - $ref: "#/components/parameters/MasaSampai"
         - $ref: "#/components/parameters/Limit"
@@ -2736,6 +2741,7 @@ paths:
       parameters:
         - { name: period, in: query, schema: { type: string }, description: Id periode di /renewal-periods }
         - { name: chapterId, in: query, schema: { type: string } }
+        - $ref: "#/components/parameters/Kota"
       responses:
         "200":
           description: Ringkasan
@@ -2759,6 +2765,7 @@ paths:
           schema: { type: string, enum: [pending, approved, rejected] }
         - { name: invoiceId, in: query, schema: { type: string, format: uuid } }
         - { name: chapterId, in: query, schema: { type: string } }
+        - $ref: "#/components/parameters/Kota"
         - $ref: "#/components/parameters/MasaDari"
         - $ref: "#/components/parameters/MasaSampai"
         - { name: limit, in: query, schema: { type: integer, default: 50, maximum: 200 } }
@@ -3504,6 +3511,11 @@ components:
       in: query
       description: Saring ke satu tipe invoice. Pembayaran ikut tersaring lewat tipe invoicenya.
       schema: { type: string, enum: [registration, renewal] }
+    Kota:
+      name: city
+      in: query
+      description: Saring ke chapter di satu kota (`city_name` chapter). Lingkup chapter ST dan MC tetap berlaku.
+      schema: { type: string }
     LaporanChapter:
       name: chapterId
       in: query

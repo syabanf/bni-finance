@@ -80,6 +80,7 @@ type PaymentFilter struct {
 	// ChapterID dan Type menyaring lewat invoice induknya: payments tidak
 	// menyimpan chapter maupun tipe sendiri.
 	ChapterID string
+	City      string
 	Type      string
 	// PeriodFrom dan PeriodTo menyaring menurut awal masa keanggotaan invoice
 	// induknya, untuk saringan periode renewal.

@@ -53,6 +53,13 @@ func saringan(ctx context.Context, f domain.ReportFilter) (invoice, bayar, chapt
 		pay = append(pay, "chapter_id = @pilihan")
 		ch = append(ch, "c.id = @pilihan")
 	}
+	if f.City != "" {
+		args["kota"] = f.City
+		kota := "chapter_id IN (SELECT id FROM chapters WHERE city_name = @kota)"
+		inv = append(inv, kota)
+		pay = append(pay, kota)
+		ch = append(ch, "c.city_name = @kota")
+	}
 	if f.From != "" {
 		args["dari"] = f.From
 		inv = append(inv, "created_at >= @dari::date")

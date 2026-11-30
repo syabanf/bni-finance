@@ -49,6 +49,8 @@ import { bolehDitagih, type StatusRenewal } from '@/lib/status'
 import { muatStatusRenewal } from '@/features/renewal/statusRenewal'
 import { usePaginasi } from '@/hooks/usePaginasi'
 import { useTampilan, type Tampilan } from '@/hooks/useTampilan'
+import { useKota } from '@/features/kota/useKota'
+import { PilihKota } from '@/features/kota/PilihKota'
 
 /** Tiga daftar berbagi satu halaman, jadi tiap daftar dipotong lebih pendek. */
 const PER_SEKSI = 10
@@ -892,6 +894,7 @@ export function UrgentPage() {
 
   const { data: fees } = useAsync<FeeSettings>(() => settingsService.getFees())
   const { data: chapters } = useAsync<Chapter[]>(() => chapterService.list())
+  const kota = useKota(chapters)
 
   const q = search.trim().toLowerCase()
 
@@ -900,29 +903,32 @@ export function UrgentPage() {
       overdue?.filter(
         (i) =>
           (chapterId === 'all' || i.chapterId === chapterId) &&
+          kota.cocok(i.chapterId) &&
           (!q ||
             i.number.toLowerCase().includes(q) ||
             (i.member?.name ?? '').toLowerCase().includes(q)),
       ) ?? null,
-    [overdue, chapterId, q],
+    [overdue, chapterId, kota, q],
   )
   const filteredRenewal = useMemo(
     () =>
       renewalDue?.filter(
         (m) =>
           (chapterId === 'all' || m.chapterId === chapterId) &&
+          kota.cocok(m.chapterId) &&
           (!q || m.name.toLowerCase().includes(q) || (m.email ?? '').toLowerCase().includes(q)),
       ) ?? null,
-    [renewalDue, chapterId, q],
+    [renewalDue, chapterId, kota, q],
   )
   const filteredEligible = useMemo(
     () =>
       eligible?.filter(
         (m) =>
           (chapterId === 'all' || m.chapterId === chapterId) &&
+          kota.cocok(m.chapterId) &&
           (!q || m.name.toLowerCase().includes(q) || (m.email ?? '').toLowerCase().includes(q)),
       ) ?? null,
-    [eligible, chapterId, q],
+    [eligible, chapterId, kota, q],
   )
 
   const totalUrgent =
@@ -935,7 +941,7 @@ export function UrgentPage() {
   const exportHandlers = makeExportHandlers({
     filename: 'perlu-tindakan',
     title: 'Perlu Tindakan',
-    subtitle: `Chapter: ${chapterId === 'all' ? 'Semua' : (chapters?.find((c) => c.id === chapterId)?.displayName ?? chapterId)}`,
+    subtitle: `${kota.kota ? `Kota: ${kota.kota} · ` : ''}Chapter: ${chapterId === 'all' ? 'Semua' : (chapters?.find((c) => c.id === chapterId)?.displayName ?? chapterId)}`,
     meta: [`${totalUrgent} item`, `Dibuat ${formatDateTime(new Date())}`],
     columns: [
       { label: 'Jenis' },
@@ -977,12 +983,20 @@ export function UrgentPage() {
         description="Tagihan overdue, renewal jatuh tempo, dan pendaftaran yang belum diproses."
         action={
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <PilihKota
+              value={kota.kota}
+              daftar={kota.daftar}
+              onChange={(k) => {
+                kota.setKota(k)
+                setChapterId('all')
+              }}
+            />
             <Select
               value={chapterId}
               onChange={(e) => setChapterId(e.target.value)}
               className="w-full sm:w-44" aria-label="Filter chapter">
               <option value="all">Semua Chapter</option>
-              {chapters?.map((c) => (
+              {kota.saringChapter(chapters ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.displayName}
                 </option>

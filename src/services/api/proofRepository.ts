@@ -18,6 +18,7 @@ export const apiProofRepository: ProofRepository = {
           status: params?.status,
           invoiceId: params?.invoiceId,
           chapterId: params?.chapterId || undefined,
+          city: params?.city || undefined,
           periodFrom: params?.periodFrom || undefined,
           periodTo: params?.periodTo || undefined,
           limit: 200,

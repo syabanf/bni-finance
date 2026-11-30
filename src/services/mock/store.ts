@@ -56,3 +56,9 @@ export function delay<T>(value: T, ms = 280): Promise<T> {
 export function nowISO(): string {
   return new Date().toISOString()
 }
+
+/** Cermin domain.KlausaKota: chapter itu ada di kota yang diminta. Kota kosong lolos semua. */
+export function diKota(chapterId: string | null | undefined, kota: string | undefined): boolean {
+  if (!kota) return true
+  return store.chapters.some((c) => c.id === chapterId && c.cityName?.trim() === kota)
+}

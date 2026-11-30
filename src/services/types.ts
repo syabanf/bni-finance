@@ -169,7 +169,7 @@ export interface RenewalRepository {
   /** Batalkan permintaan yang belum dijawab (admin, ST). */
   cancel(id: string): Promise<void>
   /** Ringkasan per periode dan per chapter (periode terpilih), dalam lingkup chapter pengguna. */
-  report(params?: { period?: string; chapterId?: string }): Promise<LaporanRenewal>
+  report(params?: { period?: string; chapterId?: string; city?: string }): Promise<LaporanRenewal>
 }
 
 export interface HasilMassal {
@@ -202,6 +202,7 @@ export interface ProofRepository {
     status?: ProofStatus
     invoiceId?: string
     chapterId?: string
+    city?: string
     periodFrom?: string
     periodTo?: string
   }): Promise<PaymentProof[]>

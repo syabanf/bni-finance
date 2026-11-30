@@ -136,6 +136,9 @@ func klausaFilter(ctx context.Context, f domain.InvoiceFilter) (string, []any) {
 	if f.ChapterID != "" {
 		add("chapter_id = $%d", f.ChapterID)
 	}
+	if f.City != "" {
+		add(domain.KlausaKota("chapter_id"), f.City)
+	}
 	// Batas chapter pemanggil, DI ATAS filter apa pun yang ia kirim.
 	//
 	// Ditambahkan sebagai klausa terpisah, bukan dengan menimpa f.ChapterID:

@@ -51,7 +51,7 @@ const KOLOM_ST: Kolom[] = [
   { label: 'Nominal belum', ambil: (r) => r.unpaidAmount, uang: true },
 ]
 
-export function LaporanRenewal({ chapterId }: { chapterId: string }) {
+export function LaporanRenewal({ chapterId, city }: { chapterId: string; city: string }) {
   const { user } = useAuth()
   const kolom = useMemo(
     () => (user?.role === 'mc' ? KOLOM_MC : user?.role === 'st' ? KOLOM_ST : [...KOLOM_MC, ...KOLOM_ST]),
@@ -59,7 +59,10 @@ export function LaporanRenewal({ chapterId }: { chapterId: string }) {
   )
   // Periode yang sama dengan saringan di atas halaman Laporan.
   const { id: period, terpilih } = usePeriode()
-  const laporan = useAsync(() => renewalService.report({ period: period ?? '', chapterId }), [period, chapterId])
+  const laporan = useAsync(
+    () => renewalService.report({ period: period ?? '', chapterId, city }),
+    [period, chapterId, city],
+  )
 
   const unduh = () => {
     if (!laporan.data) return
