@@ -92,6 +92,11 @@ Putaran susulan pada hari yang sama:
   untuk Grow dan Rise, dengan email alias `@bnisystem.id` dan kata sandi bawaan yang ditetapkan
   klien (hanya hash-nya di repo). Dijalankan di produksi setelah impor; akun ST dan MC dilewati
   bila chapternya belum ada. Pemilik akun perlu mengganti kata sandinya setelah masuk pertama.
+- **Invoice dirinci secara bawaan.** Rincian per komponen (lembar Bu Noni) kini menyala secara
+  bawaan: invoice ke Paper.id memuat Membership Fee, VAT 11%, dan untuk pendaftaran juga
+  Registration Fee serta Online Training. Atas keputusan klien, harga mengikuti komponen: renewal
+  $720,20 dan pendaftaran $920 + Rp 500.000. Backend menyalakannya sekali saat menyala
+  (`settings.AktifkanRincianSekali`); admin tetap bisa mematikannya di Pengaturan → Biaya.
 - **Panduan per peran.** Halaman Panduan dibagi Admin, MC, dan ST, mencakup semua fitur. Tombol
   **Tunjukkan di aplikasi** membuka halamannya dan menunjuk tombol yang dimaksud langkah demi langkah.
 - **Pilih banyak di Perlu Tindakan.** Invoice overdue bisa dicentang lalu diingatkan, diunduh,
@@ -183,8 +188,7 @@ invoice menampilkan pilihannya, dan pengingat memakai nama yang sama.
 Lembar Bu Noni sama dengan rincian biaya yang masuk lewat F-07. Komponen pendaftaran terdiri
 dari Registration Fee $180, Membership Fee $648,83, VAT 11% (= $91,17), dan Online Training
 Investment Bundling Rp 500.000. Komponen renewal terdiri dari Membership Fee $648,83 dan
-VAT 11% (= $71,37). Admin perlu mencentang **Pakai rincian** di **Pengaturan → Biaya
-Keanggotaan**, karena bawaannya mati.
+VAT 11% (= $71,37). Sejak 1 Desember 2026 rincian ini menyala secara bawaan; lihat butir "Invoice dirinci secara bawaan".
 
 ---
 

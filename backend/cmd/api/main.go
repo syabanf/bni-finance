@@ -180,6 +180,11 @@ func run(log *slog.Logger) error {
 	}
 
 	settingsSvc := settings.NewService(settings.NewRepository(pool)).PakaiCache(rdb)
+	if dinyalakan, err := settingsSvc.AktifkanRincianSekali(ctx); err != nil {
+		log.Error("rincian biaya bawaan tidak bisa dinyalakan", "error", err)
+	} else if dinyalakan {
+		log.Info("rincian biaya per komponen dinyalakan sekali; harga kini mengikuti komponen")
+	}
 	chapterSvc := chapter.NewService(chapter.NewRepository(pool)).PakaiCache(rdb)
 	dashboardSvc := dashboard.NewService(dashboard.NewRepository(pool)).PakaiCache(rdb)
 	// Invoice dan pembayaran mengubah dua angka tersimpan sekaligus: ringkasan
