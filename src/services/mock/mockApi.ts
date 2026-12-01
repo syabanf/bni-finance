@@ -244,7 +244,7 @@ export async function mockApiFetch(
         integration: 'paper_id',
         direction: 'outbound',
         method: 'POST',
-        url: 'https://open-api.stag-v2.paper.id/api/v1/store-invoice',
+        url: 'https://open-api.paper.id/api/v1/store-invoice',
         status: 201,
         durationMs: 812,
         success: true,
@@ -308,7 +308,7 @@ export async function mockApiFetch(
         integration: 'paper_id',
         direction: 'outbound',
         method: 'POST',
-        url: 'https://open-api.stag-v2.paper.id/api/v1/store-invoice',
+        url: 'https://open-api.paper.id/api/v1/store-invoice',
         status: 201,
         durationMs: 774,
         success: true,
@@ -658,7 +658,7 @@ export async function mockApiFetch(
     if (seg[1] === 'status' && m === 'GET') {
       return ok({
         configured: false,
-        baseUrl: 'https://open-api.stag-v2.paper.id',
+        baseUrl: 'https://open-api.paper.id',
         callbackConfigured: false,
       })
     }
@@ -672,7 +672,7 @@ export async function mockApiFetch(
       return ok({
         dryRun: b.dryRun !== false,
         method: 'POST',
-        url: 'https://open-api.stag-v2.paper.id/api/v1/store-invoice',
+        url: 'https://open-api.paper.id/api/v1/store-invoice',
         request: {
           invoice_date: dd(now),
           due_date: dd(due),

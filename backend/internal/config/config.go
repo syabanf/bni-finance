@@ -130,7 +130,7 @@ func Load() (Config, error) {
 		BNIVMURL:   envOr("BNI_VM_URL", "https://www.bni-vh.com/api/external/v1"),
 		BNIVMToken: strings.TrimSpace(os.Getenv("BNI_VM_TOKEN")),
 
-		PaperIDBaseURL:      envOr("PAPER_ID_BASE_URL", "https://open-api.stag-v2.paper.id"),
+		PaperIDBaseURL:      envOr("PAPER_ID_BASE_URL", "https://open-api.paper.id"),
 		PaperIDClientID:     strings.TrimSpace(os.Getenv("PAPER_ID_CLIENT_ID")),
 		PaperIDClientSecret: strings.TrimSpace(os.Getenv("PAPER_ID_CLIENT_SECRET")),
 		PaperIDCallbackOpen: boolOr("PAPER_ID_CALLBACK_OPEN", false),

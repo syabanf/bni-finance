@@ -10,25 +10,6 @@
       ],
       "port": 5173,
       "autoPort": true
-    },
-    {
-      "name": "bni-api-paperid-prod",
-      "runtimeExecutable": "bash",
-      "runtimeArgs": [
-        "-c",
-        "HANYA_API=1 ./scripts/lokal-paperid-prod.sh"
-      ],
-      "port": 8124,
-      "url": "http://localhost:8124/healthz"
-    },
-    {
-      "name": "bni-web-paperid-prod",
-      "runtimeExecutable": "bash",
-      "runtimeArgs": [
-        "-c",
-        "VITE_API_URL=http://localhost:8124 npx vite --port 5174 --strictPort"
-      ],
-      "port": 5174
     }
   ]
 }

@@ -46,7 +46,7 @@ export ALLOWED_ORIGINS=http://localhost:5174
 export AUTH_QUICK_LOGIN=${AUTH_QUICK_LOGIN:-admin@bnisystem.id,mc.grow@bnisystem.id,st.grow@bnisystem.id,mc.rise@bnisystem.id,st.rise@bnisystem.id}
 export RESEND_API_KEY= MAIL_FROM= BNI_VM_TOKEN= REDIS_URL=
 
-# HANYA_API=1 menjalankan backend saja (dipakai konfigurasi .claude/launch.json).
+# HANYA_API=1 menjalankan backend saja.
 if [ "${HANYA_API:-}" = 1 ]; then cd backend && exec go run ./cmd/api; fi
 
 (cd backend && go run ./cmd/api) &
