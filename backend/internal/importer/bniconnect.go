@@ -72,8 +72,22 @@ func deteksiBNIConnect(rows []sheetRow) (laporanBNI, bool) {
 			return laporanLength, true
 		}
 	}
+	// Roster tanpa baris judul kolom dikenali dari judul laporannya.
+	for _, r := range rows {
+		for _, sel := range r {
+			if strings.Contains(normalJudul(sel), "chapterrosterreport") {
+				return laporanRoster, true
+			}
+		}
+	}
 	return "", false
 }
+
+// kolomRosterTanpaJudul dipakai untuk Roster yang tidak memuat baris judul
+// kolom (ekspor BNI Connect Desember 2026): datanya langsung mengikuti baris
+// parameter "Chapter:", dengan urutan nama, klasifikasi, perusahaan, telepon,
+// lalu angka statistik.
+var kolomRosterTanpaJudul = map[string]int{"membername": 0, "classification": 1, "companyname": 2, "phone": 3}
 
 // adalahJudulBNI melaporkan baris ini judul tabel, dan mengembalikan petanya.
 func adalahJudulBNI(r sheetRow) (map[string]int, bool) {
@@ -137,12 +151,22 @@ func bidangBNI(klasifikasi string) string {
 func bacaBNIConnect(rows []sheetRow, jenis laporanBNI) []barisBNI {
 	var out []barisBNI
 	var kolom map[string]int
+	posisi := false
 	for i, r := range rows {
 		if k, ok := adalahJudulBNI(r); ok {
-			kolom = k
+			kolom, posisi = k, false
+			continue
+		}
+		if jenis == laporanRoster && kolom == nil && len(r) > 0 && normalJudul(r[0]) == "chapter" {
+			kolom, posisi = kolomRosterTanpaJudul, true
 			continue
 		}
 		if kolom == nil {
+			continue
+		}
+		// Tanpa judul kolom, hanya baris selengkap data yang dibaca, bukan
+		// baris parameter lain seperti "Report Date:".
+		if posisi && (len(r) < 4 || strings.HasSuffix(strings.TrimSpace(r[0]), ":")) {
 			continue
 		}
 		nama := selBNI(r, kolom, "membername")

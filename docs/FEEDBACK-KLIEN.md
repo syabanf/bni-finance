@@ -71,6 +71,12 @@ Putaran susulan pada hari yang sama:
   Dues. Admin mencentang lalu menandai **sudah diajukan**; sistem hanya mencatat tanggal dan
   pengajunya. Tanda itu gugur sendiri saat renewal lunas memajukan jatuh tempo. Pengajuan per
   invoice ke BNI Global tidak lagi ada di tampilan.
+- **Seed Grow dan Rise.** Laporan BNI Connect chapter Grow dan Rise (1 Desember 2026) diimpor
+  lewat Impor Data ke basis data lokal; berkas aslinya disimpan di `.trial-bnic/` dan tidak
+  di-commit. Seed publik `db/seeds/2026-12-01-grow-rise.sql` dan Data Contoh memakai jumlah,
+  industri, dan jatuh tempo yang sama dengan nama dan kontak fiktif. Impor ini juga menemukan
+  bahwa Chapter Roster Report versi Desember tidak lagi memuat baris judul kolom; importer kini
+  mengenalinya dari judul laporan dan membaca kolomnya menurut posisi.
 - **Panduan per peran.** Halaman Panduan dibagi Admin, MC, dan ST, mencakup semua fitur. Tombol
   **Tunjukkan di aplikasi** membuka halamannya dan menunjuk tombol yang dimaksud langkah demi langkah.
 - **Pilih banyak di Perlu Tindakan.** Invoice overdue bisa dicentang lalu diingatkan, diunduh,
