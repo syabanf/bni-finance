@@ -43,6 +43,9 @@ export const seedChapters: Chapter[] = [
   { id: 'ch-kartika', name: 'Kartika', displayName: 'Business Network International Kartika', areaName: 'Semarang Tengah', cityName: 'Semarang', syncedAt: SYNCED_AT },
   { id: 'ch-rinjani', name: 'Rinjani', displayName: 'Business Network International Rinjani', areaName: 'Mataram Barat', cityName: 'Mataram', syncedAt: SYNCED_AT },
   { id: 'ch-khatulistiwa', name: 'Khatulistiwa', displayName: 'Business Network International Khatulistiwa', areaName: 'Pontianak Kota', cityName: 'Pontianak', syncedAt: SYNCED_AT },
+  // Seed 2026-12-01 — struktur laporan BNI Connect Grow dan Rise, nama fiktif.
+  { id: 'ch-grow', name: 'Grow', displayName: 'Business Network International Grow', areaName: 'Jakarta Barat', cityName: 'Jakarta', syncedAt: SYNCED_AT },
+  { id: 'ch-rise', name: 'Rise', displayName: 'Business Network International Rise', areaName: 'Bandung', cityName: 'Bandung', syncedAt: SYNCED_AT },
 ]
 
 // ---------------------------------------------------------------------------
@@ -147,6 +150,20 @@ const memberSeeds: MemberSeed[] = [
   { name: 'Nadia Prameswari', chapterId: 'ch-garuda', joined: '2026-09-04', status: 'visitor', history: [] },
   { name: 'Reza Firmansyah', chapterId: 'ch-nusantara', joined: '2026-08-21', status: 'visitor', history: [] },
   { name: 'Clara Simanjuntak', chapterId: 'ch-bhinneka', joined: '2026-09-08', status: 'visitor', history: [] },
+
+  // --- Seed 2026-12-01: Grow dan Rise --------------------------------------
+  // Cerminan db/seeds/2026-12-01-grow-rise.sql: jumlah, status, dan jatuh tempo
+  // dari laporan BNI Connect, nama fiktif. Jatuh tempo = bergabung + 1 tahun.
+  { name: 'Arief Gunadi', chapterId: 'ch-grow', joined: '2026-02-01', history: [] },
+  { name: 'Clarissa Tan', chapterId: 'ch-grow', joined: '2026-02-01', history: [] },
+  { name: 'Hanum Safitri', chapterId: 'ch-grow', joined: '2026-02-01', history: [] },
+  { name: 'Bima Oktavian', chapterId: 'ch-grow', joined: '2026-02-01', history: [] },
+  { name: 'Galih Ramadhan', chapterId: 'ch-grow', joined: '2026-12-01', history: [] },
+  { name: 'Indira Kusnadi', chapterId: 'ch-rise', joined: '2025-12-01', history: [] },
+  { name: 'Teguh Santika', chapterId: 'ch-rise', joined: '2026-03-01', history: [] },
+  { name: 'Wulan Pertiwi', chapterId: 'ch-rise', joined: '2026-04-01', history: [] },
+  { name: 'Fikri Hamdani', chapterId: 'ch-rise', joined: '2026-05-01', history: [] },
+  { name: 'Sekar Ayuningtyas', chapterId: 'ch-rise', joined: '2026-05-01', history: [] },
 ]
 
 // ---------------------------------------------------------------------------

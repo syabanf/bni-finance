@@ -124,6 +124,37 @@ func TestBNIConnectRosterTidakMengubahStatus(t *testing.T) {
 	}
 }
 
+// LAPORAN ROSTER TANPA JUDUL KOLOM (ekspor Desember 2026): dikenali dari judul
+// laporan, kolomnya dibaca menurut posisi setelah baris "Chapter:".
+func TestBNIConnectRosterTanpaJudulKolom(t *testing.T) {
+	doc := sml(
+		baris(sel(0, "Chapter ► Chapter Roster Report"), sel(0, "")),
+		baris(sel(0, "Run At"), sel(0, "Country"), sel(0, "Region"), sel(0, "Chapter")),
+		baris(sel(0, "2026-12-01T08:24:38.000"), sel(0, "Indonesia"), sel(0, "Bandung"), sel(0, "Rise")),
+		baris(sel(0, "Parameters")),
+		baris(sel(0, "Chapter:"), sel(0, "Rise")),
+		baris(sel(0, "Budi Santoso"), sel(0, "IT Consultants"), sel(0, "Santoso Digital"), sel(0, "+628111"), sel(0, "13"), sel(0, "22")),
+		baris(sel(0, "Ani Lestari"), sel(0, "Beverages"), sel(0, "Kopi Ani"), sel(0, "0812000"), sel(0, "4"), sel(0, "9")),
+	)
+	st := stubBNI()
+	h := jalankanOpsi(t, st, JenisMember, doc, true, Opsi{Chapter: "ch-rise"})
+	if h.Total != 2 || h.Diperbarui != 1 || h.Baru != 1 {
+		t.Fatalf("ringkasan salah: total %d, baru %d, diperbarui %d: %+v", h.Total, h.Baru, h.Diperbarui, h.Baris)
+	}
+	var budi MemberRow
+	for _, r := range st.tulisMem {
+		if r.ID == "mem-001" {
+			budi = r
+		}
+	}
+	if budi.BusinessField != "IT Consultants" || budi.Company != "Santoso Digital" || budi.Phone != "+628111" {
+		t.Errorf("kolom roster tanpa judul tidak terbaca: %+v", budi)
+	}
+	if budi.Status != "active" {
+		t.Errorf("Roster tidak punya kolom status; status tersimpan tidak boleh berubah, dapat %q", budi.Status)
+	}
+}
+
 // LAPORAN LENGTH: nama dari dua kolom, tanggal bergabung dari Cumulative Start.
 func TestBNIConnectLengthMengisiTanggalBergabung(t *testing.T) {
 	doc := sml(
