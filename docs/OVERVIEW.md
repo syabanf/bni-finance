@@ -76,7 +76,7 @@ Berkas yang sudah ada tidak pernah ditimpa.
 # 1. database + backend
 cd backend
 cp .env.example .env      # isi DATABASE_URL + JWT_SECRET
-make db-reset             # skema + data contoh
+make db-reset             # skema, lalu data contoh dari db/seeds/ (lokal saja)
 make run                  # http://localhost:8080
 
 # 2. frontend (terminal lain)
