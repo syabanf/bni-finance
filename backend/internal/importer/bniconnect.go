@@ -46,6 +46,7 @@ type barisBNI struct {
 	Industri   string
 	Perusahaan string
 	Telepon    string
+	Email      string
 	Status     string // sudah dipetakan ke member_status, atau kosong
 	JatuhTempo string // YYYY-MM-DD atau kosong
 	Bergabung  string // YYYY-MM-DD atau kosong
@@ -86,8 +87,9 @@ func deteksiBNIConnect(rows []sheetRow) (laporanBNI, bool) {
 // kolomRosterTanpaJudul dipakai untuk Roster yang tidak memuat baris judul
 // kolom (ekspor BNI Connect Desember 2026): datanya langsung mengikuti baris
 // parameter "Chapter:", dengan urutan nama, klasifikasi, perusahaan, telepon,
-// lalu angka statistik.
-var kolomRosterTanpaJudul = map[string]int{"membername": 0, "classification": 1, "companyname": 2, "phone": 3}
+// lalu angka statistik. Ekspor yang lebih baru menyisipkan email di kolom
+// kelima; kolom itu dibaca hanya bila isinya memang alamat email.
+var kolomRosterTanpaJudul = map[string]int{"membername": 0, "classification": 1, "companyname": 2, "phone": 3, "email": 4}
 
 // adalahJudulBNI melaporkan baris ini judul tabel, dan mengembalikan petanya.
 func adalahJudulBNI(r sheetRow) (map[string]int, bool) {
@@ -190,6 +192,9 @@ func bacaBNIConnect(rows []sheetRow, jenis laporanBNI) []barisBNI {
 			b.Industri = bidangBNI(selBNI(r, kolom, "classification"))
 			b.Perusahaan = selBNI(r, kolom, "companyname")
 			b.Telepon = selBNI(r, kolom, "phone")
+			if e := selBNI(r, kolom, "email"); strings.Contains(e, "@") {
+				b.Email = e
+			}
 		case laporanLength:
 			b.Bergabung = tanggalBNI(selBNI(r, kolom, "cumulativestartdate"))
 		}
@@ -259,9 +264,10 @@ func (s *Service) membersBNIConnect(ctx context.Context, rows []sheetRow, jenis 
 	perNama := map[string]MemberRow{}
 	for _, m := range tersimpan {
 		if m.ChapterID == opsi.Chapter {
-			perNama[domain.KunciNamaMember(m.Name)] = m
+			perNama[kunciNamaBNI(m.Name)] = m
 		}
 	}
+	dipakai := map[string]bool{}
 
 	hasil := &Hasil{Format: format, Jenis: JenisMember, Chapter: &ChapterHasil{
 		ID:   tujuan.ID,
@@ -280,7 +286,7 @@ func (s *Service) membersBNIConnect(ctx context.Context, rows []sheetRow, jenis 
 	terlihat := map[string]int{}
 	for _, br := range bacaBNIConnect(rows, jenis) {
 		b := Baris{Nomor: br.Nomor, Nama: br.Nama}
-		kunci := domain.KunciNamaMember(br.Nama)
+		kunci := kunciNamaBNI(br.Nama)
 		if n := terlihat[kunci]; n > 0 {
 			b.Tindakan = TindakanDitolak
 			b.Alasan = fmt.Sprintf("nama %q sudah muncul di baris %d", br.Nama, n)
@@ -291,9 +297,21 @@ func (s *Service) membersBNIConnect(ctx context.Context, rows []sheetRow, jenis 
 		terlihat[kunci] = br.Nomor
 
 		lama, ada := perNama[kunci]
+		if !ada {
+			if m, ok := namaTermuat(kunci, perNama, dipakai); ok {
+				lama, ada = m, true
+				hasil.Peringatan = append(hasil.Peringatan, fmt.Sprintf(
+					"baris %d: %q dicocokkan dengan member %q karena seluruh kata salah satunya termuat di yang lain",
+					br.Nomor, br.Nama, m.Name))
+			}
+		}
+		if ada {
+			dipakai[lama.ID] = true
+		}
 		row := MemberRow{
 			ChapterID:     opsi.Chapter,
 			Name:          br.Nama,
+			Email:         br.Email,
 			Phone:         br.Telepon,
 			Company:       br.Perusahaan,
 			BusinessField: br.Industri,
@@ -303,6 +321,10 @@ func (s *Service) membersBNIConnect(ctx context.Context, rows []sheetRow, jenis 
 		switch {
 		case ada:
 			row.ID = lama.ID
+			// Nama tersimpan dipertahankan. Roster menambahkan nama panggilan
+			// dalam kurung, Dues tidak; menulis ulang nama setiap kali salah
+			// satunya diimpor hanya membuat namanya bolak-balik.
+			row.Name = lama.Name
 			// Status hanya berubah bila laporannya menyebutkannya. Roster dan
 			// Length tidak punya kolom status, dan impor dari keduanya tidak
 			// boleh menyalakan atau mematikan keanggotaan siapa pun.
@@ -424,4 +446,48 @@ func samaChapter(laporan string, c ChapterRow) bool {
 	n := domain.KunciChapter(laporan)
 	return n != "" && (n == domain.KunciChapter(c.ID) || n == domain.KunciChapter(c.Name) ||
 		n == domain.KunciChapter(c.DisplayName))
+}
+
+var dalamKurung = regexp.MustCompile(`\([^)]*\)`)
+
+// kunciNamaBNI adalah kunci pencocokan nama dari laporan BNI Connect: huruf
+// kecil, spasi dirapikan, dan bagian dalam kurung dibuang. Roster menulis
+// nama panggilan dalam kurung ("Nama Lengkap (Panggilan)"), Dues tidak.
+func kunciNamaBNI(s string) string {
+	return domain.KunciNamaMember(dalamKurung.ReplaceAllString(s, " "))
+}
+
+// namaTermuat mencari satu-satunya member yang seluruh kata namanya termuat di
+// nama laporan, atau sebaliknya, misalnya nama dengan gelar tambahan. Hanya
+// berlaku untuk nama minimal dua kata dan bila tepat satu calon yang belum
+// dipakai baris lain; selebihnya dianggap orang lain.
+func namaTermuat(kunci string, perNama map[string]MemberRow, dipakai map[string]bool) (MemberRow, bool) {
+	kata := strings.Fields(kunci)
+	var calon []MemberRow
+	for k, m := range perNama {
+		if dipakai[m.ID] {
+			continue
+		}
+		lain := strings.Fields(k)
+		if (len(lain) >= 2 && semuaTermuat(lain, kata)) || (len(kata) >= 2 && semuaTermuat(kata, lain)) {
+			calon = append(calon, m)
+		}
+	}
+	if len(calon) != 1 {
+		return MemberRow{}, false
+	}
+	return calon[0], true
+}
+
+func semuaTermuat(sebagian, semua []string) bool {
+	ada := map[string]bool{}
+	for _, k := range semua {
+		ada[k] = true
+	}
+	for _, k := range sebagian {
+		if !ada[k] {
+			return false
+		}
+	}
+	return true
 }

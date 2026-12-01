@@ -82,6 +82,12 @@ Putaran susulan pada hari yang sama:
   lokal. Untuk produksi yang sudah berisi data contoh, `db/bersihkan-selain-impor.sql` menghapus
   semua data bisnis kecuali member hasil impor (id `bc-`) di Grow dan Rise, dalam satu
   transaksi, dan berhenti tanpa mengubah apa pun bila impor belum dilakukan.
+- **Roster versi kedua (1 Desember 2026).** Roster terbaru menambah kolom email dan menulis
+  nama panggilan dalam kurung, sehingga nama di Roster tidak lagi sama persis dengan nama di
+  Dues. Importer kini mengabaikan bagian dalam kurung saat mencocokkan, mencocokkan nama yang
+  memuat nama lain bila calonnya tepat satu (dan menyebutnya di pratinjau), membaca kolom email,
+  dan tidak mengganti nama tersimpan. Satu baris Grow berisi nama perusahaan; atas keputusan
+  klien baris itu diimpor sebagai member baru tanpa jatuh tempo.
 - **Panduan per peran.** Halaman Panduan dibagi Admin, MC, dan ST, mencakup semua fitur. Tombol
   **Tunjukkan di aplikasi** membuka halamannya dan menunjuk tombol yang dimaksud langkah demi langkah.
 - **Pilih banyak di Perlu Tindakan.** Invoice overdue bisa dicentang lalu diingatkan, diunduh,
