@@ -88,6 +88,10 @@ Putaran susulan pada hari yang sama:
   memuat nama lain bila calonnya tepat satu (dan menyebutnya di pratinjau), membaca kolom email,
   dan tidak mengganti nama tersimpan. Satu baris Grow berisi nama perusahaan; atas keputusan
   klien baris itu diimpor sebagai member baru tanpa jatuh tempo.
+- **Akun Grow dan Rise.** `db/akun-grow-rise.sql` membuat Admin (nasional), serta ST dan MC
+  untuk Grow dan Rise, dengan email alias `@bnisystem.id` dan kata sandi bawaan yang ditetapkan
+  klien (hanya hash-nya di repo). Dijalankan di produksi setelah impor; akun ST dan MC dilewati
+  bila chapternya belum ada. Pemilik akun perlu mengganti kata sandinya setelah masuk pertama.
 - **Panduan per peran.** Halaman Panduan dibagi Admin, MC, dan ST, mencakup semua fitur. Tombol
   **Tunjukkan di aplikasi** membuka halamannya dan menunjuk tombol yang dimaksud langkah demi langkah.
 - **Pilih banyak di Perlu Tindakan.** Invoice overdue bisa dicentang lalu diingatkan, diunduh,
