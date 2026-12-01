@@ -18,8 +18,8 @@ import (
 	"github.com/syabanf/bni-finance/backend/internal/blackbox"
 )
 
-// DefaultBaseURL is Paper.id's staging host. Production is set via env.
-const DefaultBaseURL = "https://open-api.stag-v2.paper.id"
+// DefaultBaseURL adalah API Paper.id produksi. Sistem hanya memakai produksi.
+const DefaultBaseURL = "https://open-api.paper.id"
 
 // dateLayout is what Paper.id expects for invoice_date / due_date.
 const dateLayout = "02-01-2006" // DD-MM-YYYY
