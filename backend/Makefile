@@ -75,16 +75,16 @@ db-create: ## Buat database bila belum ada
 		|| $(PSQL) "postgresql://$(DB_USER)@$(DB_HOST):$(DB_PORT)/postgres" -c "CREATE DATABASE $(DB_NAME)"
 	@echo "database $(DB_NAME) siap"
 
-db-init:  ## Terapkan skema + akun awal + data contoh (satu berkas, idempoten)
+db-init:  ## Terapkan skema + akun awal (satu berkas, idempoten; tanpa data contoh)
 	$(PSQL) "$(DB_URL)" -v ON_ERROR_STOP=1 -q -f ../db/init.sql
 	@echo "db/init.sql diterapkan"
 
 # Seed bertanggal, terpisah dari init.sql.
 #
-# init.sql hanya mengisi data contoh saat tabel `members` MASIH KOSONG — pada
-# basis data yang sudah berisi, ia tidak menambahkan apa pun. Berkas di db/seeds/
-# justru untuk keadaan itu: menambah data ke basis data yang sudah hidup tanpa
-# menyentuh satu baris pun yang sudah ada. Semuanya idempoten.
+# init.sql tidak mengisi data bisnis: produksi hanya berisi hasil Impor Data.
+# Data contoh untuk lingkungan lokal ada di db/seeds/ dan diterapkan dengan
+# sengaja lewat target ini atau db-reset. JANGAN jalankan di produksi. Semuanya
+# idempoten.
 db-seed-baru: ## Terapkan seluruh seed bertanggal di db/seeds/ (idempoten)
 	@for f in ../db/seeds/*.sql; do \
 		echo "menerapkan $$f…"; \
@@ -107,6 +107,7 @@ db-reset: db-create db-init ## Siapkan database lokal dari nol — MENGOSONGKAN 
 	@echo "mengosongkan tabel bisnis lalu memuat ulang data contoh…"
 	@$(PSQL) "$(DB_URL)" -v ON_ERROR_STOP=1 -q -f ../db/reset.sql
 	@$(PSQL) "$(DB_URL)" -v ON_ERROR_STOP=1 -q -f ../db/init.sql
+	@$(MAKE) --no-print-directory db-seed-baru
 	@echo "data contoh disegarkan (akun nasional dan app_settings tidak disentuh;"
 	@echo "akun ST/MC ikut terhapus karena chapter yang mengikatnya sudah tidak ada)"
 

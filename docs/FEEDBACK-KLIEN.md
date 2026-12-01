@@ -77,6 +77,11 @@ Putaran susulan pada hari yang sama:
   industri, dan jatuh tempo yang sama dengan nama dan kontak fiktif. Impor ini juga menemukan
   bahwa Chapter Roster Report versi Desember tidak lagi memuat baris judul kolom; importer kini
   mengenalinya dari judul laporan dan membaca kolomnya menurut posisi.
+- **Hanya data hasil impor.** `db/init.sql` tidak lagi mengisi chapter, member, atau invoice
+  contoh; data contoh pindah ke `db/seeds/2026-01-01-data-contoh-awal.sql` untuk lingkungan
+  lokal. Untuk produksi yang sudah berisi data contoh, `db/bersihkan-selain-impor.sql` menghapus
+  semua data bisnis kecuali member hasil impor (id `bc-`) di Grow dan Rise, dalam satu
+  transaksi, dan berhenti tanpa mengubah apa pun bila impor belum dilakukan.
 - **Panduan per peran.** Halaman Panduan dibagi Admin, MC, dan ST, mencakup semua fitur. Tombol
   **Tunjukkan di aplikasi** membuka halamannya dan menunjuk tombol yang dimaksud langkah demi langkah.
 - **Pilih banyak di Perlu Tindakan.** Invoice overdue bisa dicentang lalu diingatkan, diunduh,
