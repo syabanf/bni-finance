@@ -155,6 +155,61 @@ func TestBNIConnectRosterTanpaJudulKolom(t *testing.T) {
 	}
 }
 
+// ROSTER DENGAN NAMA PANGGILAN DAN EMAIL (ekspor Desember 2026 versi kedua).
+//
+// Nama dalam kurung tidak menghalangi pencocokan dengan nama di Dues, nama
+// dengan gelar tambahan dicocokkan bila hanya satu calon, nama tersimpan tidak
+// diganti, kolom email kelima terbaca, dan nama yang tidak mirip siapa pun
+// menjadi member baru.
+func TestBNIConnectRosterNamaPanggilanDanEmail(t *testing.T) {
+	doc := sml(
+		baris(sel(0, "Chapter ► Chapter Roster Report"), sel(0, "")),
+		baris(sel(0, "Chapter:"), sel(0, "Rise")),
+		baris(sel(0, "Budi Santoso (Budi)"), sel(0, "IT Consultants"), sel(0, "Santoso Digital"), sel(0, "0811"), sel(0, "budi@contoh.id"), sel(0, "13")),
+		baris(sel(0, "Ir. Dewi Kartika Sari"), sel(0, "Beverages"), sel(0, "Kopi Dewi"), sel(0, "0812"), sel(0, "dewi@contoh.id"), sel(0, "4")),
+		baris(sel(0, "Orang Baru Sekali"), sel(0, "Caterer"), sel(0, "Dapur Baru"), sel(0, "0813"), sel(0, "baru@contoh.id"), sel(0, "2")),
+	)
+	st := stubBNI()
+	st.members["mem-002"] = MemberRow{ID: "mem-002", ChapterID: "ch-rise", Name: "Dewi Kartika", Status: "active"}
+	h := jalankanOpsi(t, st, JenisMember, doc, true, Opsi{Chapter: "ch-rise"})
+	if h.Diperbarui != 2 || h.Baru != 1 {
+		t.Fatalf("mau 2 diperbarui dan 1 baru, dapat %+v", h.Baris)
+	}
+	per := map[string]MemberRow{}
+	for _, r := range st.tulisMem {
+		per[r.ID] = r
+	}
+	if r := per["mem-001"]; r.Name != "Budi Santoso" || r.Email != "budi@contoh.id" || r.Phone != "0811" {
+		t.Errorf("nama berkurung: nama harus tetap, email dan telepon terisi: %+v", r)
+	}
+	if r := per["mem-002"]; r.Name != "Dewi Kartika" || r.Company != "Kopi Dewi" {
+		t.Errorf("nama bergelar tidak dicocokkan: %+v", r)
+	}
+	peringatan := strings.Join(h.Peringatan, "\n")
+	if !strings.Contains(peringatan, `"Dewi Kartika"`) {
+		t.Errorf("pencocokan nama yang termuat harus disebut di peringatan: %q", peringatan)
+	}
+	if _, ada := per[idBNI("ch-rise", "Orang Baru Sekali")]; !ada {
+		t.Errorf("nama yang tidak mirip siapa pun harus menjadi member baru: %+v", st.tulisMem)
+	}
+}
+
+// Dua calon yang sama-sama termuat dianggap ambigu: tidak ada yang ditebak.
+func TestBNIConnectNamaTermuatAmbigu(t *testing.T) {
+	doc := sml(
+		baris(sel(0, "Chapter ► Chapter Roster Report"), sel(0, "")),
+		baris(sel(0, "Chapter:"), sel(0, "Rise")),
+		baris(sel(0, "Andi Wijaya Putra"), sel(0, "Caterer"), sel(0, "Dapur"), sel(0, "0814")),
+	)
+	st := stubBNI()
+	st.members["mem-003"] = MemberRow{ID: "mem-003", ChapterID: "ch-rise", Name: "Andi Wijaya", Status: "active"}
+	st.members["mem-004"] = MemberRow{ID: "mem-004", ChapterID: "ch-rise", Name: "Wijaya Putra", Status: "active"}
+	h := jalankanOpsi(t, st, JenisMember, doc, false, Opsi{Chapter: "ch-rise"})
+	if h.Baru != 1 || h.Diperbarui != 0 {
+		t.Fatalf("calon ambigu tidak boleh dicocokkan: %+v", h.Baris)
+	}
+}
+
 // LAPORAN LENGTH: nama dari dua kolom, tanggal bergabung dari Cumulative Start.
 func TestBNIConnectLengthMengisiTanggalBergabung(t *testing.T) {
 	doc := sml(
