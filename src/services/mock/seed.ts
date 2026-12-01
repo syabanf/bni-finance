@@ -176,17 +176,20 @@ export const seedFeeSettings: FeeSettings = {
   // di db/init.sql. Mock yang membawa harga lain membuat halaman Pengaturan
   // menampilkan angka berbeda tergantung mode, dan yang melihatnya tidak punya
   // cara tahu mana yang benar.
-  registrationFee: 18_000_000,
-  renewalFee: 12_700_000,
+  // Rincian per komponen aktif secara bawaan sejak 1 Desember 2026, jadi harga
+  // adalah jumlah baris komponennya pada kurs 16.000 (sama dengan backend
+  // setelah settings.AktifkanRincianSekali).
+  registrationFee: 15_220_000,
+  renewalFee: 11_523_200,
   currency: 'IDR',
   // Sama persis dengan nilai bawaan kolom di db/init.sql: USD × kurs harus
   // menghasilkan Rupiah di atas tanpa sisa.
-  registrationFeeUsd: 1125,
-  renewalFeeUsd: 793.75,
+  registrationFeeUsd: 920,
+  renewalFeeUsd: 720.2,
   usdRate: 16_000,
   // Sama dengan nilai bawaan kolom di db/init.sql: terisi dari lembar klien,
   // tetapi belum aktif sampai admin menyimpannya.
-  rincian: { aktif: false, pendaftaranUsd: 180, keanggotaanUsd: 648.83, ppnPersen: 11, training: 500_000 },
+  rincian: { aktif: true, pendaftaranUsd: 180, keanggotaanUsd: 648.83, ppnPersen: 11, training: 500_000 },
   notes: 'Biaya pendaftaran berlaku untuk visitor yang resmi bergabung. Renewal dibayar tahunan.',
   updatedBy: 'admin-national',
   updatedAt: '2026-01-05T03:00:00Z',

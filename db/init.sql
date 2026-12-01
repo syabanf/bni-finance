@@ -227,8 +227,8 @@ create table if not exists fee_settings (
   -- 1.500.000, angka contoh yang tidak pernah dipakai BNI. Basis data baru
   -- mulai dari angka itu tanpa peringatan apa pun, dan angka itulah yang
   -- tercetak di tagihan orang.
-  registration_fee integer not null default 18000000,
-  renewal_fee      integer not null default 12700000,
+  registration_fee integer not null default 15220000,
+  renewal_fee      integer not null default 11523200,
   currency         text not null default 'IDR',
   notes            text,
   updated_by       text,
@@ -783,8 +783,8 @@ end $$;
 -- Nilai bawaan dipilih supaya cocok persis dengan Rupiah bawaan di atas:
 -- 1.125,00 × 16.000 = 18.000.000 dan 793,75 × 16.000 = 12.700.000.
 -- ---------------------------------------------------------------------------
-alter table fee_settings add column if not exists registration_fee_usd numeric(12,2) not null default 1125.00;
-alter table fee_settings add column if not exists renewal_fee_usd      numeric(12,2) not null default 793.75;
+alter table fee_settings add column if not exists registration_fee_usd numeric(12,2) not null default 920.00;
+alter table fee_settings add column if not exists renewal_fee_usd      numeric(12,2) not null default 720.20;
 alter table fee_settings add column if not exists usd_rate             bigint        not null default 16000;
 
 -- ---------------------------------------------------------------------------
@@ -793,14 +793,15 @@ alter table fee_settings add column if not exists usd_rate             bigint   
 --   Pendaftaran  Registration Fee + Membership Fee + VAT + Online Training
 --   Renewal      Membership Fee + VAT
 --
--- Nilai bawaannya dari lembar klien 19 November 2026, tetapi rincian_aktif
--- bawaannya FALSE: sampai admin menyimpan rincian dari halaman Pengaturan,
--- harga tetap dihitung dari satu harga Dollar per tipe seperti sebelumnya.
--- Menambah kolom ini lewat deploy tidak boleh mengubah harga yang ditagihkan.
+-- Nilai bawaannya dari lembar klien 19 November 2026. Sejak 1 Desember 2026
+-- rincian aktif secara bawaan dan harga mengikuti komponen (keputusan klien):
+-- basis data baru langsung lahir begitu lewat nilai bawaan kolom di sini, dan
+-- basis data lama dinyalakan SEKALI oleh backend saat menyala
+-- (settings.AktifkanRincianSekali) lewat jalur simpan biasa.
 --
 -- biaya_training dalam Rupiah dan tidak kena VAT.
 -- ---------------------------------------------------------------------------
-alter table fee_settings add column if not exists rincian_aktif            boolean       not null default false;
+alter table fee_settings add column if not exists rincian_aktif            boolean       not null default true;
 alter table fee_settings add column if not exists komponen_pendaftaran_usd numeric(12,2) not null default 180.00;
 alter table fee_settings add column if not exists komponen_keanggotaan_usd numeric(12,2) not null default 648.83;
 alter table fee_settings add column if not exists ppn_persen               numeric(5,2)  not null default 11.00;

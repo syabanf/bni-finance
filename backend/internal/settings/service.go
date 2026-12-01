@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -154,4 +155,39 @@ func (s *Service) DeleteApp(ctx context.Context, key string) error {
 
 func normalizeKey(key string) string {
 	return strings.ToLower(strings.TrimSpace(key))
+}
+
+// kunciRincianBawaan menandai migrasi AktifkanRincianSekali sudah berjalan.
+const kunciRincianBawaan = "migrasi_rincian_aktif_2026_12_01"
+
+// AktifkanRincianSekali menyalakan rincian biaya per komponen SATU KALI,
+// saat server menyala (keputusan klien 1 Desember 2026: invoice ke Paper.id
+// dirinci per komponen secara bawaan, dengan harga mengikuti komponennya).
+//
+// Lewat UpdateFees, jalur yang sama dengan tombol Simpan di Pengaturan, jadi
+// harga tersimpan ikut diturunkan dari komponen. Penanda di app_settings
+// mencegahnya berjalan lagi: admin yang kemudian mematikan rincian tidak
+// dinyalakan ulang oleh restart berikutnya.
+func (s *Service) AktifkanRincianSekali(ctx context.Context) (bool, error) {
+	if _, err := s.repo.GetApp(ctx, kunciRincianBawaan); err == nil {
+		return false, nil
+	} else if !errors.Is(err, httpx.ErrNotFound) {
+		return false, err
+	}
+	cur, err := s.repo.GetFees(ctx)
+	if err != nil {
+		return false, err
+	}
+	if !cur.Rincian.Aktif {
+		rincian := cur.Rincian
+		rincian.Aktif = true
+		oleh := "migrasi rincian bawaan"
+		if _, err := s.UpdateFees(ctx, domain.UpdateFeeSettingsInput{Rincian: &rincian, UpdatedBy: &oleh}); err != nil {
+			return false, err
+		}
+	}
+	if _, err := s.repo.SetApp(ctx, kunciRincianBawaan, "true"); err != nil {
+		return false, err
+	}
+	return !cur.Rincian.Aktif, nil
 }
