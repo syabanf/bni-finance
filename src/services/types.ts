@@ -87,7 +87,8 @@ export interface UserRepository {
   list(): Promise<ManagedUser[]>
   create(input: CreateUserInput): Promise<ManagedUser>
   /** Ganti peran (dan chapter-nya bila peran itu berlingkup chapter). */
-  changeRole(id: string, role: UserRole, chapterId: string | null): Promise<ManagedUser>
+  /** Mengubah peran, lingkup, dan bila diisi juga email login (admin). */
+  changeRole(id: string, role: UserRole, chapterId: string | null, email?: string): Promise<ManagedUser>
   remove(id: string): Promise<void>
 }
 

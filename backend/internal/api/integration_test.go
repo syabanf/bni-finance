@@ -151,6 +151,7 @@ func newLiveServer(t *testing.T) *liveStack {
 		Proof:    proof.NewService(proof.NewRepository(pool)),
 		Bidang:   businessfield.NewService(businessfield.NewRepository(pool)),
 		Importer: importer.NewService(importer.NewRepository(pool)),
+		Auth:     auth.NewService(auth.NewRepository(pool), signer),
 	}, pool.Ping)
 
 	srv := httptest.NewServer(h)

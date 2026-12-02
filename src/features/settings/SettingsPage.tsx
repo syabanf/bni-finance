@@ -35,6 +35,8 @@ interface KursKMK {
   berlakuSampai: string;
   diperiksa: string;
   diterapkan: boolean;
+  /** Pemeriksaan sesudah `diperiksa` yang gagal membaca sumbernya. */
+  gagal?: { waktu: string; galat: string };
 }
 
 const RINCIAN_KOSONG: RincianBiaya = {
@@ -151,7 +153,7 @@ export function SettingsPage() {
       await setAppSetting("kurs_kmk_otomatis", String(nyala));
       toast(
         nyala
-          ? "Kurs akan mengikuti KMK, diperiksa setiap hari."
+          ? "Kurs akan mengikuti KMK, diperiksa setiap 6 jam."
           : "Kurs kembali diisi manual.",
       );
     } catch {
@@ -319,7 +321,7 @@ export function SettingsPage() {
                     label="Kurs USD → IDR"
                     hint={
                       kursOtomatis
-                        ? "Mengikuti kurs pajak KMK Kementerian Keuangan, diperiksa server setiap hari. Kedua harga Rupiah dihitung ulang setiap kurs berganti."
+                        ? "Mengikuti kurs pajak KMK Kementerian Keuangan, diperiksa server setiap 6 jam. Kedua harga Rupiah dihitung ulang setiap kurs berganti."
                         : "Rupiah per satu dolar, diisi manual. Kedua harga Rupiah dihitung ulang dari kurs ini."
                     }
                   >
@@ -346,14 +348,23 @@ export function SettingsPage() {
                       </label>
                       {kursOtomatis && (
                         <p className="text-xs text-ink-500">
-                          {kmk
+                          {kmk?.nomor
                             ? `KMK Nomor ${kmk.nomor} · Rp ${kmk.usd.toLocaleString("id-ID")} per USD` +
                               (kmk.berlakuDari &&
                               !kmk.berlakuDari.startsWith("0001")
                                 ? ` · berlaku ${formatDate(kmk.berlakuDari)} – ${formatDate(kmk.berlakuSampai)}`
                                 : "") +
                               ` · diperiksa ${formatDateTime(kmk.diperiksa)}`
-                            : "Belum pernah diperiksa. Server memeriksa saat start lalu setiap hari."}
+                            : "Belum pernah terbaca. Server memeriksa saat start lalu setiap 6 jam."}
+                        </p>
+                      )}
+                      {kursOtomatis && kmk?.gagal && (
+                        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">
+                          Situs kurs pajak Kemenkeu tidak bisa dibaca pada{" "}
+                          {formatDateTime(kmk.gagal.waktu)}, jadi kurs di atas
+                          mungkin tertinggal. Server mencoba lagi setiap 30
+                          menit. Bila mendesak, matikan pembaruan otomatis lalu
+                          isi kursnya sendiri.
                         </p>
                       )}
                     </div>

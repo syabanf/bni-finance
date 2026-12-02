@@ -701,3 +701,36 @@ func TestPengajuanPerpanjangan(t *testing.T) {
 	}
 	s.req(t, http.MethodGet, "/api/v1/members?extension=ngawur", "", http.StatusBadRequest)
 }
+
+// Dialog Ubah peran juga mengubah email (masukan klien 2 Desember 2026), dalam
+// transaksi yang sama dengan peran dan chapter.
+func TestUbahEmailPengguna(t *testing.T) {
+	s := newLiveServer(t)
+	s.req(t, http.MethodPost, "/api/v1/chapters", `{"id":"ch-akun","name":"Akun"}`, http.StatusCreated)
+	var a domain.AuthUser
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/users",
+		`{"email":"st.lama@uji.test","password":"rahasia-uji-123","name":"ST Uji","role":"st","chapterId":"ch-akun"}`,
+		http.StatusCreated), &a)
+	s.req(t, http.MethodPost, "/api/v1/users",
+		`{"email":"mc.lain@uji.test","password":"rahasia-uji-123","name":"MC Uji","role":"mc","chapterId":"ch-akun"}`,
+		http.StatusCreated)
+
+	var ubah domain.AuthUser
+	mustJSON(t, s.req(t, http.MethodPatch, "/api/v1/users/"+a.ID+"/role",
+		`{"role":"mc","chapterId":"ch-akun","email":" ST.Baru@Uji.Test "}`, http.StatusOK), &ubah)
+	if ubah.Email != "st.baru@uji.test" || ubah.Role != domain.RoleMC {
+		t.Fatalf("email dan peran harus berubah bersama: %+v", ubah)
+	}
+	s.req(t, http.MethodPost, "/api/v1/auth/login", `{"email":"st.baru@uji.test","password":"rahasia-uji-123"}`, http.StatusOK)
+
+	// Tanpa email: email tetap.
+	mustJSON(t, s.req(t, http.MethodPatch, "/api/v1/users/"+a.ID+"/role",
+		`{"role":"st","chapterId":"ch-akun"}`, http.StatusOK), &ubah)
+	if ubah.Email != "st.baru@uji.test" {
+		t.Errorf("tanpa email, email tidak boleh berubah: %q", ubah.Email)
+	}
+	s.req(t, http.MethodPatch, "/api/v1/users/"+a.ID+"/role",
+		`{"role":"st","chapterId":"ch-akun","email":"mc.lain@uji.test"}`, http.StatusConflict)
+	s.req(t, http.MethodPatch, "/api/v1/users/"+a.ID+"/role",
+		`{"role":"st","chapterId":"ch-akun","email":"bukan-email"}`, http.StatusBadRequest)
+}

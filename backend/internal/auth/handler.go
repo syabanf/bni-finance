@@ -291,12 +291,14 @@ func (h *Handler) setRole(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Role      domain.UserRole `json:"role"`
 		ChapterID *string         `json:"chapterId"`
+		// Email kosong atau tidak dikirim berarti tidak diubah.
+		Email string `json:"email"`
 	}
 	if err := httpx.Decode(r, &in); err != nil {
 		httpx.Fail(w, err)
 		return
 	}
-	user, err := h.svc.SetRole(r.Context(), r.PathValue("id"), in.Role, in.ChapterID)
+	user, err := h.svc.SetRole(r.Context(), r.PathValue("id"), in.Role, in.ChapterID, in.Email)
 	if err != nil {
 		httpx.Fail(w, err)
 		return

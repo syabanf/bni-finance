@@ -48,10 +48,15 @@ export const mockUserRepository: UserRepository = {
     return delay(user, 250)
   },
 
-  async changeRole(id, role, chapterId) {
+  async changeRole(id, role, chapterId, email) {
     periksaLingkup(role, chapterId)
     const user = store.find((u) => u.id === id)
     if (!user) throw new Error('Pengguna tidak ditemukan.')
+    const emailBaru = email?.trim().toLowerCase()
+    if (emailBaru && !emailBaru.includes('@')) throw new Error('format email tidak valid')
+    if (emailBaru && store.some((u) => u.id !== id && u.email.toLowerCase() === emailBaru)) {
+      throw new Error('email tersebut sudah dipakai akun lain')
+    }
     // Admin terakhir tidak boleh kehilangan perannya — sama seperti backend.
     // Tanpa penjaga ini, satu klik bisa membuat sistem tidak punya siapa pun
     // yang boleh mengubah pengaturan lagi.
@@ -61,6 +66,7 @@ export const mockUserRepository: UserRepository = {
     }
     user.role = role
     user.chapterId = chapterId || null
+    if (emailBaru) user.email = emailBaru
     user.updatedAt = nowISO()
     return delay({ ...user }, 250)
   },

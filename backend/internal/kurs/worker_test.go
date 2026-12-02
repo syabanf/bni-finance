@@ -126,3 +126,32 @@ func TestPutaranHanyaDiReplikaYangMendapatGiliran(t *testing.T) {
 		t.Errorf("giliran diminta %d kali; worker yang dimatikan tidak boleh memintanya", diminta)
 	}
 }
+
+// Sumber yang gagal terbaca meminta pengulangan cepat dan tercatat tanpa
+// menghapus KMK terakhir; pemeriksaan berhasil berikutnya menghapus catatannya.
+func TestPutaranGagalDicatatDanDiulang(t *testing.T) {
+	store := &storeUji{rate: 16_000, app: map[string]string{}}
+	if !workerUji(t, store, halamanContoh, http.StatusOK).Putaran(context.Background()) {
+		t.Fatal("pemeriksaan berhasil harus mengembalikan true")
+	}
+	if workerUji(t, store, "gangguan", http.StatusServiceUnavailable).Putaran(context.Background()) {
+		t.Fatal("sumber gagal harus mengembalikan false supaya diulang 30 menit lagi")
+	}
+	var t1 Terakhir
+	if err := json.Unmarshal([]byte(store.app[KunciTerakhir]), &t1); err != nil {
+		t.Fatal(err)
+	}
+	if t1.Gagal == nil || t1.Gagal.Galat == "" {
+		t.Fatalf("kegagalan tidak tercatat: %+v", t1)
+	}
+	if t1.Nomor == "" || t1.USD == 0 {
+		t.Errorf("KMK terakhir yang berhasil harus tetap tersimpan: %+v", t1)
+	}
+
+	workerUji(t, store, halamanContoh, http.StatusOK).Putaran(context.Background())
+	var t2 Terakhir
+	_ = json.Unmarshal([]byte(store.app[KunciTerakhir]), &t2)
+	if t2.Gagal != nil {
+		t.Errorf("pemeriksaan berhasil harus menghapus catatan kegagalan: %+v", t2.Gagal)
+	}
+}

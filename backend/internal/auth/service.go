@@ -24,7 +24,7 @@ type Store interface {
 	UpdateName(ctx context.Context, id, name string) (*domain.User, error)
 	// Guarded: pemeriksaan admin-terakhir dan penulisannya terjadi dalam satu
 	// transaksi. Memisahkannya adalah balapan yang pernah menyisakan nol admin.
-	UpdateRoleGuarded(ctx context.Context, id string, role domain.UserRole, chapterID *string) (*domain.User, error)
+	UpdateRoleGuarded(ctx context.Context, id string, role domain.UserRole, chapterID *string, email string) (*domain.User, error)
 	DeleteGuarded(ctx context.Context, id string) error
 	UpdatePasswordHash(ctx context.Context, id, hash string) error
 	Delete(ctx context.Context, id string) error
@@ -321,15 +321,20 @@ func (s *Service) Create(ctx context.Context, in domain.CreateUserInput) (*domai
 //
 // Perubahan berlaku pada login berikutnya: lingkup dibawa di dalam token, dan
 // token yang sudah terbit tetap memuat lingkup lamanya sampai kedaluwarsa.
-func (s *Service) SetRole(ctx context.Context, id string, role domain.UserRole, chapterID *string) (*domain.AuthUser, error) {
+// SetRole mengubah peran, lingkup chapter, dan bila email tidak kosong juga
+// email login akun itu (masukan klien 2 Desember 2026).
+func (s *Service) SetRole(ctx context.Context, id string, role domain.UserRole, chapterID *string, email string) (*domain.AuthUser, error) {
 	if !role.Valid() {
 		return nil, httpx.BadRequest("role harus 'admin', 'st', 'mc', atau 'user'")
+	}
+	if email = strings.TrimSpace(email); email != "" && !strings.Contains(email, "@") {
+		return nil, httpx.BadRequest("format email tidak valid")
 	}
 	chapterID = domain.RapikanChapter(chapterID)
 	if err := (domain.User{Role: role, ChapterID: chapterID}).ValidateScope(); err != nil {
 		return nil, httpx.BadRequest(err.Error())
 	}
-	user, err := s.repo.UpdateRoleGuarded(ctx, id, role, chapterID)
+	user, err := s.repo.UpdateRoleGuarded(ctx, id, role, chapterID, email)
 	if err != nil {
 		return nil, lastAdminAsConflict(err)
 	}

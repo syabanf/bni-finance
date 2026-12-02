@@ -40,7 +40,7 @@ func (f *fakeUsers) UpdateName(context.Context, string, string) (*domain.User, e
 	return nil, nil
 }
 func (f *fakeUsers) UpdatePasswordHash(context.Context, string, string) error { return nil }
-func (f *fakeUsers) UpdateRoleGuarded(context.Context, string, domain.UserRole, *string) (*domain.User, error) {
+func (f *fakeUsers) UpdateRoleGuarded(context.Context, string, domain.UserRole, *string, string) (*domain.User, error) {
 	return nil, nil
 }
 func (f *fakeUsers) DeleteGuarded(context.Context, string) error { return nil }

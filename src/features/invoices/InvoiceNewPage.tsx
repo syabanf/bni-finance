@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Check, Search, Send, UserRound } from 'lucide-react'
 import type { FeeSettings, Invoice, InvoiceType, MemberWithChapter } from '@/types'
-import { bolehDitagih } from '@/lib/status'
+import { bolehDitagih, LABEL_KONFIRMASI, type StatusRenewal } from '@/lib/status'
 import { muatStatusRenewal } from '@/features/renewal/statusRenewal'
 import {
   Avatar,
@@ -61,14 +61,23 @@ export function InvoiceNewPage() {
   // Renewal juga menunggu konfirmasi: alurnya Member, lalu Konfirmasi Renewal,
   // baru Invoice. Yang ditawarkan hanya member yang permintaan konfirmasi
   // TERAKHIR-nya dijawab MC "Diterima" dan belum ditagih sejak itu.
-  const { data: members, loading: membersLoading } = useAsync<MemberWithChapter[]>(async () => {
-    if (type === 'registration') {
-      const list = await memberService.eligibleForRegistration()
-      return list.filter((m) => bolehDitagih(m.status, type))
-    }
-    const [list, status] = await Promise.all([memberService.list(), muatStatusRenewal()])
-    return list.filter((m) => bolehDitagih(m.status, type) && status.get(m.id) === 'will_renew')
+  //
+  // Seluruh member tetap TAMPIL, dan yang belum bisa ditagih tipe ini dikunci
+  // dengan alasannya (masukan klien 2 Desember 2026). Daftar yang hanya berisi
+  // yang boleh ditagih terlihat kosong, termasuk pilihan chapternya, padahal
+  // datanya ada; orang lalu mengira datanya hilang.
+  const { data: calon, loading: membersLoading } = useAsync<Calon[]>(async () => {
+    const [semua, layakDaftar, status] = await Promise.all([
+      memberService.list(),
+      type === 'registration' ? memberService.eligibleForRegistration() : Promise.resolve([]),
+      type === 'renewal' ? muatStatusRenewal() : Promise.resolve(new Map<string, StatusRenewal>()),
+    ])
+    const bisaDaftar = new Set(layakDaftar.map((m) => m.id))
+    return semua
+      .map((m) => ({ ...m, alasan: alasanBelumBisaDitagih(m, type, bisaDaftar, status) }))
+      .sort((a, b) => Number(!!a.alasan) - Number(!!b.alasan) || a.name.localeCompare(b.name))
   }, [type])
+  const members = useMemo(() => calon?.filter((m) => !m.alasan), [calon])
 
   // Pilihan JAMAK. Halaman ini dulu hanya bisa satu member, sehingga
   // menerbitkan renewal untuk satu chapter berarti mengulang seluruh formulir
@@ -145,23 +154,24 @@ export function InvoiceNewPage() {
   // Pilihan yang pasti kosong hanya membuat orang mengira datanya hilang.
   const chapterOptions = useMemo(() => {
     const map = new Map<string, string>()
-    for (const m of members ?? []) {
+    for (const m of calon ?? []) {
       if (m.chapter) map.set(m.chapter.id, m.chapter.displayName)
     }
     return [...map.entries()]
       .map(([id, nama]) => ({ id, nama }))
       .sort((a, b) => a.nama.localeCompare(b.nama))
-  }, [members])
+  }, [calon])
 
   const filteredMembers = useMemo(() => {
-    if (!members) return []
+    if (!calon) return []
     const q = search.trim().toLowerCase()
-    return members.filter((m) => {
+    return calon.filter((m) => {
       if (chapterFilter !== 'all' && m.chapterId !== chapterFilter) return false
       if (!q) return true
       return m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q)
     })
-  }, [members, search, chapterFilter])
+  }, [calon, search, chapterFilter])
+  const bisaDipilih = useMemo(() => filteredMembers.filter((m) => !m.alasan), [filteredMembers])
 
   const toggleMember = (id: string) =>
     setSelectedIds((lama) => {
@@ -177,7 +187,7 @@ export function InvoiceNewPage() {
   // lain yang tersembunyi oleh filter.
   const pilihSemuaTerlihat = () =>
     setSelectedIds((lama) => {
-      const terlihat = filteredMembers.map((m) => m.id)
+      const terlihat = bisaDipilih.map((m) => m.id)
       const semuaSudah = terlihat.every((id) => lama.has(id))
       const baru = new Set(lama)
       terlihat.forEach((id) => (semuaSudah ? baru.delete(id) : baru.add(id)))
@@ -342,8 +352,8 @@ export function InvoiceNewPage() {
               title="2. Pilih Member"
               subtitle={
                 type === 'registration'
-                  ? 'Visitor dan calon yang belum punya invoice pendaftaran aktif.'
-                  : 'Member yang konfirmasi renewal terakhirnya dijawab MC "Diterima".'
+                  ? 'Visitor dan calon yang belum punya invoice pendaftaran aktif. Member aktif tampil terkunci; tagih mereka dengan tipe Renewal.'
+                  : 'Member yang konfirmasi renewal terakhirnya dijawab MC "Diterima". Yang lain tampil terkunci beserta alasannya.'
               }
             />
             <div className="px-5 pb-3">
@@ -352,17 +362,17 @@ export function InvoiceNewPage() {
                   {jumlah > 0
                     ? `${jumlah} dipilih`
                     : chapterFilter !== 'all'
-                      ? `${filteredMembers.length} member di chapter ini`
-                      : 'Bisa pilih lebih dari satu'}
+                      ? `${bisaDipilih.length} dari ${filteredMembers.length} member di chapter ini bisa ditagih`
+                      : `${members?.length ?? 0} member bisa ditagih ${type === 'renewal' ? 'renewal' : 'pendaftaran'}`}
                 </span>
-                {filteredMembers.length > 0 && (
+                {bisaDipilih.length > 0 && (
                   <button
                     onClick={pilihSemuaTerlihat}
                     className="-my-1.5 py-1.5 text-xs font-medium text-brand-600 hover:text-brand-700"
                   >
-                    {filteredMembers.every((m) => selectedIds.has(m.id))
+                    {bisaDipilih.every((m) => selectedIds.has(m.id))
                       ? 'Batalkan semua'
-                      : `Pilih semua (${filteredMembers.length})`}
+                      : `Pilih semua (${bisaDipilih.length})`}
                   </button>
                 )}
               </div>
@@ -387,7 +397,7 @@ export function InvoiceNewPage() {
                   className="sm:w-52"
                   aria-label="Filter chapter"
                 >
-                  <option value="all">Semua Chapter ({members?.length ?? 0})</option>
+                  <option value="all">Semua Chapter ({calon?.length ?? 0})</option>
                   {chapterOptions.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.nama}
@@ -401,9 +411,7 @@ export function InvoiceNewPage() {
                 <LoadingState />
               ) : filteredMembers.length === 0 ? (
                 <p className="px-2 py-8 text-center text-sm text-ink-400">
-                  {type === 'renewal' && !search && chapterFilter === 'all'
-                    ? 'Belum ada member yang konfirmasi renewal-nya dijawab "Diterima". Minta konfirmasi di halaman Konfirmasi Renewal dulu.'
-                    : 'Tidak ada member yang cocok.'}
+                  {!search && chapterFilter === 'all' ? 'Belum ada member.' : 'Tidak ada member yang cocok.'}
                 </p>
               ) : (
                 <div className="space-y-1">
@@ -411,9 +419,15 @@ export function InvoiceNewPage() {
                     <button
                       key={m.id}
                       onClick={() => toggleMember(m.id)}
+                      disabled={!!m.alasan}
+                      title={m.alasan ?? undefined}
                       className={cn(
                         'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors',
-                        selectedIds.has(m.id) ? 'bg-brand-50 ring-1 ring-brand-200' : 'hover:bg-ink-50',
+                        m.alasan
+                          ? 'cursor-not-allowed opacity-60'
+                          : selectedIds.has(m.id)
+                            ? 'bg-brand-50 ring-1 ring-brand-200'
+                            : 'hover:bg-ink-50',
                       )}
                     >
                       <Avatar name={m.name} size="sm" />
@@ -422,6 +436,7 @@ export function InvoiceNewPage() {
                         <div className="text-xs text-ink-400">
                           {m.id} · {m.chapter?.displayName ?? '—'}
                         </div>
+                        {m.alasan && <div className="text-xs text-amber-700">{m.alasan}</div>}
                       </div>
                       {selectedIds.has(m.id) && (
                         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-500 text-white">
@@ -555,4 +570,22 @@ function Row({ label, value, bold }: { label: string; value: string; bold?: bool
       </span>
     </div>
   )
+}
+
+type Calon = MemberWithChapter & { alasan: string | null }
+
+/** Alasan member belum bisa ditagih tipe ini, atau null bila bisa. */
+function alasanBelumBisaDitagih(
+  m: MemberWithChapter,
+  tipe: InvoiceType,
+  bisaDaftar: Set<string>,
+  status: Map<string, StatusRenewal>,
+): string | null {
+  if (tipe === 'registration') {
+    if (!bolehDitagih(m.status, tipe)) return 'Sudah member: tagih dengan tipe Renewal'
+    return bisaDaftar.has(m.id) ? null : 'Sudah punya invoice pendaftaran'
+  }
+  if (!bolehDitagih(m.status, tipe)) return 'Belum member: tagih dengan tipe Pendaftaran'
+  const s = status.get(m.id) ?? 'belum_diminta'
+  return s === 'will_renew' ? null : LABEL_KONFIRMASI[s]
 }

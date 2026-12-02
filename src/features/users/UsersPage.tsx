@@ -496,6 +496,7 @@ function FormUbahPeran({
   const { toast } = useToast()
   const [role, setRole] = useState<UserRole>('user')
   const [chapterId, setChapterId] = useState('')
+  const [email, setEmail] = useState('')
   const [menyimpan, setMenyimpan] = useState(false)
 
   // Diisi ulang dari akun yang dipilih setiap kali formulir dibuka.
@@ -503,6 +504,7 @@ function FormUbahPeran({
     if (!user) return
     setRole(user.role)
     setChapterId(user.chapterId ?? '')
+    setEmail(user.email)
   }, [user])
 
   const simpan = async (e: FormEvent) => {
@@ -510,8 +512,13 @@ function FormUbahPeran({
     if (!user) return
     setMenyimpan(true)
     try {
-      await userService.changeRole(user.id, role, bolehBerchapter(role) ? chapterId || null : null)
-      toast(`Peran ${user.email} diperbarui. Berlaku saat ia masuk lagi.`)
+      const emailBaru = email.trim().toLowerCase() !== user.email.toLowerCase() ? email : undefined
+      await userService.changeRole(user.id, role, bolehBerchapter(role) ? chapterId || null : null, emailBaru)
+      toast(
+        emailBaru
+          ? `Akun ${user.name} diperbarui; masuk berikutnya memakai ${emailBaru.trim().toLowerCase()}.`
+          : `Peran ${user.email} diperbarui. Berlaku saat ia masuk lagi.`,
+      )
       onSaved()
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Gagal mengubah peran.', 'error')
@@ -523,6 +530,9 @@ function FormUbahPeran({
   return (
     <Modal open={!!user} onClose={onClose} title={user ? `Ubah Peran: ${user.name}` : 'Ubah Peran'}>
       <form onSubmit={simpan} className="space-y-4">
+        <Field label="Email" hint="Email untuk masuk. Kata sandi tidak berubah.">
+          <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        </Field>
         <PilihPeranLingkup
           role={role}
           chapterId={chapterId}
@@ -531,7 +541,8 @@ function FormUbahPeran({
           onChapter={setChapterId}
         />
         <p className="text-xs leading-relaxed text-ink-500">
-          Peran dan lingkup dibawa di dalam sesi, jadi perubahan berlaku saat pengguna ini masuk lagi.
+          Peran dan lingkup dibawa di dalam sesi, jadi perubahan berlaku saat pengguna ini masuk lagi. Setelah email
+          diganti, pengguna ini masuk dengan email baru.
         </p>
         <div className="flex justify-end gap-2 pt-1">
           <Button type="button" variant="outline" onClick={onClose}>
