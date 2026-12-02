@@ -469,6 +469,15 @@
           "required": false,
           "description": "Kosong atau null = nasional.",
           "complex": false
+        },
+        {
+          "name": "email",
+          "label": "Email baru",
+          "type": "string",
+          "format": "email",
+          "required": false,
+          "description": "Opsional. Kosong atau tidak dikirim = email tidak berubah. Diubah dalam transaksi yang sama dengan peran.",
+          "complex": false
         }
       ],
       "bodyRequired": true,

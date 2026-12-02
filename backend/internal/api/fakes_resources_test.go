@@ -537,7 +537,7 @@ func (s *fakeUserStore) CountAdmins(context.Context) (int, error) {
 // admin-terakhir dan penulisannya terjadi di bawah SATU lock, tidak terpisah.
 // Kalau fake memisahkannya, tes in-memory akan menguji perilaku yang berbeda
 // dari produksi — persis celah yang membuat balapan ini lolos selama ini.
-func (s *fakeUserStore) UpdateRoleGuarded(_ context.Context, id string, role domain.UserRole, chapterID *string) (*domain.User, error) {
+func (s *fakeUserStore) UpdateRoleGuarded(_ context.Context, id string, role domain.UserRole, chapterID *string, email string) (*domain.User, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	u, ok := s.items[id]
@@ -549,6 +549,9 @@ func (s *fakeUserStore) UpdateRoleGuarded(_ context.Context, id string, role dom
 	}
 	u.Role = role
 	u.ChapterID = chapterID
+	if email != "" {
+		u.Email = domain.NormalizeEmail(email)
+	}
 	s.items[id] = u
 	out := u
 	return &out, nil

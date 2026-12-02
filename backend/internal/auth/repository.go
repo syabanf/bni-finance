@@ -119,7 +119,7 @@ var ErrLastAdmin = errors.New("admin terakhir tidak boleh diturunkan atau dihapu
 
 // UpdateRoleGuarded menurunkan peran dengan penjaga admin terakhir DI DALAM
 // transaksi yang sama, sehingga pemeriksaan dan penulisannya tak terpisahkan.
-func (r *Repository) UpdateRoleGuarded(ctx context.Context, id string, role domain.UserRole, chapterID *string) (*domain.User, error) {
+func (r *Repository) UpdateRoleGuarded(ctx context.Context, id string, role domain.UserRole, chapterID *string, email string) (*domain.User, error) {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("mulai transaksi: %w", err)
@@ -141,11 +141,16 @@ func (r *Repository) UpdateRoleGuarded(ctx context.Context, id string, role doma
 	}
 
 	user, err := scan(tx.QueryRow(ctx,
-		"UPDATE users SET role = $2, chapter_id = $3, updated_at = now() WHERE id = $1 RETURNING "+columns,
-		id, role, chapterID))
+		// Email kosong berarti tidak diubah. Diubah di transaksi yang sama
+		// dengan peran, jadi tidak ada perubahan setengah jadi.
+		"UPDATE users SET role = $2, chapter_id = $3, email = coalesce(nullif($4, ''), email), updated_at = now() WHERE id = $1 RETURNING "+columns,
+		id, role, chapterID, domain.NormalizeEmail(email)))
 	if err != nil {
-		if strings.Contains(err.Error(), "23503") {
+		switch {
+		case strings.Contains(err.Error(), "23503"):
 			return nil, httpx.BadRequest("chapterId tidak ditemukan")
+		case strings.Contains(err.Error(), "23505"):
+			return nil, httpx.Conflict("email tersebut sudah dipakai akun lain")
 		}
 		return nil, err
 	}

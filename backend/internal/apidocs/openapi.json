@@ -640,6 +640,12 @@
                     "type": "string",
                     "nullable": true,
                     "description": "Kosong atau null = nasional."
+                  },
+                  "email": {
+                    "title": "Email baru",
+                    "type": "string",
+                    "format": "email",
+                    "description": "Opsional. Kosong atau tidak dikirim = email tidak berubah. Diubah dalam transaksi yang sama dengan peran."
                   }
                 }
               }
@@ -667,7 +673,7 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "Ini satu-satunya admin",
+            "description": "Ini satu-satunya admin, atau email sudah dipakai akun lain",
             "content": {
               "application/json": {
                 "schema": {

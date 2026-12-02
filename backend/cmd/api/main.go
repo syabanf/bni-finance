@@ -250,16 +250,18 @@ func run(log *slog.Logger) error {
 		SetelahMenandai(angkaBerubah).
 		Jalankan(workerCtx)
 
-	// Kurs pajak KMK diperiksa saat start lalu sekali sehari; kurs USD di
+	// Kurs pajak KMK diperiksa saat start lalu setiap 6 jam (30 menit setelah gagal); kurs USD di
 	// fee_settings mengikutinya kecuali app_settings.kurs_kmk_otomatis = false.
 	// Melewati settings.Service supaya Rupiah ikut diturunkan ulang dari USD.
 	//
-	// Dengan beberapa replika, hanya yang pertama mengambil giliran dalam 20 jam
-	// yang memeriksa. Worker pengingat tidak butuh ini: ia sudah memakai
+	// Dengan beberapa replika, hanya yang pertama mengambil giliran dalam 25
+	// menit yang memeriksa. Worker pengingat tidak butuh ini: ia sudah memakai
 	// advisory lock Postgres.
 	go kurs.NewWorker(settingsSvc, log).
 		HanyaSatuReplika(func(ctx context.Context) bool {
-			return rdb.Sekali(ctx, "kurs:giliran", 20*time.Hour)
+			// Lebih pendek dari selang ulang 30 menit, supaya replika yang gagal
+			// membaca sumbernya bisa mencoba lagi pada gilirannya sendiri.
+			return rdb.Sekali(ctx, "kurs:giliran", 25*time.Minute)
 		}).
 		Jalankan(workerCtx)
 
