@@ -202,7 +202,7 @@ export const ALUR: AlurPanduan[] = [
       { teks: 'Pilih chapter atau Semua chapter, periksa member yang dicentang, lalu tekan Kirim permintaan. MC tiap chapter menerima email.' },
       { teks: 'Kolom Status renewal menunjukkan tahap tiap member sampai lunas.', buka: '/renewal', tunjuk: 'renewal-list' },
       {
-        teks: 'Member yang sudah Diterima tapi belum punya invoice menampilkan tombol Buat invoice. Tombol itu membuka formulir dengan tipe Renewal dan member tersebut sudah terpilih.',
+        teks: 'Member yang sudah Diterima tapi belum punya invoice menampilkan tombol Buat invoice. Tekan, lalu setujui: invoice renewal langsung dibuat dan dikirim lewat Paper.id tanpa pindah halaman. Buat Invoice di atas daftar menagih semuanya sekaligus.',
         buka: '/renewal',
         tunjuk: 'renewal-list',
       },
@@ -497,7 +497,7 @@ export const FAQ: { kelompok: string; butir: FaqPanduan[] }[] = [
       },
       {
         tanya: 'Apakah invoice renewal harus dibuat satu per satu?',
-        jawab: 'Tidak. Saat MC menjawab Diterima, sistem membuat dan mengirim invoicenya sendiri. Untuk yang lain, di Perlu Tindakan centang member di Renewal Jatuh Tempo lalu tekan Buat Invoice Renewal.',
+        jawab: 'Tidak. Saat MC menjawab Diterima, sistem membuat dan mengirim invoicenya sendiri. Yang Diterima tapi belum punya invoice ditagih sekaligus lewat Buat Invoice di atas daftar Konfirmasi Renewal. Untuk yang lain, di Perlu Tindakan centang member di Renewal Jatuh Tempo lalu tekan Buat Invoice Renewal.',
         peran: ['admin'],
       },
       {
