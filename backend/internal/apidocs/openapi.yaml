@@ -2709,6 +2709,55 @@ paths:
         "400": { description: "answer tidak sah atau 'pending'" }
         "403": { description: Peran tidak boleh menjawab }
         "404": { description: Permintaan tidak ada, atau milik chapter lain }
+  /api/v1/renewal-requests/{id}/invoice:
+    post:
+      tags: [Member]
+      summary: Buat dan kirim invoice dari konfirmasi Diterima
+      description: |
+        **Admin saja.** Menerbitkan invoice renewal untuk konfirmasi yang sudah
+        dijawab Diterima tetapi belum punya invoice, lalu mengirimnya lewat
+        Paper.id dengan atas nama bawaan (masukan klien 3 Desember 2026: admin
+        menagih langsung dari baris Konfirmasi Renewal tanpa membuka formulir).
+        Pengaturan `renewal_invoice_otomatis` tidak berlaku, karena admin yang
+        meminta.
+
+        Konfirmasi yang belum dijawab Diterima dijawab **400**; yang sudah
+        punya invoice dijawab **409**. Invoice yang gagal dikirim tetap draft,
+        dan `tagihan.pesan` menyebut alasannya.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Invoice dibuat. Badan berisi konfirmasi beserta `tagihan`, sama seperti jawaban PATCH.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  stage: { type: string }
+                  invoiceId: { type: string, nullable: true }
+                  invoiceNumber: { type: string, nullable: true }
+                  tagihan:
+                    type: object
+                    properties:
+                      invoiceId: { type: string }
+                      number: { type: string }
+                      terkirim: { type: boolean }
+                      mode: { type: string, enum: [kirim] }
+                      pesan: { type: string }
+        "400":
+          description: Konfirmasi belum dijawab Diterima
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: Konfirmasi ini sudah punya invoice
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
   /api/v1/business-fields:
     get:
       tags: [Member]

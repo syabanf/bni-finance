@@ -41,6 +41,7 @@ import { usePaginasi } from '@/hooks/usePaginasi'
 import { RenewalSubmissionPage } from './RenewalSubmissionPage'
 import { useKota } from '@/features/kota/useKota'
 import { PilihKota } from '@/features/kota/PilihKota'
+import { laporMassal } from '@/lib/laporMassal'
 
 /**
  * Konfirmasi renewal — ST menanyakan, MC menjawab.
@@ -219,12 +220,9 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   }, [tersaring])
 
   // Invoice terbit otomatis saat MC menjawab Diterima. Yang masih Diterima
-  // tanpa invoice adalah sisa: dijawab sebelum fitur itu ada, atau invoicenya
-  // dibatalkan. Admin menagihnya lewat Buat Invoice dalam keadaan terpilih.
-  const siapDitagih = useMemo(
-    () => tersaring.filter((r) => r.stage === 'will_renew').map((r) => r.memberId),
-    [tersaring],
-  )
+  // tanpa invoice adalah sisa: invoice otomatis mati, dijawab sebelum fitur
+  // itu ada, atau invoicenya dibatalkan. Admin menagihnya dari halaman ini.
+  const siapDitagih = useMemo(() => tersaring.filter((r) => r.stage === 'will_renew'), [tersaring])
 
   const [terpilih, setTerpilih] = useState<Set<string>>(new Set())
   const [massalSibuk, setMassalSibuk] = useState(false)
@@ -261,30 +259,53 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
         berhasil += 1
         if (hasil.tagihan?.terkirim) terkirim += 1
         else if (hasil.tagihan?.mode === 'draft' && hasil.tagihan.invoiceId) draft += 1
-        else if (hasil.tagihan) belumTerkirim.push(r.memberName ?? r.memberId)
-      } catch {
-        gagal.push(r.memberName ?? r.memberId)
+        else if (hasil.tagihan) belumTerkirim.push(`${r.memberName ?? r.memberId}: ${hasil.tagihan.pesan ?? 'invoice belum terkirim'}`)
+      } catch (err) {
+        gagal.push(`${r.memberName ?? r.memberId}: ${err instanceof Error ? err.message : 'gagal'}`)
       }
     }
     setMassalSibuk(false)
     setTerpilih(new Set())
     permintaan.reload()
-    const daftarNama = (n: string[]) => `${n.slice(0, 3).join(', ')}${n.length > 3 ? '…' : ''}`
-    toast(
-      [
-        `${berhasil} konfirmasi diperbarui`,
-        terkirim > 0 ? `${terkirim} invoice terkirim` : null,
-        draft > 0 ? `${draft} invoice dibuat sebagai draft` : null,
-        belumTerkirim.length > 0 ? `invoice ${daftarNama(belumTerkirim)} belum terkirim, cek di halaman invoice` : null,
-        gagal.length > 0 ? `${gagal.length} gagal: ${daftarNama(gagal)}` : null,
-      ]
-        .filter(Boolean)
-        .join(', ') + '.',
-      gagal.length > 0 || belumTerkirim.length > 0 ? 'error' : 'success',
+    laporMassal(
+      toast,
+      berhasil
+        ? [
+            `${berhasil} konfirmasi diperbarui`,
+            terkirim > 0 ? `${terkirim} invoice terkirim lewat Paper.id` : null,
+            draft > 0 ? `${draft} invoice dibuat sebagai draft` : null,
+          ]
+            .filter(Boolean)
+            .join(', ') + '.'
+        : null,
+      [...belumTerkirim, ...gagal],
     )
   }
 
   // Membatalkan mengikuti hak menulis (admin dan ST), sama seperti meminta.
+  // Menerbitkan dan mengirim invoice di tempat (masukan klien 3 Desember
+  // 2026): admin tidak pindah ke formulir Buat Invoice lalu kembali.
+  const buatInvoice = async (daftar: RenewalRequest[]) => {
+    const nama = daftar.length === 1 ? (daftar[0].memberName ?? 'member ini') : `${daftar.length} member`
+    if (!window.confirm(`Buat dan kirim invoice renewal untuk ${nama} lewat Paper.id?`)) return
+    setMemproses(daftar.length === 1 ? daftar[0].id : 'semua')
+    const terkirim: string[] = []
+    const gagal: string[] = []
+    // Satu kegagalan tidak membatalkan sisanya; alasannya disebut per member.
+    for (const r of daftar) {
+      try {
+        const { tagihan } = await renewalService.createInvoice(r.id)
+        if (tagihan?.terkirim) terkirim.push(tagihan.number ?? r.memberName ?? r.id)
+        else gagal.push(`${r.memberName ?? r.memberId}: ${tagihan?.pesan ?? 'invoice belum terkirim'}`)
+      } catch (err) {
+        gagal.push(`${r.memberName ?? r.memberId}: ${err instanceof Error ? err.message : 'gagal'}`)
+      }
+    }
+    laporMassal(toast, terkirim.length ? `Invoice ${terkirim.join(', ')} terkirim lewat Paper.id.` : null, gagal)
+    setMemproses(null)
+    permintaan.reload()
+  }
+
   const kirimDraft = async (r: RenewalRequest) => {
     if (!r.invoiceId || !window.confirm(`Kirim ${r.invoiceNumber ?? 'invoice'} untuk ${r.memberName ?? 'member ini'} lewat Paper.id?`)) return
     setMemproses(r.id)
@@ -325,7 +346,12 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
         toast(`${r.memberName ?? r.memberId}: Diterima, tetapi ${tagihan.pesan ?? 'invoice belum terkirim'}.`, 'error')
       } else {
         toast(
-          `${r.memberName ?? r.memberId}: ${LABEL[answer]}${tagihan ? `, invoice ${tagihan.number} terkirim` : ''}.`,
+          `${r.memberName ?? r.memberId}: ${LABEL[answer]}` +
+            (tagihan
+              ? `, invoice ${tagihan.number} terkirim lewat Paper.id.`
+              : answer === 'will_renew'
+                ? `. Invoice otomatis mati; ${bolehTagih ? 'tekan Buat invoice untuk menagih' : 'admin yang membuat invoicenya'}.`
+                : '.'),
         )
       }
       permintaan.reload()
@@ -390,10 +416,7 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
           action={
             <div className="flex flex-wrap items-center gap-2">
               {bolehTagih && siapDitagih.length > 0 && (
-                <Button
-                  size="sm"
-                  onClick={() => navigate(`/invoices/new?type=renewal&member=${siapDitagih.join(',')}`)}
-                >
+                <Button size="sm" loading={memproses === 'semua'} onClick={() => buatInvoice(siapDitagih)}>
                   <FileText className="h-4 w-4" />
                   Buat Invoice ({siapDitagih.length})
                 </Button>
@@ -653,15 +676,16 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                               />
                             </>
                           )}
-                          {/* Tagihan langsung dari baris (masukan klien 2 Desember
-                              2026): Diterima tanpa invoice dibuatkan invoice, dan
-                              draft yang gagal terkirim otomatis dikirim ulang. */}
+                          {/* Tagihan langsung dari baris (masukan klien 2 dan 3
+                              Desember 2026): Diterima tanpa invoice langsung
+                              dibuatkan dan dikirim, draft dikirim ulang. */}
                           {bolehTagih && r.stage === 'will_renew' && (
                             <TombolJawab
                               icon={FileText}
                               label="Buat invoice"
                               tone="hover:text-brand-600"
-                              onClick={() => navigate(`/invoices/new?type=renewal&member=${r.memberId}`)}
+                              disabled={memproses === r.id || memproses === 'semua'}
+                              onClick={() => buatInvoice([r])}
                             />
                           )}
                           {bolehTagih && r.stage === 'invoice_draft' && r.invoiceId && (

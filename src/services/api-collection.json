@@ -2608,6 +2608,27 @@
       "admin": true
     },
     {
+      "id": "post:/api/v1/renewal-requests/{id}/invoice",
+      "method": "POST",
+      "path": "/api/v1/renewal-requests/{id}/invoice",
+      "tag": "Member",
+      "summary": "Buat dan kirim invoice dari konfirmasi Diterima",
+      "description": "**Admin saja.** Menerbitkan invoice renewal untuk konfirmasi yang sudah\ndijawab Diterima tetapi belum punya invoice, lalu mengirimnya lewat\nPaper.id dengan atas nama bawaan (masukan klien 3 Desember 2026: admin\nmenagih langsung dari baris Konfirmasi Renewal tanpa membuka formulir).\nPengaturan `renewal_invoice_otomatis` tidak berlaku, karena admin yang\nmeminta.\n\nKonfirmasi yang belum dijawab Diterima dijawab **400**; yang sudah\npunya invoice dijawab **409**. Invoice yang gagal dikirim tetap draft,\ndan `tagihan.pesan` menyebut alasannya.\n",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "type": "string",
+          "description": ""
+        }
+      ],
+      "bodyRequired": false,
+      "multipart": false,
+      "auth": true,
+      "admin": true
+    },
+    {
       "id": "get:/api/v1/chapters",
       "method": "GET",
       "path": "/api/v1/chapters",

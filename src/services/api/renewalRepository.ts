@@ -48,4 +48,7 @@ export const apiRenewalRepository: RenewalRepository = {
       note: note?.trim() || null,
     })
   },
+  async createInvoice(id) {
+    return api.post<RenewalRequest & { tagihan?: HasilTagih }>(`/renewal-requests/${encodeURIComponent(id)}/invoice`, {})
+  },
 }

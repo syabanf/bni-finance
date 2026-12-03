@@ -734,3 +734,56 @@ func TestUbahEmailPengguna(t *testing.T) {
 	s.req(t, http.MethodPatch, "/api/v1/users/"+a.ID+"/role",
 		`{"role":"st","chapterId":"ch-akun","email":"bukan-email"}`, http.StatusBadRequest)
 }
+
+// Buat invoice langsung dari baris Konfirmasi Renewal (masukan klien 3
+// Desember 2026). Berlaku walau invoice otomatis dimatikan, hanya untuk admin,
+// dan hanya sekali per konfirmasi.
+func TestBuatInvoiceDariKonfirmasi(t *testing.T) {
+	s := newLiveServer(t)
+	s.req(t, http.MethodPut, "/api/v1/app-settings/renewal_invoice_otomatis", `{"value":"mati"}`, http.StatusOK)
+	t.Cleanup(func() {
+		_, _ = s.pool.Exec(context.Background(), "DELETE FROM app_settings WHERE key = 'renewal_invoice_otomatis'")
+	})
+	s.req(t, http.MethodPost, "/api/v1/chapters",
+		`{"id":"ch-langsung","name":"Langsung","displayName":"BNI Langsung","cityName":"Jakarta"}`, http.StatusCreated)
+	var m domain.Member
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members",
+		`{"chapterId":"ch-langsung","name":"Anggota Langsung","renewalDate":"`+inDays(20)+`"}`, http.StatusCreated), &m)
+	periode := "uji-langsung"
+	testdb.Periode(t, s.pool, periode)
+	s.req(t, http.MethodPost, "/api/v1/renewal-requests", `{"memberIds":["`+m.ID+`"],"period":"`+periode+`"}`, http.StatusCreated)
+	var daftar struct{ Data []domain.RenewalRequest }
+	mustJSON(t, s.req(t, http.MethodGet, "/api/v1/renewal-requests?period="+periode, "", http.StatusOK), &daftar)
+	id := daftar.Data[0].ID
+	jalur := "/api/v1/renewal-requests/" + id + "/invoice"
+	mc := s.tokenPeran(t, domain.RoleMC, "ch-langsung")
+
+	// Belum dijawab: belum bisa ditagih.
+	s.req(t, http.MethodPost, jalur, "", http.StatusBadRequest)
+
+	var jawab struct{ Tagihan *struct{ InvoiceID string } }
+	mustJSON(t, s.reqAs(t, mc, http.MethodPatch, "/api/v1/renewal-requests/"+id, `{"answer":"will_renew"}`, http.StatusOK), &jawab)
+	if jawab.Tagihan != nil {
+		t.Fatalf("invoice otomatis mati tetap menagih: %+v", jawab.Tagihan)
+	}
+
+	s.reqAs(t, mc, http.MethodPost, jalur, "", http.StatusForbidden)
+
+	// Paper.id tidak dikonfigurasi di tes ini: invoice terbit sebagai draft
+	// dan alasannya ikut dilaporkan.
+	var hasil struct {
+		Stage   domain.RenewalStage
+		Tagihan struct {
+			InvoiceID, Number, Mode, Pesan string
+			Terkirim                       bool
+		}
+	}
+	mustJSON(t, s.req(t, http.MethodPost, jalur, "", http.StatusOK), &hasil)
+	if hasil.Tagihan.InvoiceID == "" || hasil.Tagihan.Mode != "kirim" || hasil.Tagihan.Terkirim ||
+		!strings.Contains(hasil.Tagihan.Pesan, "belum terkirim") || hasil.Stage != domain.StageInvoiceDraft {
+		t.Fatalf("buat invoice: %+v", hasil)
+	}
+
+	// Tombol yang ditekan dua kali tidak menerbitkan invoice kedua.
+	s.req(t, http.MethodPost, jalur, "", http.StatusConflict)
+}

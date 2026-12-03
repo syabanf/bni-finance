@@ -51,6 +51,7 @@ import { usePaginasi } from '@/hooks/usePaginasi'
 import { useTampilan, type Tampilan } from '@/hooks/useTampilan'
 import { useKota } from '@/features/kota/useKota'
 import { PilihKota } from '@/features/kota/PilihKota'
+import { laporMassal } from '@/lib/laporMassal'
 
 /** Tiga daftar berbagi satu halaman, jadi tiap daftar dipotong lebih pendek. */
 const PER_SEKSI = 10
@@ -139,18 +140,17 @@ function OverdueSection({
   const ingatkanTerpilih = async () => {
     setSibuk('ingat')
     const gagal: string[] = []
+    const alasan: string[] = []
     for (const inv of terpilih) {
       try {
         await invoiceService.resend(inv.id)
-      } catch {
+      } catch (err) {
         gagal.push(inv.id)
+        alasan.push(`${inv.number} (${err instanceof Error ? err.message : 'gagal'})`)
       }
     }
     const terkirim = terpilih.length - gagal.length
-    toast(
-      gagal.length ? `${terkirim} pengingat terkirim, ${gagal.length} gagal.` : `${terkirim} pengingat terkirim lewat Paper.id.`,
-      gagal.length ? 'error' : 'success',
-    )
+    laporMassal(toast, terkirim ? `${terkirim} pengingat terkirim lewat Paper.id.` : null, alasan)
     setSelected(new Set(gagal))
     setSibuk(null)
   }
@@ -160,9 +160,10 @@ function OverdueSection({
     setSibuk('void')
     try {
       const hasil = await invoiceService.voidBulk(terpilih.map((i) => i.id))
-      toast(
-        hasil.gagal ? `${hasil.berhasil} di-void, ${hasil.gagal} gagal.` : `${hasil.berhasil} invoice di-void.`,
-        hasil.gagal ? 'error' : 'success',
+      laporMassal(
+        toast,
+        hasil.berhasil ? `${hasil.berhasil} invoice di-void dan dihapus di Paper.id.` : null,
+        hasil.baris.filter((b) => !b.berhasil).map((b) => `${b.number ?? b.invoiceId} (${b.alasan ?? 'gagal'})`),
       )
       setSelected(new Set(hasil.baris.filter((b) => !b.berhasil).map((b) => b.invoiceId)))
       onBerubah()

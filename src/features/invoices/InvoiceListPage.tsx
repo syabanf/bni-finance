@@ -42,6 +42,7 @@ import { printTableReport } from '@/lib/pdfReport'
 import { useTampilan } from '@/hooks/useTampilan'
 import { useKota } from '@/features/kota/useKota'
 import { PilihKota } from '@/features/kota/PilihKota'
+import { laporMassal } from '@/lib/laporMassal'
 
 type StatusFilter = InvoiceStatus | 'all' | 'outstanding' | 'void'
 
@@ -266,15 +267,10 @@ export function InvoiceListPage() {
     setMembatalkan(true)
     try {
       const hasil = await invoiceService.voidBulk(selectedVoidable.map((inv) => inv.id))
-      const gagal = hasil.baris.filter((b) => !b.berhasil)
-      toast(
-        gagal.length === 0
-          ? `${hasil.berhasil} invoice di-void.`
-          : `${hasil.berhasil} di-void, ${gagal.length} gagal: ${gagal
-              .slice(0, 3)
-              .map((b) => `${b.number ?? b.invoiceId} (${b.alasan ?? 'gagal'})`)
-              .join('; ')}`,
-        gagal.length === 0 ? undefined : 'error',
+      laporMassal(
+        toast,
+        hasil.berhasil ? `${hasil.berhasil} invoice di-void dan dihapus di Paper.id.` : null,
+        hasil.baris.filter((b) => !b.berhasil).map((b) => `${b.number ?? b.invoiceId} (${b.alasan ?? 'gagal'})`),
       )
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Gagal void invoice.', 'error')
@@ -335,22 +331,12 @@ export function InvoiceListPage() {
     setSelected(new Set())
     reload()
 
-    // Ringkasan yang menyebutkan keduanya. "3 gagal" tanpa menyebut yang mana
-    // memaksa orang menelusuri satu per satu; nomornya disebut supaya bisa
-    // langsung ditindaklanjuti.
-    if (gagal.length === 0) {
-      toast(`${sent} invoice berhasil dikirim ke Paper.id.`)
-      return
-    }
-    const contoh = gagal
-      .slice(0, 3)
-      .map((g) => `${g.number} (${g.reason})`)
-      .join('; ')
-    const sisa = gagal.length > 3 ? ` dan ${gagal.length - 3} lainnya` : ''
-    toast(
-      `${sent} berhasil, ${gagal.length} gagal — ${contoh}${sisa}. ` +
-        `Detail tiap panggilan ada di halaman Blackbox.`,
-      sent === 0 ? 'error' : 'info',
+    // Yang berhasil dan yang gagal dilaporkan terpisah, dan nomor yang gagal
+    // disebut beserta alasannya supaya bisa langsung ditindaklanjuti.
+    laporMassal(
+      toast,
+      sent ? `${sent} invoice berhasil dikirim ke Paper.id.` : null,
+      gagal.map((g) => `${g.number} (${g.reason})`),
     )
   }
 

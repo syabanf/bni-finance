@@ -167,6 +167,8 @@ export interface RenewalRepository {
    * mengirim invoice renewal; hasilnya ada di `tagihan`.
    */
   answer(id: string, answer: RenewalAnswer, note?: string): Promise<RenewalRequest & { tagihan?: HasilTagih }>
+  /** Admin: terbitkan dan kirim invoice renewal untuk konfirmasi Diterima yang belum punya invoice. */
+  createInvoice(id: string): Promise<RenewalRequest & { tagihan?: HasilTagih }>
   /** Batalkan permintaan yang belum dijawab (admin, ST). */
   cancel(id: string): Promise<void>
   /** Ringkasan per periode dan per chapter (periode terpilih), dalam lingkup chapter pengguna. */

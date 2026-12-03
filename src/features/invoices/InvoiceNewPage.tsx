@@ -24,6 +24,7 @@ import { getAppSetting } from '@/services/appSettings'
 import { addDays, addYear, todayISO } from '@/lib/date'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { cn } from '@/lib/cn'
+import { laporMassal } from '@/lib/laporMassal'
 
 /**
  * Awal periode invoice renewal: melanjutkan invoice terakhir member itu, atau,
@@ -268,16 +269,8 @@ export function InvoiceNewPage() {
       ? `${dibuat.length} invoice dibuat, ${terkirim} terkirim`
       : `${dibuat.length} invoice draft dibuat`
 
-    if (gagal.length === 0) {
-      toast(`${ringkas}.`)
-    } else {
-      // Nama yang gagal disebut, bukan hanya jumlahnya: "3 gagal" memaksa orang
-      // menelusuri satu per satu untuk tahu siapa.
-      const contoh = gagal.slice(0, 3).map((g) => `${g.nama}: ${g.sebab}`).join('; ')
-      const sisa = gagal.length > 3 ? ` dan ${gagal.length - 3} lainnya` : ''
-      toast(`${ringkas}; ${gagal.length} gagal — ${contoh}${sisa}.`,
-        dibuat.length === 0 ? 'error' : 'info')
-    }
+    // Nama yang gagal disebut beserta sebabnya, terpisah dari yang berhasil.
+    laporMassal(toast, dibuat.length ? `${ringkas}.` : null, gagal.map((g) => `${g.nama}: ${g.sebab}`))
 
     // Satu invoice dibuka langsung; lebih dari satu dibawa ke daftarnya, karena
     // tidak ada satu pun di antaranya yang lebih layak dibuka daripada yang lain.

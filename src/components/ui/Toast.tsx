@@ -34,8 +34,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const toast = useCallback(
     (message: string, tone: ToastTone = 'success') => {
       const id = ++counter
-      setToasts((t) => [...t, { id, tone, message }])
-      setTimeout(() => remove(id), 3800)
+      // Lima terakhir saja, karena kegagalan tidak hilang sendiri.
+      setToasts((t) => [...t, { id, tone, message }].slice(-5))
+      // Kegagalan menetap sampai ditutup: pesan yang hilang sebelum terbaca
+      // sama saja dengan tidak memberi tahu. Yang lain bertahan lebih lama
+      // untuk pesan panjang.
+      if (tone !== 'error') setTimeout(() => remove(id), Math.min(9000, Math.max(3800, message.length * 60)))
     },
     [remove],
   )
@@ -55,6 +59,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             return (
               <div
                 key={t.id}
+                role={t.tone === 'error' ? 'alert' : 'status'}
                 className="pointer-events-auto flex items-stretch overflow-hidden rounded-xl border border-ink-100 bg-white shadow-card-hover animate-fade-in"
               >
                 <div className={cn('w-1', c.bar)} />
@@ -63,6 +68,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   <p className="flex-1 text-sm text-ink-700">{t.message}</p>
                   <button
                     onClick={() => remove(t.id)}
+                    aria-label="Tutup notifikasi"
                     className="rounded-md p-0.5 text-ink-400 hover:bg-ink-100 hover:text-ink-700"
                   >
                     <X className="h-4 w-4" />
