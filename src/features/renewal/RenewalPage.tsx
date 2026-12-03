@@ -41,6 +41,7 @@ import { usePaginasi } from '@/hooks/usePaginasi'
 import { RenewalSubmissionPage } from './RenewalSubmissionPage'
 import { useKota } from '@/features/kota/useKota'
 import { PilihKota } from '@/features/kota/PilihKota'
+import { laporMassal } from '@/lib/laporMassal'
 
 /**
  * Konfirmasi renewal — ST menanyakan, MC menjawab.
@@ -258,26 +259,26 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
         berhasil += 1
         if (hasil.tagihan?.terkirim) terkirim += 1
         else if (hasil.tagihan?.mode === 'draft' && hasil.tagihan.invoiceId) draft += 1
-        else if (hasil.tagihan) belumTerkirim.push(r.memberName ?? r.memberId)
-      } catch {
-        gagal.push(r.memberName ?? r.memberId)
+        else if (hasil.tagihan) belumTerkirim.push(`${r.memberName ?? r.memberId}: ${hasil.tagihan.pesan ?? 'invoice belum terkirim'}`)
+      } catch (err) {
+        gagal.push(`${r.memberName ?? r.memberId}: ${err instanceof Error ? err.message : 'gagal'}`)
       }
     }
     setMassalSibuk(false)
     setTerpilih(new Set())
     permintaan.reload()
-    const daftarNama = (n: string[]) => `${n.slice(0, 3).join(', ')}${n.length > 3 ? '…' : ''}`
-    toast(
-      [
-        `${berhasil} konfirmasi diperbarui`,
-        terkirim > 0 ? `${terkirim} invoice terkirim` : null,
-        draft > 0 ? `${draft} invoice dibuat sebagai draft` : null,
-        belumTerkirim.length > 0 ? `invoice ${daftarNama(belumTerkirim)} belum terkirim, cek di halaman invoice` : null,
-        gagal.length > 0 ? `${gagal.length} gagal: ${daftarNama(gagal)}` : null,
-      ]
-        .filter(Boolean)
-        .join(', ') + '.',
-      gagal.length > 0 || belumTerkirim.length > 0 ? 'error' : 'success',
+    laporMassal(
+      toast,
+      berhasil
+        ? [
+            `${berhasil} konfirmasi diperbarui`,
+            terkirim > 0 ? `${terkirim} invoice terkirim lewat Paper.id` : null,
+            draft > 0 ? `${draft} invoice dibuat sebagai draft` : null,
+          ]
+            .filter(Boolean)
+            .join(', ') + '.'
+        : null,
+      [...belumTerkirim, ...gagal],
     )
   }
 
@@ -300,8 +301,7 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
         gagal.push(`${r.memberName ?? r.memberId}: ${err instanceof Error ? err.message : 'gagal'}`)
       }
     }
-    if (terkirim.length) toast(`Invoice ${terkirim.join(', ')} terkirim lewat Paper.id.`)
-    if (gagal.length) toast(gagal.join(' · '), 'error')
+    laporMassal(toast, terkirim.length ? `Invoice ${terkirim.join(', ')} terkirim lewat Paper.id.` : null, gagal)
     setMemproses(null)
     permintaan.reload()
   }
@@ -346,7 +346,12 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
         toast(`${r.memberName ?? r.memberId}: Diterima, tetapi ${tagihan.pesan ?? 'invoice belum terkirim'}.`, 'error')
       } else {
         toast(
-          `${r.memberName ?? r.memberId}: ${LABEL[answer]}${tagihan ? `, invoice ${tagihan.number} terkirim` : ''}.`,
+          `${r.memberName ?? r.memberId}: ${LABEL[answer]}` +
+            (tagihan
+              ? `, invoice ${tagihan.number} terkirim lewat Paper.id.`
+              : answer === 'will_renew'
+                ? `. Invoice otomatis mati; ${bolehTagih ? 'tekan Buat invoice untuk menagih' : 'admin yang membuat invoicenya'}.`
+                : '.'),
         )
       }
       permintaan.reload()

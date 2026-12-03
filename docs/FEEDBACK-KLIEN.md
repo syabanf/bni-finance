@@ -32,6 +32,7 @@ Masukan setelah Paper.id tersambung.
 | F-28 | Buat Invoice: daftar chapter dan member kosong | Formulir hanya memuat member yang boleh ditagih tipe itu; bawaannya Pendaftaran, dan member hasil impor sudah aktif | Semua member dan chapter tampil; yang belum bisa ditagih terkunci dengan alasannya |
 | F-29 | Ubah peran MC/ST juga bisa mengubah email | Belum ada | Dialog Ubah Peran punya kolom email; diubah dalam transaksi yang sama, email ganda ditolak |
 | F-30 | Buat invoice dari Konfirmasi Renewal masih bolak-balik (3 Desember) | Tombol Buat invoice membuka formulir Buat Invoice, lalu admin kembali ke Konfirmasi Renewal | Buat invoice di baris dan Buat Invoice (n) di atas daftar langsung menerbitkan dan mengirim invoice lewat Paper.id tanpa pindah halaman, walau invoice otomatis mati |
+| F-31 | Berhasil atau gagal kirim ke Paper.id, pengguna harus diberi tahu (3 Desember) | Notifikasi gagal hilang setelah 3,8 detik; hasil campuran tampil sebagai satu pesan biru; beberapa aksi massal tidak menyebut alasan gagal | Notifikasi gagal menetap sampai ditutup; aksi massal menampilkan notifikasi hijau untuk yang berhasil dan merah untuk yang gagal beserta nama dan alasannya |
 
 ## Putaran 30 November 2026
 
