@@ -184,6 +184,11 @@ export const ALUR: AlurPanduan[] = [
         buka: '/settings',
         tunjuk: 'settings-fee',
       },
+      {
+        teks: 'Tab Kurs berisi kurs USD ke Rupiah. Isi kurs KMK terbaru setiap kali terbit, lalu tekan Simpan Perubahan. Harga Rupiah dihitung ulang dari kurs itu.',
+        buka: '/settings',
+        tunjuk: 'biaya-tabs',
+      },
       { teks: 'Tab Alur Renewal mengatur invoice otomatis saat MC menerima, atas nama bawaan, dan apakah void ikut menghapus di Paper.id.' },
     ],
   },
@@ -196,6 +201,28 @@ export const ALUR: AlurPanduan[] = [
       { teks: 'Buka Konfirmasi Renewal, pilih periode, lalu tekan Minta Konfirmasi.', buka: '/renewal', tunjuk: 'renewal-masukkan' },
       { teks: 'Pilih chapter atau Semua chapter, periksa member yang dicentang, lalu tekan Kirim permintaan. MC tiap chapter menerima email.' },
       { teks: 'Kolom Status renewal menunjukkan tahap tiap member sampai lunas.', buka: '/renewal', tunjuk: 'renewal-list' },
+      {
+        teks: 'Member yang sudah Diterima tapi belum punya invoice menampilkan tombol Buat invoice. Tombol itu membuka formulir dengan tipe Renewal dan member tersebut sudah terpilih.',
+        buka: '/renewal',
+        tunjuk: 'renewal-list',
+      },
+      { teks: 'Bila invoicenya masih draft, misalnya karena gagal terkirim, tekan Kirim invoice di baris yang sama untuk mengirimnya lewat Paper.id.' },
+    ],
+  },
+  {
+    id: 'buat-invoice',
+    judul: 'Buat invoice dari menu',
+    ringkas: 'Semua chapter dan member tampil; yang belum bisa ditagih terkunci beserta alasannya.',
+    peran: ['admin'],
+    langkah: [
+      {
+        teks: 'Tekan + Buat Invoice, lalu pilih tipe Pendaftaran atau Renewal.',
+        buka: '/invoices/new',
+        tunjuk: 'invoice-new-form',
+      },
+      { teks: 'Saring dengan pilihan chapter atau cari nama. Semua chapter dan member tampil.' },
+      { teks: 'Member yang belum bisa ditagih tipe itu terkunci dan menyebut alasannya, misalnya Sudah member: tagih dengan tipe Renewal, atau Belum diminta konfirmasi.' },
+      { teks: 'Centang satu atau beberapa member, periksa ringkasan, lalu tekan Simpan sebagai Draft atau Buat & Kirim ke Paper.id.' },
     ],
   },
 
