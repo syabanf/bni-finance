@@ -112,8 +112,16 @@ func run(log *slog.Logger) error {
 	})
 
 	// Wire: repository → service → handler, one chain per resource.
-	surat := mailer.New(mailer.Config{APIKey: cfg.ResendAPIKey, From: cfg.MailFrom})
-	if !surat.Siap() {
+	// Pengirim tanpa kunci saat MAIL_AKTIF mati: setiap fitur email melihatnya
+	// sebagai belum dikonfigurasi dan mundur dengan rapi.
+	konfigSurat := mailer.Config{}
+	if cfg.MailAktif {
+		konfigSurat = mailer.Config{APIKey: cfg.ResendAPIKey, From: cfg.MailFrom}
+	}
+	surat := mailer.New(konfigSurat)
+	if !cfg.MailAktif {
+		log.Info("email aplikasi dimatikan (MAIL_AKTIF bukan true): OTP dilewati, reset kata sandi lewat admin, MC tidak menerima email renewal")
+	} else if !surat.Siap() {
 		// Peringatan, bukan galat fatal: aplikasinya tetap berguna tanpa email,
 		// hanya fitur yang membutuhkannya yang menjawab 503 dengan pesan jelas.
 		log.Warn("email belum dikonfigurasi, reset kata sandi, OTP, dan pemberitahuan renewal ke MC tidak akan berfungsi",

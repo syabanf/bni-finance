@@ -90,3 +90,21 @@ func TestPengirimSedomain(t *testing.T) {
 		}
 	}
 }
+
+// Email aplikasi mati kecuali MAIL_AKTIF=true (3 Desember 2026), walau kunci
+// Resend terisi.
+func TestEmailAplikasiBawaannyaMati(t *testing.T) {
+	for nilai, ingin := range map[string]bool{"": false, "false": false, "true": true} {
+		t.Setenv("DATABASE_URL", "postgres://x/y")
+		t.Setenv("JWT_SECRET", "rahasia-uji")
+		t.Setenv("RESEND_API_KEY", "re_uji")
+		t.Setenv("MAIL_AKTIF", nilai)
+		cfg, err := Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.MailAktif != ingin {
+			t.Errorf("MAIL_AKTIF=%q: MailAktif=%v, ingin %v", nilai, cfg.MailAktif, ingin)
+		}
+	}
+}
