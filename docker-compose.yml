@@ -36,7 +36,7 @@ services:
       retries: 20
     restart: unless-stopped
 
-  # Cache, pembatas login, dan giliran worker yang dibagi seluruh replika API.
+  # Cache dan pembatas login yang dibagi seluruh replika API.
   #
   # Tanpa persistensi (--save "" dan tanpa appendonly): seluruh isinya bisa
   # dibangun ulang dari Postgres, dan Redis yang restart hanya membuat beberapa

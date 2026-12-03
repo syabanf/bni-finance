@@ -28,7 +28,7 @@ Masukan setelah Paper.id tersambung.
 | No | Masukan | Penyebab | Perbaikan |
 | --- | --- | --- | --- |
 | F-26 | Setelah dikonfirmasi renewal, tidak bisa langsung buat invoice | Jawaban Diterima langsung membuat invoice; bila pengiriman ke Paper.id gagal, invoice tetap draft dan barisnya tidak punya aksi | Konfirmasi Renewal: admin mendapat **Buat invoice** (Diterima tanpa invoice) dan **Kirim invoice** (draft) per baris |
-| F-27 | Kurs tidak terupdate otomatis | Worker memeriksa KMK sekali sehari; situs Kemenkeu kadang tidak menjawab, jadi satu kegagalan menahan kurs sehari | Periksa setiap 6 jam, ulang 30 menit setelah gagal, kegagalan tampil di Pengaturan → Biaya → Kurs |
+| F-27 | Kurs tidak terupdate otomatis | Worker memeriksa KMK sekali sehari; situs Kemenkeu kadang tidak menjawab, jadi satu kegagalan menahan kurs sehari | Worker KMK dihapus (3 Desember): admin mengisi kurs sendiri di Pengaturan → Biaya → Kurs, dan Rupiah dihitung ulang saat disimpan |
 | F-28 | Buat Invoice: daftar chapter dan member kosong | Formulir hanya memuat member yang boleh ditagih tipe itu; bawaannya Pendaftaran, dan member hasil impor sudah aktif | Semua member dan chapter tampil; yang belum bisa ditagih terkunci dengan alasannya |
 | F-29 | Ubah peran MC/ST juga bisa mengubah email | Belum ada | Dialog Ubah Peran punya kolom email; diubah dalam transaksi yang sama, email ganda ditolak |
 

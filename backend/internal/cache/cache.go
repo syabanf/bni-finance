@@ -180,27 +180,6 @@ func (r *Redis) NaikkanGenerasi(ctx context.Context, key string) {
 	r.catat("incr", key, r.rdb.Incr(ctx, awalan+key).Err())
 }
 
-// Sekali memegang key selama ttl dan melaporkan apakah pemanggil ini yang
-// mendapatkannya. Replika lain yang memanggil dalam rentang itu mendapat
-// false. Tanpa Redis selalu true, karena hanya ada satu instance.
-//
-// Redis yang galat juga menjawab true. Tugas yang dijalankan dua kali lebih
-// ringan daripada tugas yang tidak pernah jalan, dan tugas yang memakai kunci
-// ini harus aman diulang.
-func (r *Redis) Sekali(ctx context.Context, key string, ttl time.Duration) bool {
-	if !r.siap() {
-		return true
-	}
-	ctx, cancel := context.WithTimeout(ctx, batasWaktu)
-	defer cancel()
-	ok, err := r.rdb.SetNX(ctx, awalan+key, time.Now().UTC().Format(time.RFC3339), ttl).Result()
-	if err != nil {
-		r.catat("setnx", key, err)
-		return true
-	}
-	return ok
-}
-
 // Tambah menaikkan penghitung key. Masa hidupnya ttl sejak kenaikan PERTAMA;
 // kenaikan berikutnya tidak memperpanjangnya.
 func (r *Redis) Tambah(ctx context.Context, key string, ttl time.Duration) (int64, error) {
