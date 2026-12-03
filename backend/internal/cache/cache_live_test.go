@@ -63,18 +63,6 @@ func TestGenerasiNaikMenggugurkanKunciLama(t *testing.T) {
 	}
 }
 
-// Dua replika berebut giliran yang sama: hanya satu yang menang.
-func TestSekaliHanyaSatuPemenang(t *testing.T) {
-	r := liveRedis(t)
-	ctx := context.Background()
-	if !r.Sekali(ctx, "kurs:giliran", time.Minute) {
-		t.Fatal("pemanggil pertama harus mendapat giliran")
-	}
-	if r.Sekali(ctx, "kurs:giliran", time.Minute) {
-		t.Error("pemanggil kedua juga mendapat giliran")
-	}
-}
-
 // TTL penghitung dihitung dari kegagalan PERTAMA. Bila setiap Tambah
 // memperpanjangnya, penyerang yang menebak pelan tidak pernah lepas, dan
 // pemilik akun yang salah ketik terkunci jauh lebih lama dari JendelaGagal.
@@ -109,9 +97,6 @@ func TestGagalMenjedakanRedis(t *testing.T) {
 	}
 	if _, err := r.Tambah(ctx, "login:gagal:x", time.Minute); !errors.Is(err, errJeda) {
 		t.Errorf("Tambah selama jeda = %v, ingin errJeda supaya pembatas jatuh ke memori", err)
-	}
-	if !r.Sekali(ctx, "tugas", time.Minute) {
-		t.Error("selama jeda giliran harus didapat")
 	}
 	r.lewatiSampai.Store(0)
 	if !r.siap() {

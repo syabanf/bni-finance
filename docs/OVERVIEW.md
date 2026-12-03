@@ -548,7 +548,6 @@ Yang dibagi antar replika lewat Redis:
 | Pembatas login (10 gagal per 15 menit per email) | Tanpa Redis tiap replika menghitung sendiri, dan batasnya berlipat dengan jumlah replika |
 | Cache daftar chapter (5 menit) dan biaya keanggotaan (10 menit) | Dibuang saat chapter atau biaya berubah, termasuk dari impor dan sinkronisasi |
 | Cache ringkasan dashboard dan jumlah per chapter (15 detik) | Dibuang saat invoice atau pembayaran ditulis lewat API, dan saat penyapu overdue menandai invoice. Callback Paper.id, worker pengingat, dan perubahan member tidak membuangnya, jadi angkanya tertinggal paling lama 15 detik setelah mereka menulis |
-| Giliran worker kurs KMK | Hanya satu replika yang memeriksa dalam 20 jam |
 
 Penyapu overdue berjalan di setiap replika tanpa giliran. Tiap 15 menit ia menandai
 invoice terkirim yang lewat jatuh tempo sebagai `overdue`, dan pernyataannya idempoten:

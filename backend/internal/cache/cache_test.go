@@ -24,9 +24,6 @@ func TestRedisNilBerperilakuTanpaCache(t *testing.T) {
 	if panggil != 2 {
 		t.Errorf("tanpa Redis, setiap baca harus ke sumber; terpanggil %d kali", panggil)
 	}
-	if !r.Sekali(ctx, "tugas", time.Hour) || !r.Sekali(ctx, "tugas", time.Hour) {
-		t.Error("tanpa Redis, satu-satunya instance harus selalu mendapat giliran")
-	}
 	if r.Generasi(ctx, "g") != 0 || r.Hapus(ctx, "k") != nil || r.Ping(ctx) != nil || r.Close() != nil {
 		t.Error("metode pada Redis nil harus diam")
 	}

@@ -20,24 +20,12 @@ import { useAsync } from "@/hooks/useAsync";
 import { settingsService } from "@/services";
 import { turunkanBiaya } from "@/lib/rincianBiaya";
 import { getAppSetting, setAppSetting } from "@/services/appSettings";
-import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
+import { formatCurrency, formatDateTime } from "@/lib/format";
 import { PaperProdukCard } from "./components/PaperProdukCard";
 import { BagianBiaya, SakelarRincian } from "./components/RincianBiayaSection";
 import { ReminderCard } from "./components/ReminderCard";
 import { AlurRenewalCard } from "./components/AlurRenewalCard";
 import { MasterData } from "./components/MasterData";
-
-/** Isi app_settings.kurs_kmk_terakhir, ditulis worker kurs di server. */
-interface KursKMK {
-  usd: number;
-  nomor: string;
-  berlakuDari: string;
-  berlakuSampai: string;
-  diperiksa: string;
-  diterapkan: boolean;
-  /** Pemeriksaan sesudah `diperiksa` yang gagal membaca sumbernya. */
-  gagal?: { waktu: string; galat: string };
-}
 
 const RINCIAN_KOSONG: RincianBiaya = {
   aktif: false,
@@ -120,12 +108,6 @@ export function SettingsPage() {
   const [dueDaysAfter, setDueDaysAfter] = useState(3);
   const [savingTiming, setSavingTiming] = useState(false);
 
-  // Kurs pajak KMK. Server memeriksanya harian dan menulis kurs ke biaya
-  // selama sakelarnya tidak dimatikan; halaman ini hanya menampilkan sumbernya
-  // dan menyediakan sakelar untuk kembali ke kurs manual.
-  const [kursOtomatis, setKursOtomatis] = useState(true);
-  const [kmk, setKmk] = useState<KursKMK | null>(null);
-
   useEffect(() => {
     // Berlaku di kedua mode: mock membaca dari localStorage, API dari server.
     getAppSetting("invoice_draft_days_before").then((v) => {
@@ -134,33 +116,7 @@ export function SettingsPage() {
     getAppSetting("invoice_due_days_after").then((v) => {
       if (v) setDueDaysAfter(Number(v));
     });
-    getAppSetting("kurs_kmk_otomatis").then((v) =>
-      setKursOtomatis(v !== "false"),
-    );
-    getAppSetting("kurs_kmk_terakhir").then((v) => {
-      if (!v) return;
-      try {
-        setKmk(JSON.parse(v) as KursKMK);
-      } catch {
-        // Catatan rusak tidak boleh menjatuhkan halaman; sumbernya cukup tidak tampil.
-      }
-    });
   }, []);
-
-  const ubahKursOtomatis = async (nyala: boolean) => {
-    setKursOtomatis(nyala);
-    try {
-      await setAppSetting("kurs_kmk_otomatis", String(nyala));
-      toast(
-        nyala
-          ? "Kurs akan mengikuti KMK, diperiksa setiap 6 jam."
-          : "Kurs kembali diisi manual.",
-      );
-    } catch {
-      setKursOtomatis(!nyala);
-      toast("Gagal menyimpan sakelar kurs.", "error");
-    }
-  };
 
   const saveTiming = async () => {
     setSavingTiming(true);
@@ -319,54 +275,17 @@ export function SettingsPage() {
                 {tabBiaya === "kurs" && (
                   <Field
                     label="Kurs USD → IDR"
-                    hint={
-                      kursOtomatis
-                        ? "Mengikuti kurs pajak KMK Kementerian Keuangan, diperiksa server setiap 6 jam. Kedua harga Rupiah dihitung ulang setiap kurs berganti."
-                        : "Rupiah per satu dolar, diisi manual. Kedua harga Rupiah dihitung ulang dari kurs ini."
-                    }
+                    hint="Rupiah per satu dolar menurut KMK terbaru. Kedua harga Rupiah dihitung ulang dari kurs ini saat disimpan."
                   >
-                    <div className="space-y-2">
-                      <div className="relative sm:w-64">
-                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-400">
-                          Rp
-                        </span>
-                        <MoneyInput
-                          value={usdRate}
-                          onChange={setUsdRate}
-                          disabled={kursOtomatis}
-                          className="pl-9 font-semibold"
-                        />
-                      </div>
-                      <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-700">
-                        <input
-                          type="checkbox"
-                          checked={kursOtomatis}
-                          onChange={(e) => ubahKursOtomatis(e.target.checked)}
-                          className="h-4 w-4 accent-bni-red"
-                        />
-                        Perbarui otomatis dari kurs pajak KMK
-                      </label>
-                      {kursOtomatis && (
-                        <p className="text-xs text-ink-500">
-                          {kmk?.nomor
-                            ? `KMK Nomor ${kmk.nomor} · Rp ${kmk.usd.toLocaleString("id-ID")} per USD` +
-                              (kmk.berlakuDari &&
-                              !kmk.berlakuDari.startsWith("0001")
-                                ? ` · berlaku ${formatDate(kmk.berlakuDari)} – ${formatDate(kmk.berlakuSampai)}`
-                                : "") +
-                              ` · diperiksa ${formatDateTime(kmk.diperiksa)}`
-                            : "Belum pernah terbaca. Server memeriksa saat start lalu setiap 6 jam."}
-                        </p>
-                      )}
-                      {kursOtomatis && kmk?.gagal && (
-                        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">
-                          Situs kurs pajak Kemenkeu tidak bisa dibaca pada{" "}
-                          {formatDateTime(kmk.gagal.waktu)}, jadi kurs di atas
-                          mungkin tertinggal. Server mencoba lagi setiap 30
-                          menit. Bila mendesak, matikan pembaruan otomatis lalu
-                          isi kursnya sendiri.
-                        </p>
-                      )}
+                    <div className="relative sm:w-64">
+                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-400">
+                        Rp
+                      </span>
+                      <MoneyInput
+                        value={usdRate}
+                        onChange={setUsdRate}
+                        className="pl-9 font-semibold"
+                      />
                     </div>
                   </Field>
                 )}

@@ -25,7 +25,6 @@ import (
 	"github.com/syabanf/bni-finance/backend/internal/database"
 	"github.com/syabanf/bni-finance/backend/internal/importer"
 	"github.com/syabanf/bni-finance/backend/internal/invoice"
-	"github.com/syabanf/bni-finance/backend/internal/kurs"
 	"github.com/syabanf/bni-finance/backend/internal/mailer"
 	"github.com/syabanf/bni-finance/backend/internal/member"
 	"github.com/syabanf/bni-finance/backend/internal/metrics"
@@ -87,7 +86,7 @@ func run(log *slog.Logger) error {
 	}
 	defer rdb.Close()
 	if rdb != nil {
-		log.Info("redis dipakai untuk cache, pembatas login, dan giliran worker")
+		log.Info("redis dipakai untuk cache dan pembatas login")
 	}
 
 	// One recorder shared by every integration, so the blackbox page shows all
@@ -248,21 +247,6 @@ func run(log *slog.Logger) error {
 	// tiap 15 menit. Sebelumnya hanya browser yang menulis status itu.
 	go invoice.NewWorker(invoice.NewRepository(pool), log).
 		SetelahMenandai(angkaBerubah).
-		Jalankan(workerCtx)
-
-	// Kurs pajak KMK diperiksa saat start lalu setiap 6 jam (30 menit setelah gagal); kurs USD di
-	// fee_settings mengikutinya kecuali app_settings.kurs_kmk_otomatis = false.
-	// Melewati settings.Service supaya Rupiah ikut diturunkan ulang dari USD.
-	//
-	// Dengan beberapa replika, hanya yang pertama mengambil giliran dalam 25
-	// menit yang memeriksa. Worker pengingat tidak butuh ini: ia sudah memakai
-	// advisory lock Postgres.
-	go kurs.NewWorker(settingsSvc, log).
-		HanyaSatuReplika(func(ctx context.Context) bool {
-			// Lebih pendek dari selang ulang 30 menit, supaya replika yang gagal
-			// membaca sumbernya bisa mencoba lagi pada gilirannya sendiri.
-			return rdb.Sekali(ctx, "kurs:giliran", 25*time.Minute)
-		}).
 		Jalankan(workerCtx)
 
 	errCh := make(chan error, 1)

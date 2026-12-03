@@ -465,7 +465,7 @@ export const FAQ: { kelompok: string; butir: FaqPanduan[] }[] = [
     butir: [
       {
         tanya: 'Apakah Membership Fee otomatis berubah mengikuti KMK?',
-        jawab: 'Ya. Sistem memeriksa kurs KMK setiap 6 jam (30 menit setelah gagal) dan menghitung ulang biaya Rupiah, selama Perbarui otomatis dari kurs pajak KMK di Pengaturan, Biaya, tab Kurs menyala. Invoice yang sudah dibuat nominalnya tidak berubah.',
+        jawab: 'Tidak. Admin mengisi kurs KMK terbaru di Pengaturan, Biaya, tab Kurs, lalu menekan Simpan Perubahan. Sistem menghitung ulang biaya Rupiah dari kurs itu. Invoice yang sudah dibuat nominalnya tidak berubah.',
         peran: ['admin'],
       },
       {
