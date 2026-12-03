@@ -57,8 +57,8 @@ function tahap(r: RenewalRequest): RenewalStage {
  * renewal lalu mengirimnya atas nama pribadi. Kegagalan dilaporkan, jawaban
  * MC tetap tersimpan.
  */
-async function tagih(r: RenewalRequest): Promise<HasilTagih | undefined> {
-  const setelan = await getMockAppSetting('renewal_invoice_otomatis')
+async function tagih(r: RenewalRequest, paksa?: 'kirim'): Promise<HasilTagih | undefined> {
+  const setelan = paksa ?? (await getMockAppSetting('renewal_invoice_otomatis'))
   if (setelan === 'mati') return undefined
   const mode = setelan === 'draft' ? 'draft' : 'kirim'
   // Sama dengan server: invoice renewal yang belum dibayar, termasuk yang
@@ -276,6 +276,18 @@ export const mockRenewalRepository: RenewalRepository = {
     r.answeredAt = nowISO()
     r.updatedAt = nowISO()
     const tagihan = answer === 'will_renew' ? await tagih(r) : undefined
+    return delay({ ...isiRelasi(r), tagihan }, 250)
+  },
+
+  // Sama dengan renewal.Service.BuatInvoice: admin menagih langsung dari
+  // barisnya, tanpa memandang pengaturan invoice otomatis.
+  async createInvoice(id) {
+    const r = requests.find((x) => x.id === id)
+    if (!r) throw new Error('Permintaan tidak ditemukan.')
+    if (r.answer !== 'will_renew') throw new Error('hanya konfirmasi yang dijawab Diterima yang bisa dibuatkan invoice')
+    const ada = invoiceKonfirmasi(r)
+    if (ada) throw new Error(`konfirmasi ini sudah punya invoice ${ada.number}`)
+    const tagihan = await tagih(r, 'kirim')
     return delay({ ...isiRelasi(r), tagihan }, 250)
   },
 }

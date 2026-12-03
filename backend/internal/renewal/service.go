@@ -78,9 +78,9 @@ type HasilTagih struct {
 	Pesan string `json:"pesan,omitempty"`
 }
 
-// Penagih menerbitkan dan mengirim invoice renewal seorang member. Nil berarti
-// invoice otomatis dimatikan di Pengaturan.
-type Penagih func(ctx context.Context, memberID string) *HasilTagih
+// Penagih menerbitkan dan mengirim invoice renewal seorang member. Mode kosong
+// mengikuti pengaturan invoice otomatis; hasil nil berarti pengaturan itu mati.
+type Penagih func(ctx context.Context, memberID, mode string) *HasilTagih
 
 // Pengaturan invoice otomatis saat MC menerima.
 const (
@@ -97,8 +97,10 @@ const batasTagih = 45 * time.Second
 // nama pribadi member. Invoice yang gagal dikirim tetap tersimpan sebagai
 // draft, dan alasannya sampai ke MC.
 func PenagihDari(inv *invoice.Service, paper *paperid.Service) Penagih {
-	return func(ctx context.Context, memberID string) *HasilTagih {
-		mode := paper.Setelan(ctx, SetelanInvoiceOtomatis)
+	return func(ctx context.Context, memberID, mode string) *HasilTagih {
+		if mode == "" {
+			mode = paper.Setelan(ctx, SetelanInvoiceOtomatis)
+		}
 		switch mode {
 		case OtomatisMati:
 			return nil
@@ -318,7 +320,46 @@ func (s *Service) Jawab(ctx context.Context, id string, in domain.AnswerRenewalI
 	// halamannya di tengah jalan, jadi pembatalan permintaan tidak diteruskan.
 	ctxTagih, batal := context.WithTimeout(context.WithoutCancel(ctx), batasTagih)
 	defer batal()
-	tagihan := s.tagih(ctxTagih, r.MemberID)
+	tagihan := s.tagih(ctxTagih, r.MemberID, "")
+	if r2, err := s.repo.GetByID(ctx, id); err == nil {
+		r = r2
+	}
+	return &HasilJawab{RenewalRequest: r, Tagihan: tagihan}, nil
+}
+
+// BuatInvoice menerbitkan invoice renewal untuk konfirmasi yang sudah
+// Diterima lalu mengirimnya lewat Paper.id, langsung dari barisnya (masukan
+// klien 3 Desember 2026: admin tidak perlu pindah ke formulir lalu kembali).
+// Admin yang menekan tombolnya, jadi pengaturan invoice otomatis tidak
+// berlaku di sini.
+func (s *Service) BuatInvoice(ctx context.Context, id string) (*HasilJawab, error) {
+	user, ok := auth.UserFrom(ctx)
+	if !ok {
+		return nil, httpx.Unauthorized("token tidak disertakan")
+	}
+	if user.Role != domain.RoleAdmin {
+		return nil, httpx.Forbidden("hanya admin yang membuat invoice")
+	}
+	r, err := s.repo.GetByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if r.Answer != domain.RenewalWillRenew {
+		return nil, httpx.BadRequest("hanya konfirmasi yang dijawab Diterima yang bisa dibuatkan invoice")
+	}
+	if r.Stage != domain.RenewalStage(domain.RenewalWillRenew) {
+		nomor := "lain"
+		if r.InvoiceNumber != nil {
+			nomor = *r.InvoiceNumber
+		}
+		return nil, httpx.Conflict("konfirmasi ini sudah punya invoice " + nomor)
+	}
+	if s.tagih == nil {
+		return nil, httpx.NewError(http.StatusServiceUnavailable, "penerbit invoice renewal belum terpasang", nil)
+	}
+	ctxTagih, batal := context.WithTimeout(context.WithoutCancel(ctx), batasTagih)
+	defer batal()
+	tagihan := s.tagih(ctxTagih, r.MemberID, OtomatisKirim)
 	if r2, err := s.repo.GetByID(ctx, id); err == nil {
 		r = r2
 	}
@@ -374,6 +415,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	// Menjawab TIDAK memakai RequireWrite: MC hanya boleh membaca di tempat
 	// lain, tapi harus boleh menjawab di sini. Perannya diperiksa di service.
 	mux.HandleFunc("PATCH /api/v1/renewal-requests/{id}", h.jawab)
+	mux.HandleFunc("POST /api/v1/renewal-requests/{id}/invoice", h.buatInvoice)
 	mux.HandleFunc("DELETE /api/v1/renewal-requests/{id}", penyusunDaftar(h.batalkan))
 	mux.HandleFunc("GET /api/v1/reports/renewal", h.laporan)
 }
@@ -441,6 +483,15 @@ func (h *Handler) minta(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.JSON(w, http.StatusCreated, out)
+}
+
+func (h *Handler) buatInvoice(w http.ResponseWriter, r *http.Request) {
+	out, err := h.svc.BuatInvoice(r.Context(), r.PathValue("id"))
+	if err != nil {
+		httpx.Fail(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, out)
 }
 
 func (h *Handler) jawab(w http.ResponseWriter, r *http.Request) {

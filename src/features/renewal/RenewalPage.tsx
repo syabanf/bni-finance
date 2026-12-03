@@ -219,12 +219,9 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   }, [tersaring])
 
   // Invoice terbit otomatis saat MC menjawab Diterima. Yang masih Diterima
-  // tanpa invoice adalah sisa: dijawab sebelum fitur itu ada, atau invoicenya
-  // dibatalkan. Admin menagihnya lewat Buat Invoice dalam keadaan terpilih.
-  const siapDitagih = useMemo(
-    () => tersaring.filter((r) => r.stage === 'will_renew').map((r) => r.memberId),
-    [tersaring],
-  )
+  // tanpa invoice adalah sisa: invoice otomatis mati, dijawab sebelum fitur
+  // itu ada, atau invoicenya dibatalkan. Admin menagihnya dari halaman ini.
+  const siapDitagih = useMemo(() => tersaring.filter((r) => r.stage === 'will_renew'), [tersaring])
 
   const [terpilih, setTerpilih] = useState<Set<string>>(new Set())
   const [massalSibuk, setMassalSibuk] = useState(false)
@@ -285,6 +282,30 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   }
 
   // Membatalkan mengikuti hak menulis (admin dan ST), sama seperti meminta.
+  // Menerbitkan dan mengirim invoice di tempat (masukan klien 3 Desember
+  // 2026): admin tidak pindah ke formulir Buat Invoice lalu kembali.
+  const buatInvoice = async (daftar: RenewalRequest[]) => {
+    const nama = daftar.length === 1 ? (daftar[0].memberName ?? 'member ini') : `${daftar.length} member`
+    if (!window.confirm(`Buat dan kirim invoice renewal untuk ${nama} lewat Paper.id?`)) return
+    setMemproses(daftar.length === 1 ? daftar[0].id : 'semua')
+    const terkirim: string[] = []
+    const gagal: string[] = []
+    // Satu kegagalan tidak membatalkan sisanya; alasannya disebut per member.
+    for (const r of daftar) {
+      try {
+        const { tagihan } = await renewalService.createInvoice(r.id)
+        if (tagihan?.terkirim) terkirim.push(tagihan.number ?? r.memberName ?? r.id)
+        else gagal.push(`${r.memberName ?? r.memberId}: ${tagihan?.pesan ?? 'invoice belum terkirim'}`)
+      } catch (err) {
+        gagal.push(`${r.memberName ?? r.memberId}: ${err instanceof Error ? err.message : 'gagal'}`)
+      }
+    }
+    if (terkirim.length) toast(`Invoice ${terkirim.join(', ')} terkirim lewat Paper.id.`)
+    if (gagal.length) toast(gagal.join(' · '), 'error')
+    setMemproses(null)
+    permintaan.reload()
+  }
+
   const kirimDraft = async (r: RenewalRequest) => {
     if (!r.invoiceId || !window.confirm(`Kirim ${r.invoiceNumber ?? 'invoice'} untuk ${r.memberName ?? 'member ini'} lewat Paper.id?`)) return
     setMemproses(r.id)
@@ -390,10 +411,7 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
           action={
             <div className="flex flex-wrap items-center gap-2">
               {bolehTagih && siapDitagih.length > 0 && (
-                <Button
-                  size="sm"
-                  onClick={() => navigate(`/invoices/new?type=renewal&member=${siapDitagih.join(',')}`)}
-                >
+                <Button size="sm" loading={memproses === 'semua'} onClick={() => buatInvoice(siapDitagih)}>
                   <FileText className="h-4 w-4" />
                   Buat Invoice ({siapDitagih.length})
                 </Button>
@@ -653,15 +671,16 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                               />
                             </>
                           )}
-                          {/* Tagihan langsung dari baris (masukan klien 2 Desember
-                              2026): Diterima tanpa invoice dibuatkan invoice, dan
-                              draft yang gagal terkirim otomatis dikirim ulang. */}
+                          {/* Tagihan langsung dari baris (masukan klien 2 dan 3
+                              Desember 2026): Diterima tanpa invoice langsung
+                              dibuatkan dan dikirim, draft dikirim ulang. */}
                           {bolehTagih && r.stage === 'will_renew' && (
                             <TombolJawab
                               icon={FileText}
                               label="Buat invoice"
                               tone="hover:text-brand-600"
-                              onClick={() => navigate(`/invoices/new?type=renewal&member=${r.memberId}`)}
+                              disabled={memproses === r.id || memproses === 'semua'}
+                              onClick={() => buatInvoice([r])}
                             />
                           )}
                           {bolehTagih && r.stage === 'invoice_draft' && r.invoiceId && (
