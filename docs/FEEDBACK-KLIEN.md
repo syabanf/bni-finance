@@ -37,6 +37,7 @@ Masukan setelah Paper.id tersambung.
 | F-33 | Email dipakai lagi (4 Desember) | F-32 mematikan email aplikasi | Bawaan `MAIL_AKTIF` kembali menyala: OTP, reset kata sandi, dan email renewal ke MC berjalan lagi. `MAIL_AKTIF=false` tetap bisa mematikannya |
 | F-34 | Halaman laporan khusus ST, hanya tampilan (4 Desember) | ST hanya punya halaman Laporan umum yang penuh saringan dan tombol unduh | Menu Laporan Chapter untuk ST: periode, empat angka tagihan chapter, dan status renewal tiap member, tanpa tombol aksi atau unduhan |
 | F-34 | Halaman laporan khusus ST, hanya tampilan (4 Desember) | Laporan ST (F-15) baru berupa jumlah per periode dan per chapter di tab Renewal | Menu Laporan Chapter untuk ST, sesuai brief 30 November butir 3: hanya member yang sudah bayar dan belum bayar, dengan nama, jatuh tempo, nomor invoice, dan nominalnya, tanpa tombol aksi atau unduhan |
+| F-34 | Halaman laporan khusus ST dan MC, hanya tampilan (4 Desember) | Laporan ST (F-15) dan MC (F-16) baru berupa jumlah per periode dan per chapter di tab Renewal | Menu Laporan Chapter untuk ST dan MC, sesuai brief 30 November butir 3 dan 4. ST melihat member yang sudah dan belum bayar beserta nominalnya; MC melihat member per jawaban (belum dijawab, diterima, ditolak, belum pasti). Tanpa tombol aksi atau unduhan |
 
 ## Putaran 30 November 2026
 

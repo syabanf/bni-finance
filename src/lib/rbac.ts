@@ -42,7 +42,7 @@ export type Permission =
   | 'export:data'
   /** ST mengirim bukti bayar ke finance untuk diverifikasi. */
   | 'payment:submit'
-  /** Laporan Chapter: tampilan khusus ST, tanpa aksi. */
+  /** Laporan Chapter: tampilan khusus ST dan MC, tanpa aksi. */
   | 'report:chapter'
 
 const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
@@ -58,7 +58,7 @@ const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
   // adalah pekerjaan finance (atau otomatis saat MC menerima), dan server
   // menolaknya dari ST.
   st: ['payment:submit', 'export:data', 'report:chapter'],
-  mc: ['export:data'],
+  mc: ['export:data', 'report:chapter'],
   user: ['export:data'],
 }
 
