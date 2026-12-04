@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import { CircleDollarSign, Hourglass, Percent, Wallet } from 'lucide-react'
-import type { MemberWithChapter, RenewalRequest } from '@/types'
+import { CheckCircle2, Hourglass } from 'lucide-react'
+import type { RenewalRequest, RenewalStage } from '@/types'
 import {
   Card,
   CardHeader,
@@ -18,128 +18,128 @@ import {
 } from '@/components/ui'
 import { useAsync } from '@/hooks/useAsync'
 import { useAuth } from '@/features/auth/AuthContext'
-import { memberService, renewalService, reportService } from '@/services'
+import { renewalService } from '@/services'
 import { usePeriode } from '@/features/periode/usePeriode'
 import { PilihPeriode } from '@/features/periode/PilihPeriode'
 import { TahapBadge } from '@/features/renewal/components/TahapBadge'
-import { formatCurrencyCompact, formatDate } from '@/lib/format'
+import { formatCurrency, formatDate } from '@/lib/format'
+
+// Sama dengan GET /reports/renewal: sudah bayar = invoice lunas, belum bayar =
+// invoice draft, terkirim, atau terlambat (termasuk yang buktinya menunggu finance).
+const SUDAH: RenewalStage[] = ['paid', 'submitted']
+const BELUM: RenewalStage[] = ['invoice_draft', 'invoiced', 'proof_pending']
 
 /**
- * Laporan Chapter untuk ST (permintaan klien 4 Desember 2026): hanya
- * tampilan, tanpa tombol aksi atau unduhan. Server membatasi ST ke
- * chapternya sendiri; chapterId tetap dikirim supaya Data Contoh, yang tidak
- * membatasi per peran, menampilkan hal yang sama.
+ * Laporan Chapter untuk ST, sesuai brief klien 30 November 2026 butir 3:
+ * hanya member yang sudah bayar dan yang belum bayar, untuk dilihat saja
+ * (tanpa tombol aksi atau unduhan). Server membatasi ST ke chapternya;
+ * chapterId tetap dikirim supaya Data Contoh, yang tidak membatasi per peran,
+ * menampilkan hal yang sama.
  */
 export function LaporanChapterPage() {
   const { user } = useAuth()
   const chapterId = user?.chapterId ?? ''
   const periode = usePeriode()
-  const ringkas = useAsync(
-    () => reportService.summary({ periodFrom: periode.dari, periodTo: periode.sampai, chapterId }),
-    [periode.dari, periode.sampai, chapterId],
-  )
-  const data = useAsync(
-    () =>
-      Promise.all([
-        memberService.list({ kelompok: 'member', chapterId: chapterId || 'all' }),
-        renewalService.list({ period: periode.id ?? '' }),
-      ]),
-    [periode.id, chapterId],
-  )
+  const period = periode.id ?? ''
 
-  const baris = useMemo(() => {
-    if (!data.data) return []
-    const [members, permintaan] = data.data
-    return gabung(members, permintaan)
-  }, [data.data])
+  const laporan = useAsync(() => renewalService.report({ period, chapterId }), [period, chapterId])
+  const permintaan = useAsync(() => renewalService.list({ period }), [period])
 
-  const hitung = (tahap: string[]) => baris.filter((b) => b.konfirmasi && tahap.includes(b.konfirmasi.stage)).length
-  const r = ringkas.data
+  const { sudah, belum } = useMemo(() => {
+    const milik = terbaruPerMember((permintaan.data ?? []).filter((r) => !chapterId || r.chapterId === chapterId))
+    return {
+      sudah: milik.filter((r) => SUDAH.includes(r.stage)),
+      belum: milik.filter((r) => BELUM.includes(r.stage)),
+    }
+  }, [permintaan.data, chapterId])
+
+  const total = (laporan.data?.perChapter ?? []).reduce(
+    (a, r) => ({ lunas: a.lunas + r.paidAmount, belum: a.belum + r.unpaidAmount }),
+    { lunas: 0, belum: 0 },
+  )
 
   return (
     <div>
-      <PageHeader title="Laporan Chapter" description="Tagihan dan status renewal member chapter Anda." />
+      <PageHeader title="Laporan Chapter" description="Member chapter Anda yang sudah dan belum membayar renewal." />
       <Card className="mb-5" data-tour="laporan-chapter-saring">
         <div className="flex flex-wrap items-center gap-3 px-4 py-3">
           <span className="text-[13px] font-medium text-ink-600">Periode</span>
-          <PilihPeriode value={periode.id ?? ''} daftar={periode.daftar} onChange={periode.pilih} />
-          <span className="text-xs text-ink-400">
-            {periode.terpilih ? `Masa keanggotaan mulai di ${periode.terpilih.name}.` : 'Semua periode.'}
-          </span>
+          <PilihPeriode value={period} daftar={periode.daftar} onChange={periode.pilih} />
         </div>
       </Card>
 
-      {ringkas.error ? (
-        <ErrorState message={ringkas.error} onRetry={ringkas.reload} />
+      {permintaan.loading && !permintaan.data ? (
+        <LoadingState />
+      ) : permintaan.error ? (
+        <ErrorState message={permintaan.error} onRetry={permintaan.reload} />
       ) : (
-        <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-tour="laporan-chapter-ringkasan">
-          <StatCard icon={CircleDollarSign} value={r ? formatCurrencyCompact(r.ditagih) : '…'} label="Total ditagih" />
-          <StatCard icon={Wallet} iconTone="green" value={r ? formatCurrencyCompact(r.diterima) : '…'} label="Sudah dibayar" />
-          <StatCard icon={Hourglass} iconTone="amber" value={r ? formatCurrencyCompact(r.outstanding) : '…'} label="Belum dibayar" />
-          <StatCard icon={Percent} iconTone="blue" value={r ? `${r.rate}%` : '…'} label="Tingkat pembayaran" />
-        </div>
+        <>
+          <div className="mb-5 grid grid-cols-2 gap-3" data-tour="laporan-chapter-ringkasan">
+            <StatCard
+              icon={CheckCircle2}
+              iconTone="green"
+              value={`${sudah.length} member`}
+              label="Sudah bayar"
+              hint={laporan.data ? formatCurrency(total.lunas) : undefined}
+            />
+            <StatCard
+              icon={Hourglass}
+              iconTone="amber"
+              value={`${belum.length} member`}
+              label="Belum bayar"
+              hint={laporan.data ? formatCurrency(total.belum) : undefined}
+            />
+          </div>
+          <div className="space-y-5" data-tour="laporan-chapter-member">
+            <DaftarMember judul="Belum bayar" baris={belum} kosong="Semua invoice renewal di periode ini sudah lunas." />
+            <DaftarMember judul="Sudah bayar" baris={sudah} kosong="Belum ada invoice renewal yang lunas di periode ini." />
+          </div>
+        </>
       )}
-
-      <Card data-tour="laporan-chapter-member">
-        <CardHeader
-          title="Status renewal per member"
-          subtitle={
-            data.data
-              ? `${baris.length} member · ${hitung(['paid', 'submitted'])} lunas · ` +
-                `${hitung(['invoiced', 'invoice_draft', 'proof_pending'])} belum lunas · ` +
-                `${hitung(['pending'])} menunggu jawaban MC`
-              : undefined
-          }
-        />
-        {data.loading && !data.data ? (
-          <LoadingState />
-        ) : data.error ? (
-          <ErrorState message={data.error} onRetry={data.reload} />
-        ) : baris.length === 0 ? (
-          <EmptyState title="Belum ada member" description="Member chapter Anda tampil di sini setelah admin mengimpornya." />
-        ) : (
-          <Table>
-            <THead>
-              <Tr>
-                <Th>Member</Th>
-                <Th>Jatuh tempo</Th>
-                <Th>Status renewal</Th>
-                <Th>Invoice</Th>
-              </Tr>
-            </THead>
-            <TBody>
-              {baris.map(({ member, konfirmasi }) => (
-                <Tr key={member.id}>
-                  <Td className="font-medium text-ink-900">{member.name}</Td>
-                  <Td className="whitespace-nowrap text-ink-600">
-                    {member.renewalDate ? formatDate(member.renewalDate) : '—'}
-                  </Td>
-                  <Td className="whitespace-nowrap">
-                    {konfirmasi ? (
-                      <TahapBadge tahap={konfirmasi.stage} />
-                    ) : (
-                      <span className="text-xs text-ink-400">Belum diminta konfirmasi</span>
-                    )}
-                  </Td>
-                  <Td className="whitespace-nowrap text-ink-600">{konfirmasi?.invoiceNumber ?? '—'}</Td>
-                </Tr>
-              ))}
-            </TBody>
-          </Table>
-        )}
-      </Card>
     </div>
   )
 }
 
-/** Member chapter beserta konfirmasi terbarunya di periode terpilih, jatuh tempo terdekat di atas. */
-function gabung(members: MemberWithChapter[], permintaan: RenewalRequest[]) {
+function DaftarMember({ judul, baris, kosong }: { judul: string; baris: RenewalRequest[]; kosong: string }) {
+  return (
+    <Card>
+      <CardHeader title={judul} subtitle={`${baris.length} member`} />
+      {baris.length === 0 ? (
+        <EmptyState title={`Tidak ada yang ${judul.toLowerCase()}`} description={kosong} />
+      ) : (
+        <Table>
+          <THead>
+            <Tr>
+              <Th>Member</Th>
+              <Th>Jatuh tempo</Th>
+              <Th>Invoice</Th>
+              <Th>Status</Th>
+            </Tr>
+          </THead>
+          <TBody>
+            {baris.map((r) => (
+              <Tr key={r.id}>
+                <Td className="font-medium text-ink-900">{r.memberName ?? r.memberId}</Td>
+                <Td className="whitespace-nowrap text-ink-600">{r.renewalDate ? formatDate(r.renewalDate) : '—'}</Td>
+                <Td className="whitespace-nowrap text-ink-600">{r.invoiceNumber ?? '—'}</Td>
+                <Td className="whitespace-nowrap">
+                  <TahapBadge tahap={r.stage} />
+                </Td>
+              </Tr>
+            ))}
+          </TBody>
+        </Table>
+      )}
+    </Card>
+  )
+}
+
+/** Konfirmasi terbaru tiap member, jatuh tempo terdekat di atas. */
+function terbaruPerMember(daftar: RenewalRequest[]) {
   const terbaru = new Map<string, RenewalRequest>()
-  for (const p of permintaan) {
-    const lama = terbaru.get(p.memberId)
-    if (!lama || p.requestedAt > lama.requestedAt) terbaru.set(p.memberId, p)
+  for (const r of daftar) {
+    const lama = terbaru.get(r.memberId)
+    if (!lama || r.requestedAt > lama.requestedAt) terbaru.set(r.memberId, r)
   }
-  return members
-    .map((member) => ({ member, konfirmasi: terbaru.get(member.id) ?? null }))
-    .sort((a, b) => (a.member.renewalDate ?? '9999').localeCompare(b.member.renewalDate ?? '9999'))
+  return [...terbaru.values()].sort((a, b) => (a.renewalDate ?? '9999').localeCompare(b.renewalDate ?? '9999'))
 }
