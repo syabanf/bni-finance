@@ -35,6 +35,7 @@ Masukan setelah Paper.id tersambung.
 | F-31 | Berhasil atau gagal kirim ke Paper.id, pengguna harus diberi tahu (3 Desember) | Notifikasi gagal hilang setelah 3,8 detik; hasil campuran tampil sebagai satu pesan biru; beberapa aksi massal tidak menyebut alasan gagal | Notifikasi gagal menetap sampai ditutup; aksi massal menampilkan notifikasi hijau untuk yang berhasil dan merah untuk yang gagal beserta nama dan alasannya |
 | F-32 | Email aplikasi dimatikan dulu, invoice cukup lewat Paper.id (3 Desember) | Aplikasi mengirim email OTP, reset kata sandi, dan pemberitahuan renewal ke MC lewat Resend | Sakelar `MAIL_AKTIF`, bawaannya mati. OTP dilewati, reset kata sandi lewat admin di halaman Pengguna, MC melihat daftar di Konfirmasi Renewal. `MAIL_AKTIF=true` menyalakannya lagi |
 | F-33 | Email dipakai lagi (4 Desember) | F-32 mematikan email aplikasi | Bawaan `MAIL_AKTIF` kembali menyala: OTP, reset kata sandi, dan email renewal ke MC berjalan lagi. `MAIL_AKTIF=false` tetap bisa mematikannya |
+| F-34 | Halaman laporan khusus ST, hanya tampilan (4 Desember) | ST hanya punya halaman Laporan umum yang penuh saringan dan tombol unduh | Menu Laporan Chapter untuk ST: periode, empat angka tagihan chapter, dan status renewal tiap member, tanpa tombol aksi atau unduhan |
 
 ## Putaran 30 November 2026
 

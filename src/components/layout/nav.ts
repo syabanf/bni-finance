@@ -12,6 +12,7 @@ import {
   TerminalSquare,
   BookOpen,
   FileCheck2,
+  ClipboardList,
   type LucideIcon,
 } from 'lucide-react'
 import { JUDUL_INTEGRASI } from '@/lib/fitur'
@@ -55,6 +56,7 @@ export const NAV: NavNode[] = [
   { kind: 'item', to: '/payments', label: 'Pembayaran', icon: Wallet },
   { kind: 'item', to: '/payments/proofs', label: 'Bukti Bayar', icon: FileCheck2 },
   { kind: 'item', to: '/reports', label: 'Laporan', icon: BarChart3 },
+  { kind: 'item', to: '/reports/chapter', label: 'Laporan Chapter', icon: ClipboardList, permission: 'report:chapter' },
 
   { kind: 'section', label: 'Data Member' },
   { kind: 'item', to: '/members', label: 'Member', icon: Users },

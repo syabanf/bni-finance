@@ -337,6 +337,29 @@ export const ALUR: AlurPanduan[] = [
 
   // --- ST -------------------------------------------------------------------
   {
+    id: 'laporan-chapter',
+    judul: 'Laporan Chapter',
+    ringkas: 'Tagihan dan status renewal member chapter Anda, hanya untuk dilihat.',
+    peran: ['st'],
+    langkah: [
+      {
+        teks: 'Buka Laporan Chapter dan pilih periode renewal. Semua angka hanya memuat chapter Anda.',
+        buka: '/reports/chapter',
+        tunjuk: 'laporan-chapter-saring',
+      },
+      {
+        teks: 'Empat angka di atas merangkum total ditagih, yang sudah dibayar, yang belum dibayar, dan tingkat pembayarannya.',
+        buka: '/reports/chapter',
+        tunjuk: 'laporan-chapter-ringkasan',
+      },
+      {
+        teks: 'Tabel di bawahnya menyebut status renewal tiap member dan nomor invoicenya, dari jatuh tempo terdekat. Halaman ini hanya untuk dilihat; tindak lanjut dilakukan di Konfirmasi Renewal dan Bukti Bayar.',
+        buka: '/reports/chapter',
+        tunjuk: 'laporan-chapter-member',
+      },
+    ],
+  },
+  {
     id: 'pantau-renewal',
     judul: 'Pantau konfirmasi renewal',
     ringkas: 'ST melihat jawaban MC dan tahap tiap member sampai lunas.',
