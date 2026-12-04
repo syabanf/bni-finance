@@ -66,10 +66,10 @@ type Config struct {
 	// MailFrom adalah pengirim, boleh "Nama <alamat@domain>". Domainnya harus
 	// sudah diverifikasi di Resend.
 	MailFrom string
-	// MailAktif menyalakan email aplikasi. Bawaannya mati sejak 3 Desember
-	// 2026: invoice dikirim lewat Paper.id, dan email aplikasi (OTP, reset kata
-	// sandi, pemberitahuan renewal ke MC) ditunda dulu. Kunci Resend boleh
-	// tetap terisi; MAIL_AKTIF=true menyalakannya lagi tanpa ubah kode.
+	// MailAktif menyalakan email aplikasi (OTP, reset kata sandi, pemberitahuan
+	// renewal ke MC). Bawaannya menyala; MAIL_AKTIF=false mematikannya tanpa
+	// ubah kode walau kunci Resend tetap terisi. Sempat dimatikan 3 Desember
+	// 2026 dan dinyalakan lagi 4 Desember.
 	MailAktif bool
 	// AppBaseURL adalah alamat aplikasi web, dipakai merakit tautan di email.
 	//
@@ -146,7 +146,7 @@ func Load() (Config, error) {
 
 		ResendAPIKey: strings.TrimSpace(os.Getenv("RESEND_API_KEY")),
 		MailFrom:     strings.TrimSpace(os.Getenv("MAIL_FROM")),
-		MailAktif:    boolOr("MAIL_AKTIF", false),
+		MailAktif:    boolOr("MAIL_AKTIF", true),
 		AppBaseURL:   envOr("APP_BASE_URL", "http://localhost:5173"),
 
 		SeedAdminEmail:    strings.TrimSpace(os.Getenv("SEED_ADMIN_EMAIL")),
