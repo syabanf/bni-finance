@@ -35,6 +35,7 @@ const UrgentPage = halaman(() => import('@/features/urgent/UrgentPage'), 'Urgent
 const NotificationsPage = halaman(() => import('@/features/notifications/NotificationsPage'), 'NotificationsPage')
 const ProfilePage = halaman(() => import('@/features/profile/ProfilePage'), 'ProfilePage')
 const ReportPage = halaman(() => import('@/features/reports/ReportPage'), 'ReportPage')
+const LaporanChapterPage = halaman(() => import('@/features/reports/LaporanChapterPage'), 'LaporanChapterPage')
 const PanduanPage = halaman(() => import('@/features/panduan/PanduanPage'), 'PanduanPage')
 
 export const router = createBrowserRouter([
@@ -78,6 +79,14 @@ export const router = createBrowserRouter([
           { path: '/payments/proofs', element: <PaymentProofsPage /> },
           { path: '/payments/:id', element: <PaymentDetailPage /> },
           { path: '/reports', element: <ReportPage /> },
+          {
+            path: '/reports/chapter',
+            element: (
+              <RequirePermission permission="report:chapter">
+                <LaporanChapterPage />
+              </RequirePermission>
+            ),
+          },
           { path: '/panduan', element: <PanduanPage /> },
 
           {

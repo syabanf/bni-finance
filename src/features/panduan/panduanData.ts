@@ -335,7 +335,54 @@ export const ALUR: AlurPanduan[] = [
     ],
   },
 
+  {
+    id: 'laporan-chapter-mc',
+    judul: 'Laporan Chapter',
+    ringkas: 'Jawaban konfirmasi renewal untuk member chapter Anda, hanya untuk dilihat.',
+    peran: ['mc'],
+    langkah: [
+      {
+        teks: 'Buka Laporan Chapter dan pilih periode renewal. Isinya hanya chapter Anda.',
+        buka: '/reports/chapter',
+        tunjuk: 'laporan-chapter-saring',
+      },
+      {
+        teks: 'Empat angka di atas menghitung member yang belum dijawab, diterima, ditolak, dan belum pasti.',
+        buka: '/reports/chapter',
+        tunjuk: 'laporan-chapter-ringkasan',
+      },
+      {
+        teks: 'Di bawahnya, daftar per jawaban menyebut nama member, jatuh tempo, tanggal dijawab, dan catatannya. Halaman ini hanya untuk dilihat; jawaban diubah dari Konfirmasi Renewal.',
+        buka: '/reports/chapter',
+        tunjuk: 'laporan-chapter-member',
+      },
+    ],
+  },
+
   // --- ST -------------------------------------------------------------------
+  {
+    id: 'laporan-chapter',
+    judul: 'Laporan Chapter',
+    ringkas: 'Member chapter Anda yang sudah dan belum membayar renewal, hanya untuk dilihat.',
+    peran: ['st'],
+    langkah: [
+      {
+        teks: 'Buka Laporan Chapter dan pilih periode renewal. Isinya hanya chapter Anda.',
+        buka: '/reports/chapter',
+        tunjuk: 'laporan-chapter-saring',
+      },
+      {
+        teks: 'Dua angka di atas menghitung member yang sudah bayar dan yang belum bayar, beserta nominalnya.',
+        buka: '/reports/chapter',
+        tunjuk: 'laporan-chapter-ringkasan',
+      },
+      {
+        teks: 'Di bawahnya, daftar Belum bayar dan Sudah bayar menyebut nama member, jatuh tempo, dan nomor invoicenya. Halaman ini hanya untuk dilihat; bukti transfer dikirim dari Konfirmasi Renewal.',
+        buka: '/reports/chapter',
+        tunjuk: 'laporan-chapter-member',
+      },
+    ],
+  },
   {
     id: 'pantau-renewal',
     judul: 'Pantau konfirmasi renewal',
