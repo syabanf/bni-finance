@@ -156,7 +156,7 @@ export function renderInvoiceBody(inv: InvoiceWithRelations, teks: TeksInvoice =
           <h2 style="font-size:14px;font-weight:700;margin:0 0 8px;padding-bottom:7px;border-bottom:1px solid ${LINE};">Info Perusahaan</h2>
           <div style="font-size:15px;font-weight:700;margin-bottom:5px;">Business Network International Indonesia</div>
           <p style="margin:1px 0;color:${MUTED};">Chapter : ${esc(inv.chapter?.displayName ?? '-')}</p>
-          <p style="margin:1px 0;color:${MUTED};">Email : no-reply@reddie.id</p>
+          <p style="margin:1px 0;color:${MUTED};">Email : no-reply@bnisystem.id</p>
         </div>
         <div style="flex:1;min-width:0;">
           <h2 style="font-size:14px;font-weight:700;margin:0 0 8px;padding-bottom:7px;border-bottom:1px solid ${LINE};">Tagihan Untuk</h2>
