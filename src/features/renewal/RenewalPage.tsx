@@ -405,7 +405,7 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
       />
       {navigasi}
 
-      <Card>
+      <Card data-tour="renewal-list">
         <CardHeader
           title={period === SEMUA_PERIODE ? 'Semua periode' : period ? `Periode ${periodeIni?.name ?? period}` : 'Periode'}
           subtitle={
