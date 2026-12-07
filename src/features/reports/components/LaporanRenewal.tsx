@@ -297,7 +297,7 @@ function PerMember({ period, chapterId, city }: { period: string; chapterId: str
   const { potongan, paginasi } = usePaginasi(baris, 25)
 
   const saringan = (
-    <div className="flex flex-wrap items-center gap-3 px-5 py-3" data-tour="laporan-renewal-saring-member">
+    <div className="flex flex-wrap items-center gap-3 px-5 py-3">
       <Input
         value={cari}
         onChange={(e) => setCari(e.target.value)}
