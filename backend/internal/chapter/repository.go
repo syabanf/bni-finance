@@ -212,7 +212,7 @@ func (r *Repository) Counts(ctx context.Context) ([]domain.ChapterCounts, error)
 
 	rows, err := r.db.Query(ctx, `
 		SELECT c.id,
-		  (SELECT count(*) FROM members m WHERE m.chapter_id = c.id),
+		  (SELECT count(*) FROM members m WHERE m.chapter_id = c.id AND m.archived_at IS NULL),
 		  coalesce((SELECT sum(i.amount) FROM invoices i
 		             WHERE i.chapter_id = c.id AND i.status IN ('sent','overdue')), 0)
 		FROM chapters c

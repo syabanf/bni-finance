@@ -13,11 +13,13 @@ import (
 type storeUji struct {
 	Store
 	belumDijawab map[string]int
-	akun         []PenerimaMC
+	akun         []Penerima
 }
 
-func (s *storeUji) PenerimaMC(_ context.Context, ids []string) ([]PenerimaMC, error) {
-	return slices.DeleteFunc(slices.Clone(s.akun), func(p PenerimaMC) bool {
+func (s *storeUji) PenerimaST(context.Context, []string) ([]Penerima, error) { return nil, nil }
+
+func (s *storeUji) PenerimaMC(_ context.Context, ids []string) ([]Penerima, error) {
+	return slices.DeleteFunc(slices.Clone(s.akun), func(p Penerima) bool {
 		return !slices.Contains(ids, p.ChapterID)
 	}), nil
 }
@@ -39,9 +41,9 @@ func (s *suratUji) Kirim(_ context.Context, p mailer.Pesan) error {
 }
 
 var (
-	mcA  = PenerimaMC{ID: "a1", Email: "a1@uji.test", Nama: "MC A1", ChapterID: "ch-a", NamaChapter: "BNI A"}
-	mcA2 = PenerimaMC{ID: "a2", Email: "a2@uji.test", Nama: "MC A2", ChapterID: "ch-a", NamaChapter: "BNI A"}
-	mcB  = PenerimaMC{ID: "b1", Email: "b1@uji.test", Nama: "MC <B>", ChapterID: "ch-b", NamaChapter: "BNI B"}
+	mcA  = Penerima{ID: "a1", Email: "a1@uji.test", Nama: "MC A1", ChapterID: "ch-a", NamaChapter: "BNI A"}
+	mcA2 = Penerima{ID: "a2", Email: "a2@uji.test", Nama: "MC A2", ChapterID: "ch-a", NamaChapter: "BNI A"}
+	mcB  = Penerima{ID: "b1", Email: "b1@uji.test", Nama: "MC <B>", ChapterID: "ch-b", NamaChapter: "BNI B"}
 )
 
 func minta(st *storeUji, surat *suratUji, assigned *string) HasilEmail {
@@ -61,7 +63,7 @@ func keSiapa(s *suratUji) []string {
 // TIAP CHAPTER DIBERI TAHU KE MC-NYA SENDIRI, DENGAN JUMLAH CHAPTER ITU.
 func TestMintaMengirimEmailKeMCTiapChapter(t *testing.T) {
 	surat := &suratUji{}
-	h := minta(&storeUji{belumDijawab: map[string]int{"ch-a": 3, "ch-b": 2}, akun: []PenerimaMC{mcA, mcA2, mcB}}, surat, nil)
+	h := minta(&storeUji{belumDijawab: map[string]int{"ch-a": 3, "ch-b": 2}, akun: []Penerima{mcA, mcA2, mcB}}, surat, nil)
 
 	if h.Terkirim != 3 || h.Gagal != 0 {
 		t.Errorf("laporan email = %+v", h)
@@ -93,7 +95,7 @@ func TestMintaMengirimEmailKeMCTiapChapter(t *testing.T) {
 func TestMintaMCDitugaskanHanyaMempersempitChapternya(t *testing.T) {
 	surat := &suratUji{}
 	ditugaskan := mcA2.ID
-	minta(&storeUji{belumDijawab: map[string]int{"ch-a": 3, "ch-b": 2}, akun: []PenerimaMC{mcA, mcA2, mcB}}, surat, &ditugaskan)
+	minta(&storeUji{belumDijawab: map[string]int{"ch-a": 3, "ch-b": 2}, akun: []Penerima{mcA, mcA2, mcB}}, surat, &ditugaskan)
 
 	if got := keSiapa(surat); !slices.Equal(got, []string{"a2@uji.test", "b1@uji.test"}) {
 		t.Errorf("penerima = %v", got)
@@ -103,20 +105,20 @@ func TestMintaMCDitugaskanHanyaMempersempitChapternya(t *testing.T) {
 // Yang tidak terkirim dilaporkan, supaya ST tahu harus menghubungi MC sendiri.
 func TestMintaMelaporkanEmailYangTidakSampai(t *testing.T) {
 	t.Run("chapter tanpa akun MC", func(t *testing.T) {
-		h := minta(&storeUji{belumDijawab: map[string]int{"ch-a": 1, "ch-c": 1}, akun: []PenerimaMC{mcA}}, &suratUji{}, nil)
+		h := minta(&storeUji{belumDijawab: map[string]int{"ch-a": 1, "ch-c": 1}, akun: []Penerima{mcA}}, &suratUji{}, nil)
 		if h.Terkirim != 1 || !slices.Equal(h.ChapterTanpaMC, []string{"ch-c"}) {
 			t.Errorf("laporan email = %+v", h)
 		}
 	})
 	t.Run("email belum dikonfigurasi", func(t *testing.T) {
 		surat := &suratUji{belumSiap: true}
-		h := minta(&storeUji{belumDijawab: map[string]int{"ch-a": 1}, akun: []PenerimaMC{mcA}}, surat, nil)
+		h := minta(&storeUji{belumDijawab: map[string]int{"ch-a": 1}, akun: []Penerima{mcA}}, surat, nil)
 		if !h.BelumDikonfigurasi || len(surat.terkirim) != 0 {
 			t.Errorf("laporan email = %+v, terkirim %d", h, len(surat.terkirim))
 		}
 	})
 	t.Run("satu penerima gagal", func(t *testing.T) {
-		h := minta(&storeUji{belumDijawab: map[string]int{"ch-a": 1}, akun: []PenerimaMC{mcA, mcA2}},
+		h := minta(&storeUji{belumDijawab: map[string]int{"ch-a": 1}, akun: []Penerima{mcA, mcA2}},
 			&suratUji{gagalKe: mcA.Email}, nil)
 		if h.Terkirim != 1 || h.Gagal != 1 {
 			t.Errorf("laporan email = %+v", h)
@@ -124,7 +126,7 @@ func TestMintaMelaporkanEmailYangTidakSampai(t *testing.T) {
 	})
 	t.Run("tidak ada yang menunggu jawaban", func(t *testing.T) {
 		surat := &suratUji{}
-		h := minta(&storeUji{belumDijawab: map[string]int{}, akun: []PenerimaMC{mcA}}, surat, nil)
+		h := minta(&storeUji{belumDijawab: map[string]int{}, akun: []Penerima{mcA}}, surat, nil)
 		if len(surat.terkirim) != 0 || h.ChapterTanpaMC == nil {
 			t.Errorf("laporan email = %+v, terkirim %d", h, len(surat.terkirim))
 		}

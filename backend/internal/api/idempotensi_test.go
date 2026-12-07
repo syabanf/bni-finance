@@ -185,22 +185,19 @@ func TestIdempotensiCRUD(t *testing.T) {
 	})
 
 	t.Run("hapus member", func(t *testing.T) {
-		// Permintaan konfirmasi ikut terhapus, alih-alih menggagalkan penghapusan.
+		// Hapus mengarsipkan: kedua kalinya 404, dan member hilang dari daftar
+		// beserta konfirmasinya.
 		dua := decode[domain.Member](t, s.req(t, http.MethodPost, "/api/v1/members",
 			`{"chapterId":"ch-idem","name":"Idem Dua","status":"active"}`, http.StatusCreated))
 		s.req(t, http.MethodPost, "/api/v1/renewal-requests", `{"memberIds":["`+dua.ID+`"],"period":"2099-S1"}`, http.StatusCreated)
 		s.req(t, http.MethodDelete, "/api/v1/members/"+dua.ID, "", http.StatusNoContent)
 		s.req(t, http.MethodDelete, "/api/v1/members/"+dua.ID, "", http.StatusNotFound)
-		var sisa int
-		if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM renewal_requests WHERE member_id = $1", dua.ID).Scan(&sisa); err != nil {
-			t.Fatal(err)
-		}
-		if sisa != 0 {
-			t.Errorf("permintaan konfirmasi member terhapus masih tersisa %d", sisa)
-		}
-		// Member yang punya invoice tetap ditolak.
-		for range 2 {
-			s.req(t, http.MethodDelete, "/api/v1/members/"+m.ID, "", http.StatusConflict)
+		var daftar struct{ Data []domain.RenewalRequest }
+		mustJSON(t, s.req(t, http.MethodGet, "/api/v1/renewal-requests?period=2099-S1", "", http.StatusOK), &daftar)
+		for _, r := range daftar.Data {
+			if r.MemberID == dua.ID {
+				t.Error("konfirmasi member arsip masih tampil")
+			}
 		}
 		s.req(t, http.MethodDelete, "/api/v1/chapters/ch-idem", "", http.StatusConflict)
 	})

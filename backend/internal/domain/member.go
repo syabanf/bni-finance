@@ -97,6 +97,11 @@ type Member struct {
 	ExtensionSubmittedAt *Date   `json:"extensionSubmittedAt"`
 	ExtensionSubmittedBy *string `json:"extensionSubmittedBy"`
 
+	// Terisi bila member dihapus (diarsipkan). Member arsip tidak tampil di
+	// daftar dan tidak bisa ditagih, tetapi riwayatnya tetap utuh.
+	ArchivedAt *time.Time `json:"archivedAt"`
+	ArchivedBy *string    `json:"archivedBy"`
+
 	Chapter *Chapter `json:"chapter,omitempty"`
 }
 
@@ -188,8 +193,11 @@ type MemberFilter struct {
 	Kontak string
 	// PunyaJatuhTempo menyisakan member yang renewal_date-nya terisi.
 	PunyaJatuhTempo bool
-	Limit           int
-	Offset          int
+	// Arsip menampilkan HANYA member yang dihapus (diarsipkan). Bawaannya
+	// daftar tidak memuat mereka.
+	Arsip  bool
+	Limit  int
+	Offset int
 }
 
 // KelompokMemberValid dan KontakMemberValid menjaga nilai saringan yang

@@ -68,7 +68,7 @@ const STATUS_TABS: { value: InvoiceStatus | 'all' | 'void'; label: string; dot?:
   { value: 'cancelled', label: 'Dibatalkan' },
   // Void dipisah dari pembatalan biasa: finance mencarinya untuk memastikan
   // tautan bayarnya di Paper.id sudah mati.
-  { value: 'void', label: 'Void', dot: 'bg-ink-500' },
+  { value: 'void', label: 'Dihapus', dot: 'bg-ink-500' },
   // Dibedakan dari "Dibatalkan" sampai ke tabnya sendiri. Menyatukannya di satu
   // tab akan menghapus perbedaan yang justru jadi alasan statusnya ditambahkan:
   // tagihan yang ditarik kembali versus keanggotaan yang berakhir.
@@ -269,7 +269,7 @@ export function InvoiceListPage() {
       const hasil = await invoiceService.voidBulk(selectedVoidable.map((inv) => inv.id))
       laporMassal(
         toast,
-        hasil.berhasil ? `${hasil.berhasil} invoice di-void dan dihapus di Paper.id.` : null,
+        hasil.berhasil ? `${hasil.berhasil} invoice dihapus, juga di Paper.id.` : null,
         hasil.baris.filter((b) => !b.berhasil).map((b) => `${b.number ?? b.invoiceId} (${b.alasan ?? 'gagal'})`),
       )
     } catch (err) {
@@ -468,7 +468,7 @@ export function InvoiceListPage() {
       <Modal
         open={voidBuka}
         onClose={() => setVoidBuka(false)}
-        title={`Void ${selectedVoidable.length} invoice?`}
+        title={`Hapus ${selectedVoidable.length} invoice?`}
         description="Invoice yang belum dibayar dibatalkan tanpa alasan, dan dokumennya di Paper.id ikut dihapus sehingga tautan bayarnya mati. Riwayatnya tetap tersimpan."
         footer={
           <>
@@ -477,13 +477,13 @@ export function InvoiceListPage() {
             </Button>
             <Button variant="danger" loading={membatalkan} onClick={handleBulkVoid}>
               <Ban className="h-4 w-4" />
-              Void {selectedVoidable.length} Invoice
+              Hapus {selectedVoidable.length} Invoice
             </Button>
           </>
         }
       >
         <p className="text-sm text-ink-600">
-          Bila Paper.id menolak menghapus dokumennya, invoice itu tidak di-void dan alasannya ditampilkan.
+          Bila Paper.id menolak menghapus dokumennya, invoice itu tidak dihapus dan alasannya ditampilkan.
         </p>
       </Modal>
 
@@ -702,7 +702,7 @@ export function InvoiceListPage() {
               {selectedVoidable.length > 0 && (
                 <Button size="sm" variant="danger" disabled={bulkSending} onClick={() => setVoidBuka(true)}>
                   <Ban className="h-4 w-4" />
-                  Void {selectedVoidable.length}
+                  Hapus {selectedVoidable.length}
                 </Button>
               )}
               {selectedSendable.length > 0 && (

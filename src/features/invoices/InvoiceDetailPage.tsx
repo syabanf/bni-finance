@@ -396,7 +396,7 @@ export function InvoiceDetailPage() {
             {(invoice.status === 'cancelled' || invoice.status === 'terminated') && invoice.cancelReason && (
               <div className="border-t border-ink-100 bg-red-50/50 px-5 py-4">
                 <div className="text-xs font-medium uppercase tracking-wide text-red-400">Alasan Pembatalan</div>
-                <p className="mt-1 text-sm text-red-600">{invoice.cancelReason}</p>
+                <p className="mt-1 text-sm text-red-600">{invoice.cancelReason === 'Void' ? 'Dihapus' : invoice.cancelReason}</p>
               </div>
             )}
           </Card>

@@ -18,7 +18,7 @@ type Repository struct{ db *pgxpool.Pool }
 func NewRepository(db *pgxpool.Pool) *Repository { return &Repository{db: db} }
 
 const kolom = `b.id, b.name,
-	(SELECT count(*) FROM members m WHERE lower(trim(m.business_field)) = lower(b.name))::int,
+	(SELECT count(*) FROM members m WHERE lower(trim(m.business_field)) = lower(b.name) AND m.archived_at IS NULL)::int,
 	b.created_at`
 
 func scan(row pgx.Row) (*domain.BusinessField, error) {

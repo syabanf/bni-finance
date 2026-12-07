@@ -70,7 +70,7 @@ async function tagih(r: RenewalRequest, paksa?: 'kirim'): Promise<HasilTagih | u
     return {
       mode,
       terkirim: false,
-      pesan: `invoice tidak dibuat: member ini masih punya invoice renewal yang belum dibayar (${terbuka.join(', ')}); kirim atau void invoice itu`,
+      pesan: `invoice tidak dibuat: member ini masih punya invoice renewal yang belum dibayar (${terbuka.join(', ')}); kirim atau hapus invoice itu`,
     }
   }
   const m = store.members.find((x) => x.id === r.memberId)
@@ -131,12 +131,7 @@ export function jumlahPermintaanPeriode(period: string): number {
   return requests.filter((r) => r.period === period).length
 }
 
-/** Dipakai hapus member: permintaannya ikut terhapus, seperti di server. */
-export function hapusPermintaanMember(memberId: string) {
-  for (let i = requests.length - 1; i >= 0; i--) {
-    if (requests[i].memberId === memberId) requests.splice(i, 1)
-  }
-}
+const diarsipkan = (memberId: string) => !!store.members.find((m) => m.id === memberId)?.archivedAt
 
 export const mockRenewalRepository: RenewalRepository = {
   async list(params) {
@@ -145,6 +140,7 @@ export const mockRenewalRepository: RenewalRepository = {
     let out = requests
       .map(isiRelasi)
       .map((r) => ({ ...r, assignedMcName: r.assignedMc ? (akun.get(r.assignedMc) ?? null) : null }))
+    out = out.filter((r) => !diarsipkan(r.memberId))
     if (params?.answer) out = out.filter((r) => r.answer === params.answer)
     if (params?.period) out = out.filter((r) => r.period === params.period)
     // Belum dijawab lebih dulu, lalu yang jatuh temponya terdekat — sama
@@ -216,9 +212,19 @@ export const mockRenewalRepository: RenewalRepository = {
     return delay(undefined, 200)
   },
 
+  // Data Contoh tidak mengirim email; hasilnya meniru server tanpa kunci Resend.
+  async emailReport(params) {
+    const ada = requests.some(
+      (r) => !diarsipkan(r.memberId) && (!params.period || r.period === params.period) && (!params.chapterId || r.chapterId === params.chapterId),
+    )
+    if (!ada) throw new Error('belum ada konfirmasi renewal untuk dilaporkan pada saringan ini')
+    return delay({ terkirim: 0, gagal: 0, belumDikonfigurasi: true, chapterTanpaSt: [] }, 300)
+  },
+
   async report(params) {
     const daftar = requests
       .map(isiRelasi)
+      .filter((r) => !diarsipkan(r.memberId))
       .filter((r) => !params?.chapterId || r.chapterId === params.chapterId)
       .filter((r) => diKota(r.chapterId, params?.city))
     const ringkas = (kunci: string, nama: string, baris: RenewalRequest[], startDate?: string): RingkasanRenewal => {

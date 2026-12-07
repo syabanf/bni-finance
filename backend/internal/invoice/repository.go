@@ -401,13 +401,16 @@ func (r *Repository) Create(ctx context.Context, in domain.CreateInvoiceInput, n
 	// foreign key tidak ikut tertahan.
 	var chapterMember string
 	var statusMember domain.MemberStatus
+	var diarsipkan bool
 	switch err := tx.QueryRow(ctx,
-		"SELECT chapter_id, status FROM members WHERE id = $1 FOR NO KEY UPDATE", in.MemberID,
-	).Scan(&chapterMember, &statusMember); {
+		"SELECT chapter_id, status, archived_at IS NOT NULL FROM members WHERE id = $1 FOR NO KEY UPDATE", in.MemberID,
+	).Scan(&chapterMember, &statusMember, &diarsipkan); {
 	case errors.Is(err, pgx.ErrNoRows):
 		return nil, httpx.BadRequest("memberId tidak ditemukan")
 	case err != nil:
 		return nil, fmt.Errorf("periksa chapter member: %w", err)
+	case diarsipkan:
+		return nil, httpx.BadRequest("member ini sudah dihapus; pulihkan dulu dari halaman Member sebelum menagihnya")
 	case chapterMember != in.ChapterID:
 		return nil, httpx.BadRequest(fmt.Sprintf(
 			"chapterId %q bukan chapter member tersebut (%q)", in.ChapterID, chapterMember))
@@ -1096,9 +1099,9 @@ func (r *Repository) DataRenewal(ctx context.Context, memberID string) (chapterI
 		       COALESCE((SELECT string_agg(i.number, ', ' ORDER BY i.created_at) FROM invoices i
 		                  WHERE i.member_id = m.id AND i.type = 'renewal'
 		                    AND i.status IN ('draft', 'sent', 'overdue')), '')
-		  FROM members m WHERE m.id = $1`, memberID).Scan(&chapterID, &nominal, &mulai, &terbuka)
+		  FROM members m WHERE m.id = $1 AND m.archived_at IS NULL`, memberID).Scan(&chapterID, &nominal, &mulai, &terbuka)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", 0, time.Time{}, "", httpx.NotFound("member tidak ditemukan")
+		return "", 0, time.Time{}, "", httpx.NotFound("member tidak ditemukan atau sudah dihapus")
 	}
 	if err != nil {
 		return "", 0, time.Time{}, "", fmt.Errorf("baca bahan invoice renewal: %w", err)

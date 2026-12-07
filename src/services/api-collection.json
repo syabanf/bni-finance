@@ -1929,6 +1929,16 @@
           "description": "true menyisakan member yang tanggal jatuh temponya terisi."
         },
         {
+          "name": "archived",
+          "in": "query",
+          "required": false,
+          "type": "string",
+          "enum": [
+            "true"
+          ],
+          "description": "true menampilkan HANYA member yang dihapus (diarsipkan). Tanpa ini, member arsip tidak ikut."
+        },
+        {
           "name": "summary",
           "in": "query",
           "required": false,
@@ -2076,8 +2086,8 @@
       "method": "DELETE",
       "path": "/api/v1/members/{id}",
       "tag": "Member",
-      "summary": "Hapus member",
-      "description": "**Admin saja.** Member yang punya invoice tidak bisa dihapus — ubah\nstatusnya menjadi `inactive` supaya riwayat tagihannya utuh. Permintaan\nkonfirmasi renewal member itu ikut terhapus dalam transaksi yang sama.\n",
+      "summary": "Hapus (arsipkan) member",
+      "description": "**Admin saja.** Sejak 7 Desember 2026 menghapus berarti mengarsipkan:\nmember hilang dari daftar, laporan renewal, dan pilihan invoice, tetapi\ninvoice dan pembayarannya tetap utuh. `POST /members/{id}/restore`\nmemulihkannya. Member arsip tidak bisa ditagih atau dimintai\nkonfirmasi. Member yang masih punya invoice draft atau belum dibayar\ndijawab 409; hapus atau tagih invoice itu dulu.\n",
       "params": [
         {
           "name": "id",
@@ -2225,6 +2235,27 @@
       "tag": "Member",
       "summary": "Batalkan tanda pengajuan perpanjangan",
       "description": "**Admin saja.**",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "type": "string",
+          "description": ""
+        }
+      ],
+      "bodyRequired": false,
+      "multipart": false,
+      "auth": true,
+      "admin": true
+    },
+    {
+      "id": "post:/api/v1/members/{id}/restore",
+      "method": "POST",
+      "path": "/api/v1/members/{id}/restore",
+      "tag": "Member",
+      "summary": "Pulihkan member arsip",
+      "description": "**Admin saja.** Mengembalikan member yang dihapus (diarsipkan) ke daftar.",
       "params": [
         {
           "name": "id",
@@ -3198,6 +3229,36 @@
         }
       ],
       "bodyRequired": false,
+      "multipart": false,
+      "auth": true,
+      "admin": false
+    },
+    {
+      "id": "post:/api/v1/reports/renewal/email",
+      "method": "POST",
+      "path": "/api/v1/reports/renewal/email",
+      "tag": "Laporan",
+      "summary": "Kirim laporan renewal per member ke email ST",
+      "description": "**Admin dan ST** (masukan klien 7 Desember 2026). Server mengirim satu\nemail ke setiap akun ST di tiap chapter yang punya konfirmasi pada\nsaringan ini: ringkasan sudah dan belum bayar, lalu satu baris per\nmember (jawaban MC, status, nomor invoice). ST hanya bisa mengirim untuk\nchapternya sendiri. Saringan tanpa konfirmasi dan periode yang tidak\nterdaftar dijawab 400.\n",
+      "params": [],
+      "body": {},
+      "bodyFields": [
+        {
+          "name": "period",
+          "type": "string",
+          "required": false,
+          "description": "Id periode; kosong = semua periode",
+          "complex": false
+        },
+        {
+          "name": "chapterId",
+          "type": "string",
+          "required": false,
+          "description": "Kosong = semua chapter dalam lingkup pemanggil",
+          "complex": false
+        }
+      ],
+      "bodyRequired": true,
       "multipart": false,
       "auth": true,
       "admin": false

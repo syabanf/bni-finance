@@ -1015,6 +1015,10 @@ paths:
           in: query
           description: "`true` menyisakan member yang tanggal jatuh temponya terisi."
           schema: { type: string, enum: ["true"] }
+        - name: archived
+          in: query
+          description: "`true` menampilkan HANYA member yang dihapus (diarsipkan). Tanpa ini, member arsip tidak ikut."
+          schema: { type: string, enum: ["true"] }
         - name: summary
           in: query
           description: >
@@ -1176,18 +1180,21 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
     delete:
       tags: [Member]
-      summary: Hapus member
+      summary: Hapus (arsipkan) member
       description: |
-        **Admin saja.** Member yang punya invoice tidak bisa dihapus — ubah
-        statusnya menjadi `inactive` supaya riwayat tagihannya utuh. Permintaan
-        konfirmasi renewal member itu ikut terhapus dalam transaksi yang sama.
+        **Admin saja.** Sejak 7 Desember 2026 menghapus berarti mengarsipkan:
+        member hilang dari daftar, laporan renewal, dan pilihan invoice, tetapi
+        invoice dan pembayarannya tetap utuh. `POST /members/{id}/restore`
+        memulihkannya. Member arsip tidak bisa ditagih atau dimintai
+        konfirmasi. Member yang masih punya invoice draft atau belum dibayar
+        dijawab 409; hapus atau tagih invoice itu dulu.
       parameters: [{ $ref: "#/components/parameters/MemberId" }]
       responses:
-        "204": { description: Terhapus }
+        "204": { description: Diarsipkan }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: Member masih punya invoice
+          description: Member masih punya invoice yang belum selesai
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -1195,6 +1202,20 @@ paths:
   # ===========================================================================
   # Chapter
   # ===========================================================================
+  /api/v1/members/{id}/restore:
+    post:
+      tags: [Member]
+      summary: Pulihkan member arsip
+      description: "**Admin saja.** Mengembalikan member yang dihapus (diarsipkan) ke daftar."
+      parameters: [{ $ref: "#/components/parameters/MemberId" }]
+      responses:
+        "200":
+          description: Member yang dipulihkan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Member" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /api/v1/chapters:
     get:
       tags: [Chapter]
@@ -2857,6 +2878,44 @@ paths:
                 properties:
                   perPeriod: { type: array, items: { $ref: "#/components/schemas/RingkasanRenewal" } }
                   perChapter: { type: array, items: { $ref: "#/components/schemas/RingkasanRenewal" } }
+  /api/v1/reports/renewal/email:
+    post:
+      tags: [Laporan]
+      summary: Kirim laporan renewal per member ke email ST
+      description: |
+        **Admin dan ST** (masukan klien 7 Desember 2026). Server mengirim satu
+        email ke setiap akun ST di tiap chapter yang punya konfirmasi pada
+        saringan ini: ringkasan sudah dan belum bayar, lalu satu baris per
+        member (jawaban MC, status, nomor invoice). ST hanya bisa mengirim untuk
+        chapternya sendiri. Saringan tanpa konfirmasi dan periode yang tidak
+        terdaftar dijawab 400.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                period: { type: string, description: "Id periode; kosong = semua periode" }
+                chapterId: { type: string, description: "Kosong = semua chapter dalam lingkup pemanggil" }
+      responses:
+        "200":
+          description: Hasil pengiriman
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  terkirim: { type: integer }
+                  gagal: { type: integer }
+                  belumDikonfigurasi: { type: boolean, description: "Email aplikasi mati atau kunci Resend kosong" }
+                  chapterTanpaSt: { type: array, items: { type: string } }
+        "400":
+          description: Saringan tanpa konfirmasi atau periode tidak terdaftar
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "403": { $ref: "#/components/responses/Forbidden" }
   /api/v1/payment-proofs:
     get:
       tags: [Pembayaran]
@@ -4142,6 +4201,11 @@ components:
           format: date
           description: Tanggal perpanjangan diajukan untuk jatuh tempo sekarang.
         extensionSubmittedBy: { type: [string, "null"] }
+        archivedAt:
+          type: [string, "null"]
+          format: date-time
+          description: Terisi bila member dihapus (diarsipkan).
+        archivedBy: { type: [string, "null"] }
         chapter:
           allOf: [{ $ref: "#/components/schemas/Chapter" }]
           description: Diisi lewat LEFT JOIN, jadi tidak perlu request kedua.

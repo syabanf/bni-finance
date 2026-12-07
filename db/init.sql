@@ -862,6 +862,13 @@ alter table members
   add column if not exists extension_submitted_at  date,
   add column if not exists extension_submitted_by  text;
 
+-- Hapus member (masukan klien 7 Desember 2026) mengarsipkan, bukan menghapus:
+-- member hilang dari daftar dan pilihan, tetapi invoice dan pembayarannya
+-- tetap utuh dan admin bisa memulihkannya.
+alter table members
+  add column if not exists archived_at timestamptz,
+  add column if not exists archived_by text;
+
 -- Bukti bayar yang dikirim ST dan menunggu verifikasi finance. Pembayaran baru
 -- tercatat di tabel payments saat finance menyetujuinya, jadi angka laporan
 -- tidak memuat bukti yang belum diperiksa.

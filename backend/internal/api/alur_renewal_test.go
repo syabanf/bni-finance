@@ -787,3 +787,76 @@ func TestBuatInvoiceDariKonfirmasi(t *testing.T) {
 	// Tombol yang ditekan dua kali tidak menerbitkan invoice kedua.
 	s.req(t, http.MethodPost, jalur, "", http.StatusConflict)
 }
+
+// Hapus member mengarsipkan (masukan klien 7 Desember 2026): member hilang
+// dari daftar dan tidak bisa ditagih, invoice lunasnya tetap ada, invoice yang
+// belum selesai menahan pengarsipan, dan Pulihkan mengembalikannya.
+func TestArsipMember(t *testing.T) {
+	s := newLiveServer(t)
+	s.req(t, http.MethodPost, "/api/v1/chapters",
+		`{"id":"ch-arsip","name":"Arsip","displayName":"BNI Arsip","cityName":"Jakarta"}`, http.StatusCreated)
+	var m domain.Member
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members",
+		`{"chapterId":"ch-arsip","name":"Anggota Arsip","status":"active","renewalDate":"`+inDays(20)+`"}`, http.StatusCreated), &m)
+	konfirmasiRenewal(t, s.pool, m.ID)
+	var inv domain.Invoice
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices",
+		`{"memberId":"`+m.ID+`","chapterId":"ch-arsip","type":"renewal","amount":1000,`+
+			`"dueDate":"`+inDays(10)+`","periodStart":"`+inDays(20)+`","periodEnd":"`+inDays(385)+`"}`,
+		http.StatusCreated), &inv)
+
+	// Invoice draft yang belum selesai menahan pengarsipan.
+	s.req(t, http.MethodDelete, "/api/v1/members/"+m.ID, "", http.StatusConflict)
+	s.req(t, http.MethodPatch, "/api/v1/invoices/"+inv.ID, `{"status":"sent"}`, http.StatusOK)
+	s.req(t, http.MethodPatch, "/api/v1/invoices/"+inv.ID, `{"status":"paid"}`, http.StatusOK)
+
+	s.req(t, http.MethodDelete, "/api/v1/members/"+m.ID, "", http.StatusNoContent)
+	ada := func(q string) bool {
+		var daftar struct{ Data []domain.Member }
+		mustJSON(t, s.req(t, http.MethodGet, "/api/v1/members?chapterId=ch-arsip"+q, "", http.StatusOK), &daftar)
+		return len(daftar.Data) == 1
+	}
+	if ada("") || !ada("&archived=true") {
+		t.Fatal("member arsip harus hilang dari daftar biasa dan tampil di daftar arsip")
+	}
+	var detail domain.Member
+	mustJSON(t, s.req(t, http.MethodGet, "/api/v1/members/"+m.ID, "", http.StatusOK), &detail)
+	if detail.ArchivedAt == nil {
+		t.Error("detail member arsip tidak menyebut archivedAt")
+	}
+	s.req(t, http.MethodGet, "/api/v1/invoices/"+inv.ID, "", http.StatusOK)
+	s.req(t, http.MethodPost, "/api/v1/invoices",
+		`{"memberId":"`+m.ID+`","chapterId":"ch-arsip","type":"renewal","amount":1000,`+
+			`"dueDate":"`+inDays(10)+`","periodStart":"`+inDays(400)+`","periodEnd":"`+inDays(765)+`"}`,
+		http.StatusBadRequest)
+
+	s.reqAs(t, s.tokenPeran(t, domain.RoleST, "ch-arsip"), http.MethodPost, "/api/v1/members/"+m.ID+"/restore", "", http.StatusForbidden)
+	s.req(t, http.MethodPost, "/api/v1/members/"+m.ID+"/restore", "", http.StatusOK)
+	if !ada("") {
+		t.Error("member yang dipulihkan tidak kembali ke daftar")
+	}
+}
+
+// Laporan renewal ke email ST: admin dan ST boleh, MC tidak, dan saringan
+// tanpa konfirmasi dijawab 400. Email tidak dikonfigurasi di tes ini.
+func TestKirimLaporanRenewalST(t *testing.T) {
+	s := newLiveServer(t)
+	s.req(t, http.MethodPost, "/api/v1/chapters",
+		`{"id":"ch-lapor","name":"Lapor","displayName":"BNI Lapor","cityName":"Jakarta"}`, http.StatusCreated)
+	var m domain.Member
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members",
+		`{"chapterId":"ch-lapor","name":"Anggota Lapor","status":"active","renewalDate":"`+inDays(15)+`"}`, http.StatusCreated), &m)
+	periode := "uji-lapor"
+	testdb.Periode(t, s.pool, periode)
+	badan := `{"period":"` + periode + `","chapterId":"ch-lapor"}`
+	s.req(t, http.MethodPost, "/api/v1/reports/renewal/email", badan, http.StatusBadRequest)
+	s.req(t, http.MethodPost, "/api/v1/renewal-requests", `{"memberIds":["`+m.ID+`"],"period":"`+periode+`"}`, http.StatusCreated)
+
+	s.reqAs(t, s.tokenPeran(t, domain.RoleMC, "ch-lapor"), http.MethodPost, "/api/v1/reports/renewal/email", badan, http.StatusForbidden)
+	var hasil struct{ BelumDikonfigurasi bool }
+	mustJSON(t, s.reqAs(t, s.tokenPeran(t, domain.RoleST, "ch-lapor"), http.MethodPost, "/api/v1/reports/renewal/email", badan, http.StatusOK), &hasil)
+	if !hasil.BelumDikonfigurasi {
+		t.Error("tanpa email, hasil harus menyebut belumDikonfigurasi")
+	}
+	s.req(t, http.MethodPost, "/api/v1/reports/renewal/email", `{"period":"tidak-ada"}`, http.StatusBadRequest)
+}

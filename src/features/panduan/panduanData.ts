@@ -75,7 +75,7 @@ export const ALUR: AlurPanduan[] = [
     peran: ['admin'],
     langkah: [
       { teks: 'Buka Member, lalu pilih nama member.', buka: '/members', tunjuk: 'member-table' },
-      { teks: 'Tekan Ubah Data, lalu perbaiki email atau no. HP.' },
+      { teks: 'Tekan Ubah Data, lalu perbaiki email atau no. HP. Untuk menghapus member, tekan Hapus; member diarsipkan dan bisa dipulihkan.' },
       { teks: 'Untuk member drop, ubah Status keanggotaan ke Inactive.' },
       { teks: 'Tekan Simpan. Invoice yang sudah terbit tidak ikut berubah.' },
     ],
@@ -98,17 +98,17 @@ export const ALUR: AlurPanduan[] = [
   },
   {
     id: 'void-invoice',
-    judul: 'Void invoice yang belum dibayar',
+    judul: 'Hapus invoice yang belum dibayar',
     ringkas: 'Membatalkan banyak invoice sekaligus dan mematikan tautan bayarnya di Paper.id.',
     peran: ['admin'],
     langkah: [
       {
-        teks: 'Di Semua Invoice, centang invoice yang belum dibayar, lalu tekan Void. Sistem membatalkannya dan menghapus dokumennya di Paper.id.',
+        teks: 'Di Semua Invoice, centang invoice yang belum dibayar, lalu tekan Hapus. Sistem membatalkannya dan menghapus dokumennya di Paper.id.',
         buka: '/invoices?status=sent',
         tunjuk: 'invoice-table',
       },
       {
-        teks: 'Invoice yang di-void pindah ke tab Void, terpisah dari Dibatalkan, supaya mudah diperiksa ulang.',
+        teks: 'Invoice yang dihapus pindah ke tab Dihapus, terpisah dari Dibatalkan, supaya mudah diperiksa ulang.',
         buka: '/invoices?status=void',
         tunjuk: 'invoice-status-tabs',
       },
@@ -126,7 +126,7 @@ export const ALUR: AlurPanduan[] = [
         buka: '/urgent',
         tunjuk: 'urgent-overdue',
       },
-      { teks: 'Tekan Ingatkan untuk mengirim pengingat lewat Paper.id, Unduh untuk menyimpan PDF-nya, atau Void untuk membatalkannya.' },
+      { teks: 'Tekan Ingatkan untuk mengirim pengingat lewat Paper.id, Unduh untuk menyimpan PDF-nya, atau Hapus untuk membatalkannya.' },
       {
         teks: 'Di bawahnya, Renewal Jatuh Tempo memuat member yang masa keanggotaannya segera berakhir. Yang sudah diterima MC bisa langsung dibuatkan invoice.',
         buka: '/urgent',
@@ -238,6 +238,11 @@ export const ALUR: AlurPanduan[] = [
       {
         teks: 'Tab Operasional menghitung invoice per status, umur piutang, bukti bayar, dan pengajuan perpanjangan. Setiap angka membuka daftarnya.',
         buka: '/reports?tab=operasional',
+        tunjuk: 'report-tabs',
+      },
+      {
+        teks: 'Tab Renewal merinci jawaban MC dan status bayar per member. Tekan Kirim ke email ST untuk mengirim laporan per member ke ST tiap chapter.',
+        buka: '/reports?tab=renewal',
         tunjuk: 'report-tabs',
       },
     ],
@@ -395,7 +400,8 @@ export const ALUR: AlurPanduan[] = [
         tunjuk: 'renewal-list',
       },
       { teks: 'Kolom Status renewal menunjukkan tahapnya: belum dijawab, diterima, invoice terkirim, bukti menunggu, sampai lunas.' },
-      { teks: 'Laporan, tab Renewal, merangkum member yang sudah dan belum membayar.', buka: '/reports?tab=renewal', tunjuk: 'report-tabs' },
+      { teks: 'Laporan, tab Renewal, merangkum member yang sudah dan belum membayar, lalu merinci per member di bagian Per member.', buka: '/reports?tab=renewal', tunjuk: 'report-tabs' },
+      { teks: 'Tekan Kirim ke email ST untuk menerima laporan per member itu di email Anda.' },
     ],
   },
   {
@@ -496,7 +502,7 @@ export const FAQ: { kelompok: string; butir: FaqPanduan[] }[] = [
       },
       {
         tanya: 'Bagaimana cara menghapus member?',
-        jawab: 'Buka detail member, lalu tekan Hapus. Member yang sudah punya invoice tidak bisa dihapus; ubah statusnya ke Inactive supaya riwayat tagihannya utuh.',
+        jawab: 'Buka detail member, lalu tekan Hapus. Member hilang dari daftar, laporan renewal, dan pilihan invoice, tetapi invoice dan pembayarannya tetap tersimpan. Member yang masih punya invoice draft atau belum dibayar harus dihapus atau ditagih dulu invoicenya. Untuk memulihkan, pilih Dihapus di saringan daftar Member, buka membernya, lalu tekan Pulihkan.',
         peran: ['admin'],
       },
       {
@@ -553,7 +559,7 @@ export const FAQ: { kelompok: string; butir: FaqPanduan[] }[] = [
       },
       {
         tanya: 'Bagaimana bila invoice yang sudah dikirim perlu dibatalkan?',
-        jawab: 'Pakai Void: centang invoicenya di Semua Invoice atau Perlu Tindakan, lalu tekan Void. Sistem ikut menghapus dokumennya di Paper.id sehingga tautan bayarnya mati. Invoice itu pindah ke tab Void.',
+        jawab: 'Pakai Hapus: centang invoicenya di Semua Invoice atau Perlu Tindakan, lalu tekan Hapus. Sistem ikut menghapus dokumennya di Paper.id sehingga tautan bayarnya mati. Invoice itu pindah ke tab Void.',
         peran: ['admin'],
       },
       {

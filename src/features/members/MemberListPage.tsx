@@ -64,12 +64,14 @@ const CONTACT_OPTIONS: { value: ContactFilter; label: string }[] = [
  * Yang keanggotaannya lewat (inactive) tetap member: ia pernah bergabung,
  * dan yang ditagih darinya adalah perpanjangan, bukan pendaftaran.
  */
-type Keanggotaan = 'all' | 'member' | 'visitor'
+type Keanggotaan = 'all' | 'member' | 'visitor' | 'dihapus'
 
 const KEANGGOTAAN_OPTIONS: { value: Keanggotaan; label: string }[] = [
   { value: 'all', label: 'Member & Visitor' },
   { value: 'member', label: 'Member' },
   { value: 'visitor', label: 'Visitor' },
+  // Member yang dihapus diarsipkan; admin membukanya di sini untuk memulihkan.
+  { value: 'dihapus', label: 'Dihapus' },
 ]
 
 const MEMBER_STATUS_LABEL: Record<string, string> = {
@@ -120,7 +122,8 @@ export function MemberListPage() {
       chapterId,
       city: kota.kota || undefined,
       status: memberStatus,
-      kelompok: keanggotaan,
+      kelompok: keanggotaan === 'dihapus' ? 'all' : keanggotaan,
+      archived: keanggotaan === 'dihapus',
       kontak: contact,
       punyaJatuhTempo: hideNoDueDate,
       dueFrom: dariEfektif,

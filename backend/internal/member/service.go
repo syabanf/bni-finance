@@ -2,10 +2,10 @@ package member
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"time"
 
+	"github.com/syabanf/bni-finance/backend/internal/auth"
 	"github.com/syabanf/bni-finance/backend/internal/domain"
 	"github.com/syabanf/bni-finance/backend/internal/httpx"
 )
@@ -17,8 +17,8 @@ type Store interface {
 	RenewalDue(ctx context.Context, days, limit int) ([]domain.RenewalDueMember, error)
 	Create(ctx context.Context, in domain.CreateMemberInput) (*domain.Member, error)
 	Update(ctx context.Context, id string, in domain.UpdateMemberInput) (*domain.Member, error)
-	Delete(ctx context.Context, id string) error
-	CountInvoices(ctx context.Context, id string) (int, error)
+	Arsipkan(ctx context.Context, id, oleh string) error
+	Pulihkan(ctx context.Context, id string) error
 	AjukanPerpanjangan(ctx context.Context, ids []string, tanggal, oleh string) (int, error)
 	BatalkanPerpanjangan(ctx context.Context, id string) error
 }
@@ -121,19 +121,24 @@ func (s *Service) Update(ctx context.Context, id string, in domain.UpdateMemberI
 	return s.repo.Update(ctx, id, in)
 }
 
-// Delete refuses to remove a member who still has invoices — deactivate the
-// member instead so the billing history stays intact.
+// Delete mengarsipkan member, bukan menghapus barisnya (masukan klien
+// 7 Desember 2026). Invoice dan pembayarannya tetap utuh, member hilang dari
+// daftar dan pilihan, dan Pulihkan mengembalikannya.
 func (s *Service) Delete(ctx context.Context, id string) error {
 	if _, err := s.repo.GetByID(ctx, id); err != nil {
 		return err
 	}
-	n, err := s.repo.CountInvoices(ctx, id)
-	if err != nil {
-		return err
+	oleh := "Admin"
+	if u, ok := auth.UserFrom(ctx); ok {
+		oleh = u.Name
 	}
-	if n > 0 {
-		return httpx.Conflict(fmt.Sprintf(
-			"member masih punya %d invoice — ubah statusnya menjadi 'inactive' alih-alih menghapus", n))
+	return s.repo.Arsipkan(ctx, id, oleh)
+}
+
+// Pulihkan mengembalikan member arsip ke daftar.
+func (s *Service) Pulihkan(ctx context.Context, id string) (*domain.Member, error) {
+	if err := s.repo.Pulihkan(ctx, id); err != nil {
+		return nil, err
 	}
-	return s.repo.Delete(ctx, id)
+	return s.repo.GetByID(ctx, id)
 }

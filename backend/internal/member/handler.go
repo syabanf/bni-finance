@@ -26,6 +26,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/members/{id}", h.get)
 	mux.HandleFunc("PATCH /api/v1/members/{id}", auth.RequireAdmin(h.update))
 	mux.HandleFunc("DELETE /api/v1/members/{id}", auth.RequireAdmin(h.remove))
+	mux.HandleFunc("POST /api/v1/members/{id}/restore", auth.RequireAdmin(h.pulihkan))
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
@@ -42,6 +43,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		Kontak:      httpx.Query(r, "kontak"),
 		// Hanya "true" yang menyalakan, sama seperti ?summary.
 		PunyaJatuhTempo: httpx.Query(r, "punyaJatuhTempo") == "true",
+		Arsip:           httpx.Query(r, "archived") == "true",
 		Limit:           httpx.QueryInt(r, "limit", 50, 1, 200),
 		Offset:          httpx.QueryInt(r, "offset", 0, 0, 1_000_000),
 	}
@@ -140,6 +142,15 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) pulihkan(w http.ResponseWriter, r *http.Request) {
+	m, err := h.svc.Pulihkan(r.Context(), r.PathValue("id"))
+	if err != nil {
+		httpx.Fail(w, err)
+		return
+	}
+	httpx.JSON(w, http.StatusOK, m)
 }
 
 func (h *Handler) ajukan(w http.ResponseWriter, r *http.Request) {

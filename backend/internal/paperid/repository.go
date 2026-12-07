@@ -378,7 +378,7 @@ func (r *Repository) TandaiVoid(ctx context.Context, invoiceID, actor, catatan s
 	case err != nil:
 		return nil, fmt.Errorf("kunci invoice: %w", err)
 	case !bolehVoid(status):
-		return nil, httpx.Conflict("invoice berstatus " + string(status) + " tidak bisa di-void")
+		return nil, httpx.Conflict("invoice berstatus " + string(status) + " tidak bisa dihapus")
 	}
 
 	inv, err := scanInvoice(tx.QueryRow(ctx, `
