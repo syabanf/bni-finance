@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { CalendarCog, CheckCircle2, FileText, FileUp, HelpCircle, Send, Trash2, Upload, XCircle } from 'lucide-react'
+import { CalendarCog, CheckCircle2, Eye, FileText, FileUp, HelpCircle, Mail, Send, Trash2, Upload, XCircle } from 'lucide-react'
 import type { MemberWithChapter, RenewalAnswer, RenewalRequest, RenewalStage } from '@/types'
 import {
   Badge,
@@ -42,6 +42,7 @@ import { RenewalSubmissionPage } from './RenewalSubmissionPage'
 import { useKota } from '@/features/kota/useKota'
 import { PilihKota } from '@/features/kota/PilihKota'
 import { laporMassal } from '@/lib/laporMassal'
+import { useKirimKeST } from './useKirimKeST'
 
 /**
  * Konfirmasi renewal — ST menanyakan, MC menjawab.
@@ -134,7 +135,10 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   // halaman membuka periode yang memuat hari ini.
   const periode = useAsync(() => periodService.list(), [])
   const [kelolaPeriode, setKelolaPeriode] = useState(false)
-  const bolehKelolaPeriode = useCan('settings:manage')
+  // Admin bisa melihat halaman ini persis seperti ST melihatnya: tanpa
+  // centang, tombol aksi, dan pengaturan (masukan klien 7 Desember 2026).
+  const [tampilanST, setTampilanST] = useState(false)
+  const bolehKelolaPeriode = useCan('settings:manage') && !tampilanST
   useEffect(() => {
     // Bawaan halaman ini saja: tidak ditulis ke pilihan bersama.
     if (!period && periode.data) setPeriodLokal(periodeAwal(periode.data) ?? '')
@@ -149,7 +153,8 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
     [period],
   )
   const navigate = useNavigate()
-  const bolehTagih = useCan('invoice:create')
+  const bolehTagih = useCan('invoice:create') && !tampilanST
+  const kirimKeST = useKirimKeST()
   const bolehKirimBukti = useCan('payment:submit')
   // Daftar akun hanya bisa dibaca admin. Untuk ST dan MC panggilannya gagal,
   // dan itu tidak boleh menggagalkan halaman — kolom "Ditugaskan ke" cukup
@@ -157,10 +162,10 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   const akun = useAsync(() => userService.list().catch(() => []), [])
   const [memproses, setMemproses] = useState<string | null>(null)
 
-  const bolehMenjawab = user?.role === 'mc' || user?.role === 'admin'
+  const bolehMenjawab = (user?.role === 'mc' || user?.role === 'admin') && !tampilanST
   // MC menyusun daftarnya sendiri dari laporan BNI Connect lalu menjawab; ST
   // hanya memantau (masukan klien 30 November 2026). Server menolak ST.
-  const bolehMeminta = user?.role === 'mc' || user?.role === 'admin'
+  const bolehMeminta = (user?.role === 'mc' || user?.role === 'admin') && !tampilanST
 
   const chapters = useAsync(() => chapterService.list().catch(() => []), [])
   const kota = useKota(chapters.data)
@@ -227,23 +232,16 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   const [terpilih, setTerpilih] = useState<Set<string>>(new Set())
   const [massalSibuk, setMassalSibuk] = useState(false)
 
-  // Kotak centang hanya ada di baris yang bisa ditindak sekaligus (masukan
-  // klien 7 Desember 2026): MC dan admin memilih yang BELUM dijawab untuk
-  // dijawab, admin memilih yang Diterima tanpa invoice untuk ditagih. Baris
-  // lain tidak bercentang; kotak mati di setiap baris terbaca sebagai rusak.
-  // Yang sudah dijawab tidak ikut "pilih semua": menimpa jawaban yang sudah
-  // masuk adalah cara paling mudah menghapus pekerjaan MC lain tanpa sadar.
+  // Setiap baris bisa dicentang (masukan klien 7 Desember 2026), sama
+  // seperti tombol Diterima, Tolak, dan Belum pasti yang ada di setiap baris.
+  // Aksi massal mengikuti isi pilihan: Buat invoice untuk yang Diterima tanpa
+  // invoice, Kirim invoice untuk draft. Mengganti jawaban yang sudah masuk
+  // diminta konfirmasi dulu, karena itu menimpa pekerjaan MC.
   const memilih = bolehMenjawab || bolehTagih
-  const bisaDipilih = useMemo(
-    () =>
-      tersaring.filter(
-        (r) => (bolehMenjawab && r.answer === 'pending') || (bolehTagih && r.stage === 'will_renew'),
-      ),
-    [tersaring, bolehMenjawab, bolehTagih],
-  )
-  const terpilihBelumDijawab = bisaDipilih.filter((r) => terpilih.has(r.id) && r.answer === 'pending')
-  const terpilihSiapDitagih = bisaDipilih.filter((r) => terpilih.has(r.id) && r.stage === 'will_renew')
-  const idDipilih = useMemo(() => new Set(bisaDipilih.map((r) => r.id)), [bisaDipilih])
+  const bisaDipilih = memilih ? tersaring : []
+  const terpilihBaris = bisaDipilih.filter((r) => terpilih.has(r.id))
+  const terpilihSiapDitagih = terpilihBaris.filter((r) => r.stage === 'will_renew')
+  const terpilihDraft = terpilihBaris.filter((r) => r.stage === 'invoice_draft' && r.invoiceId)
 
   // Pilihan dibersihkan saat daftarnya berubah. Tanpa ini, id yang sudah tidak
   // tampil tetap ikut terkirim saat tombol massal ditekan.
@@ -252,8 +250,10 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   }, [period, chapterFilter, kota.kota, tahap, permintaan.data])
 
   const jawabMassal = async (answer: RenewalAnswer) => {
-    const daftar = terpilihBelumDijawab
+    const daftar = terpilihBaris
     if (daftar.length === 0) return
+    const diganti = daftar.filter((r) => r.answer !== 'pending' && r.answer !== answer).length
+    if (diganti && !window.confirm(`${diganti} member sudah dijawab. Ganti jawabannya menjadi ${LABEL[answer]}?`)) return
     setMassalSibuk(true)
     let berhasil = 0
     let terkirim = 0
@@ -307,6 +307,24 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
         const { tagihan } = await renewalService.createInvoice(r.id)
         if (tagihan?.terkirim) terkirim.push(tagihan.number ?? r.memberName ?? r.id)
         else gagal.push(`${r.memberName ?? r.memberId}: ${tagihan?.pesan ?? 'invoice belum terkirim'}`)
+      } catch (err) {
+        gagal.push(`${r.memberName ?? r.memberId}: ${err instanceof Error ? err.message : 'gagal'}`)
+      }
+    }
+    laporMassal(toast, terkirim.length ? `Invoice ${terkirim.join(', ')} terkirim lewat Paper.id.` : null, gagal)
+    setMemproses(null)
+    permintaan.reload()
+  }
+
+  const kirimDraftMassal = async (daftar: RenewalRequest[]) => {
+    if (!window.confirm(`Kirim ${daftar.length} invoice draft lewat Paper.id?`)) return
+    setMemproses('semua')
+    const terkirim: string[] = []
+    const gagal: string[] = []
+    for (const r of daftar) {
+      try {
+        await invoiceService.send(r.invoiceId!)
+        terkirim.push(r.invoiceNumber ?? r.memberName ?? r.id)
       } catch (err) {
         gagal.push(`${r.memberName ?? r.memberId}: ${err instanceof Error ? err.message : 'gagal'}`)
       }
@@ -389,7 +407,24 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
         title="Konfirmasi Renewal"
         description="MC memasukkan daftar member dari laporan BNI Connect lalu menjawab per member. ST memantau hasilnya."
         action={
-          bolehMeminta && periodeIni ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {user?.role === 'admin' && (
+              <Button
+                variant="outline"
+                onClick={() => kirimKeST.kirim(period === SEMUA_PERIODE ? '' : period, chapterFilter === 'all' ? '' : chapterFilter)}
+                loading={kirimKeST.mengirim}
+              >
+                <Mail className="h-4 w-4" />
+                Kirim ke ST
+              </Button>
+            )}
+            {user?.role === 'admin' && (
+              <Button variant={tampilanST ? 'primary' : 'outline'} onClick={() => setTampilanST((v) => !v)}>
+                <Eye className="h-4 w-4" />
+                {tampilanST ? 'Tampilan admin' : 'Tampilan ST'}
+              </Button>
+            )}
+          {bolehMeminta && periodeIni ? (
             <TombolMinta
               period={period}
               namaPeriode={periodeIni.name}
@@ -410,11 +445,17 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                 periode.reload()
               }}
             />
-          ) : undefined
+          ) : null}
+          </div>
         }
       />
       {navigasi}
 
+      {tampilanST && (
+        <p className="mb-4 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">
+          Pratinjau tampilan ST: ST hanya melihat jawaban MC dan status renewal, tanpa kotak centang dan tombol aksi.
+        </p>
+      )}
       <Card data-tour="renewal-list">
         <CardHeader
           title={period === SEMUA_PERIODE ? 'Semua periode' : period ? `Periode ${periodeIni?.name ?? period}` : 'Periode'}
@@ -502,7 +543,7 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
               {terpilih.size} dipilih
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              {bolehMenjawab && terpilihBelumDijawab.length > 0 && (
+              {bolehMenjawab && (
               <>
               <Button
                 size="sm"
@@ -522,7 +563,22 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                 <XCircle className="h-4 w-4" />
                 Tolak
               </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                loading={massalSibuk}
+                onClick={() => jawabMassal('unsure')}
+              >
+                <HelpCircle className="h-4 w-4" />
+                Belum pasti
+              </Button>
               </>
+              )}
+              {bolehTagih && terpilihDraft.length > 0 && (
+                <Button size="sm" loading={memproses === 'semua'} onClick={() => kirimDraftMassal(terpilihDraft)}>
+                  <Send className="h-4 w-4" />
+                  Kirim invoice ({terpilihDraft.length})
+                </Button>
               )}
               {bolehTagih && terpilihSiapDitagih.length > 0 && (
                 <Button size="sm" loading={memproses === 'semua'} onClick={() => buatInvoice(terpilihSiapDitagih)}>
@@ -593,7 +649,7 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                     <Th className="w-10">
                       <input
                         type="checkbox"
-                        aria-label="Pilih semua yang bisa ditindak"
+                        aria-label="Pilih semua"
                         checked={bisaDipilih.length > 0 && terpilih.size === bisaDipilih.length}
                         onChange={(e) =>
                           setTerpilih(e.target.checked ? new Set(bisaDipilih.map((r) => r.id)) : new Set())
@@ -615,7 +671,6 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                   <Tr key={r.id}>
                     {memilih && (
                       <Td>
-                        {idDipilih.has(r.id) && (
                         <input
                           type="checkbox"
                           aria-label={`Pilih ${r.memberName ?? r.memberId}`}
@@ -630,7 +685,6 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                           }
                           className="h-4 w-4 cursor-pointer rounded border-ink-300 text-brand-500 focus:ring-brand-400"
                         />
-                        )}
                       </Td>
                     )}
                     <Td className="whitespace-nowrap">
