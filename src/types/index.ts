@@ -52,6 +52,9 @@ export interface Member {
   /** Tanggal perpanjangan diajukan untuk jatuh tempo sekarang; null bila belum. */
   extensionSubmittedAt?: string | null
   extensionSubmittedBy?: string | null
+  /** Terisi bila member dihapus (diarsipkan). */
+  archivedAt?: string | null
+  archivedBy?: string | null
 }
 
 /** Member enriched with its chapter — convenience for list/detail views. */
@@ -353,6 +356,8 @@ export interface MemberFilters {
   kontak?: 'all' | 'no-phone' | 'no-email' | 'no-contact'
   /** Hanya member yang tanggal jatuh temponya terisi. */
   punyaJatuhTempo?: boolean
+  /** true = hanya member yang dihapus (diarsipkan). */
+  archived?: boolean
   /**
    * Pengajuan perpanjangan: `pending` = aktif, jatuh tempo paling lambat 6 bulan
    * lagi, belum diajukan; `done` = sudah diajukan untuk jatuh tempo sekarang.
@@ -591,6 +596,15 @@ export type RenewalStage =
   | 'submitted'
 
 /** Invoice yang terbit otomatis saat MC menjawab Diterima. */
+/** Hasil POST /reports/renewal/email. */
+export interface HasilLaporanEmail {
+  terkirim: number
+  gagal: number
+  /** Email aplikasi mati atau kunci Resend kosong. */
+  belumDikonfigurasi: boolean
+  chapterTanpaSt: string[]
+}
+
 export interface HasilTagih {
   invoiceId?: string
   number?: string

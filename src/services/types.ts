@@ -20,6 +20,7 @@ import type {
   ProofStatus,
   BilledTo,
   BusinessField,
+  HasilLaporanEmail,
   HasilTagih,
   LaporanRenewal,
   SimpanPeriodeInput,
@@ -173,6 +174,8 @@ export interface RenewalRepository {
   cancel(id: string): Promise<void>
   /** Ringkasan per periode dan per chapter (periode terpilih), dalam lingkup chapter pengguna. */
   report(params?: { period?: string; chapterId?: string; city?: string }): Promise<LaporanRenewal>
+  /** Admin dan ST: kirim laporan renewal per member ke email ST tiap chapter. */
+  emailReport(params: { period?: string; chapterId?: string }): Promise<HasilLaporanEmail>
 }
 
 export interface HasilMassal {
@@ -268,8 +271,10 @@ export interface MemberRepository {
   create(input: CreateMemberInput): Promise<Member>
   /** Ubah kontak atau status member (admin). String kosong mengosongkan kolomnya. */
   update(id: string, input: UpdateMemberInput): Promise<Member>
-  /** Hapus member tanpa invoice (admin). Permintaan konfirmasinya ikut terhapus. */
+  /** Hapus (arsipkan) member (admin). Ditolak bila masih ada invoice draft atau belum dibayar. */
   remove(id: string): Promise<void>
+  /** Pulihkan member arsip (admin). */
+  restore(id: string): Promise<Member>
   sync(): Promise<{ count: number; syncedAt: string; needsReview?: string[] }>
   /** Tandai perpanjangan sudah diajukan (admin). Tanggal kosong = hari ini. */
   markExtensionSubmitted(ids: string[], submittedAt?: string): Promise<{ ditandai: number; dilewati: number }>

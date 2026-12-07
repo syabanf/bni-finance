@@ -90,7 +90,8 @@ func scan(row scannable) (*domain.RenewalRequest, error) {
 
 // List mengembalikan permintaan, dibatasi chapter pemanggil.
 func (r *Repository) List(ctx context.Context, f domain.RenewalFilter) ([]domain.RenewalRequest, int, error) {
-	where := []string{"1=1"}
+	// Konfirmasi member yang dihapus (diarsipkan) ikut tersembunyi.
+	where := []string{"m.archived_at IS NULL"}
 	args := []any{}
 	add := func(clause string, value any) {
 		args = append(args, value)
@@ -196,12 +197,15 @@ func (r *Repository) Create(ctx context.Context, memberIDs []string, period stri
 		// chapter lain hanya dengan mengirim id yang berbeda.
 		var chapterID string
 		var status domain.MemberStatus
+		var diarsipkan bool
 		switch err := tx.QueryRow(ctx,
-			"SELECT chapter_id, status FROM members WHERE id = $1", id).Scan(&chapterID, &status); {
+			"SELECT chapter_id, status, archived_at IS NOT NULL FROM members WHERE id = $1", id).Scan(&chapterID, &status, &diarsipkan); {
 		case errors.Is(err, pgx.ErrNoRows):
 			return nil, httpx.BadRequest(fmt.Sprintf("member %q tidak ditemukan", id))
 		case err != nil:
 			return nil, fmt.Errorf("baca chapter member: %w", err)
+		case diarsipkan:
+			return nil, httpx.BadRequest(fmt.Sprintf("member %q sudah dihapus; pulihkan dulu dari halaman Member", id))
 		}
 		if lim.Terbatas && chapterID != lim.ChapterID {
 			return nil, httpx.Forbidden(fmt.Sprintf(
@@ -288,21 +292,30 @@ func (r *Repository) Delete(ctx context.Context, id string) error {
 }
 
 // PenerimaMC mengambil akun MC di chapter-chapter ini.
-func (r *Repository) PenerimaMC(ctx context.Context, chapterIDs []string) ([]PenerimaMC, error) {
+func (r *Repository) PenerimaMC(ctx context.Context, chapterIDs []string) ([]Penerima, error) {
+	return r.penerima(ctx, domain.RoleMC, chapterIDs)
+}
+
+// PenerimaST mengambil akun ST di chapter-chapter ini.
+func (r *Repository) PenerimaST(ctx context.Context, chapterIDs []string) ([]Penerima, error) {
+	return r.penerima(ctx, domain.RoleST, chapterIDs)
+}
+
+func (r *Repository) penerima(ctx context.Context, peran domain.UserRole, chapterIDs []string) ([]Penerima, error) {
 	rows, err := r.db.Query(ctx, `
 		SELECT u.id::text, u.email, u.name, u.chapter_id, c.display_name
 		FROM users u JOIN chapters c ON c.id = u.chapter_id
-		WHERE u.role = 'mc' AND u.chapter_id = ANY($1)`, chapterIDs)
+		WHERE u.role = $1 AND u.chapter_id = ANY($2)`, peran, chapterIDs)
 	if err != nil {
-		return nil, fmt.Errorf("ambil akun MC: %w", err)
+		return nil, fmt.Errorf("ambil akun %s: %w", peran, err)
 	}
 	defer rows.Close()
 
-	var out []PenerimaMC
+	var out []Penerima
 	for rows.Next() {
-		var p PenerimaMC
+		var p Penerima
 		if err := rows.Scan(&p.ID, &p.Email, &p.Nama, &p.ChapterID, &p.NamaChapter); err != nil {
-			return nil, fmt.Errorf("baca akun MC: %w", err)
+			return nil, fmt.Errorf("baca akun %s: %w", peran, err)
 		}
 		out = append(out, p)
 	}
@@ -349,7 +362,7 @@ func (r *Repository) Ringkasan(ctx context.Context, kunci, period, chapterID, ci
 		"periode": {"r.period, p.name, p.start_date", "JOIN renewal_periods p ON p.id = r.period", "p.start_date DESC"},
 		"chapter": {"r.chapter_id, c.display_name, NULL::date", "", "c.display_name"},
 	}[kunci]
-	where := []string{"1=1"}
+	where := []string{"m.archived_at IS NULL"}
 	args := []any{}
 	if klausa, arg, pakai := scope.Chapter(ctx).SQL("r.chapter_id", 1); klausa != "" {
 		if pakai {

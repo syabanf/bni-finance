@@ -214,7 +214,7 @@ func TestDeleteBlockedByDependents(t *testing.T) {
 
 	s.members.invoices = 2
 	if code, body = s.do(t, http.MethodDelete, "/api/v1/members/"+m.ID, ""); code != http.StatusConflict {
-		t.Errorf("hapus member berinvoice harus 409, dapat %d — %s", code, body)
+		t.Errorf("hapus member dengan invoice belum selesai harus 409, dapat %d — %s", code, body)
 	}
 }
 

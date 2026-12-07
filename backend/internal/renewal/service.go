@@ -28,7 +28,8 @@ type Store interface {
 	// httpx.ErrNotFound bila periodenya tidak terdaftar.
 	NamaPeriode(ctx context.Context, id string) (string, error)
 	Create(ctx context.Context, memberIDs []string, period, requestedBy string, assignedMC *string) (*HasilCreate, error)
-	PenerimaMC(ctx context.Context, chapterIDs []string) ([]PenerimaMC, error)
+	PenerimaMC(ctx context.Context, chapterIDs []string) ([]Penerima, error)
+	PenerimaST(ctx context.Context, chapterIDs []string) ([]Penerima, error)
 	Ringkasan(ctx context.Context, kunci, period, chapterID, city string) ([]domain.RingkasanRenewal, error)
 	Answer(ctx context.Context, id string, in domain.AnswerRenewalInput, answeredBy string) (*domain.RenewalRequest, error)
 	Delete(ctx context.Context, id string) error
@@ -44,8 +45,8 @@ type HasilCreate struct {
 	BelumDijawab map[string]int
 }
 
-// PenerimaMC adalah akun MC yang menerima pemberitahuan.
-type PenerimaMC struct {
+// Penerima adalah akun MC atau ST yang menerima email.
+type Penerima struct {
 	ID, Email, Nama, ChapterID, NamaChapter string
 }
 
@@ -235,7 +236,7 @@ func (s *Service) beritahuMC(ctx context.Context, belumDijawab map[string]int, p
 	penerima := saringPenerima(semua, assignedMC)
 
 	for _, id := range ids {
-		if !slices.ContainsFunc(penerima, func(p PenerimaMC) bool { return p.ChapterID == id }) {
+		if !slices.ContainsFunc(penerima, func(p Penerima) bool { return p.ChapterID == id }) {
 			hasil.ChapterTanpaMC = append(hasil.ChapterTanpaMC, id)
 		}
 	}
@@ -261,23 +262,23 @@ func (s *Service) beritahuMC(ctx context.Context, belumDijawab map[string]int, p
 
 // saringPenerima menyisakan MC yang ditugaskan di chapternya. MC yang tidak ada
 // di daftar diabaikan, supaya chapter itu tetap diberi tahu ke seluruh MC-nya.
-func saringPenerima(semua []PenerimaMC, assignedMC *string) []PenerimaMC {
+func saringPenerima(semua []Penerima, assignedMC *string) []Penerima {
 	if assignedMC == nil {
 		return semua
 	}
-	i := slices.IndexFunc(semua, func(p PenerimaMC) bool { return p.ID == *assignedMC })
+	i := slices.IndexFunc(semua, func(p Penerima) bool { return p.ID == *assignedMC })
 	if i < 0 {
 		return semua
 	}
 	chapter := semua[i].ChapterID
-	return slices.DeleteFunc(slices.Clone(semua), func(p PenerimaMC) bool {
+	return slices.DeleteFunc(slices.Clone(semua), func(p Penerima) bool {
 		return p.ChapterID == chapter && p.ID != *assignedMC
 	})
 }
 
 // pesanMC menyusun email ke satu MC. label adalah nama periode di master data,
 // dan period adalah id-nya, yang dibawa tautan supaya halaman membuka periode itu.
-func (s *Service) pesanMC(p PenerimaMC, jumlah int, period, label string) mailer.Pesan {
+func (s *Service) pesanMC(p Penerima, jumlah int, period, label string) mailer.Pesan {
 	tautan := s.baseURL + "/renewal?periode=" + url.QueryEscape(period)
 	ringkas := fmt.Sprintf("%d member %s menunggu jawaban Anda untuk periode %s.", jumlah, p.NamaChapter, label)
 	return mailer.Pesan{
@@ -418,6 +419,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/renewal-requests/{id}/invoice", h.buatInvoice)
 	mux.HandleFunc("DELETE /api/v1/renewal-requests/{id}", penyusunDaftar(h.batalkan))
 	mux.HandleFunc("GET /api/v1/reports/renewal", h.laporan)
+	mux.HandleFunc("POST /api/v1/reports/renewal/email", h.kirimLaporan)
 }
 
 func (h *Handler) laporan(w http.ResponseWriter, r *http.Request) {

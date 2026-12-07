@@ -47,12 +47,12 @@ func TestVoidMenghapusDiPaperID(t *testing.T) {
 		mauDihapus string
 		mauCatatan string
 	}{
-		{"terhapus", "pp-1", &hapusGateway{}, true, "pp-1", "Void, dokumen Paper.id dihapus"},
+		{"terhapus", "pp-1", &hapusGateway{}, true, "pp-1", "Dihapus, dokumen Paper.id dihapus"},
 		{"sudah tidak ada", "pp-1", &hapusGateway{err: &apiError{Status: http.StatusNotFound}}, true, "pp-1",
-			"Void, dokumen Paper.id sudah tidak ada"},
+			"Dihapus, dokumen Paper.id sudah tidak ada"},
 		{"Paper.id menolak", "pp-1", &hapusGateway{err: &apiError{Status: http.StatusBadRequest, Message: "sudah dibayar"}},
 			false, "pp-1", ""},
-		{"belum pernah dikirim", "", &hapusGateway{err: errors.New("tidak boleh dipanggil")}, true, "", "Void"},
+		{"belum pernah dikirim", "", &hapusGateway{err: errors.New("tidak boleh dipanggil")}, true, "", "Dihapus"},
 	} {
 		t.Run(k.nama, func(t *testing.T) {
 			store := &voidStore{paperID: k.paperID}

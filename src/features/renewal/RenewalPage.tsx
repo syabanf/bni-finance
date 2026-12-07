@@ -227,12 +227,22 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   const [terpilih, setTerpilih] = useState<Set<string>>(new Set())
   const [massalSibuk, setMassalSibuk] = useState(false)
 
-  // MC dan admin memilih yang BELUM dijawab, untuk dijawab sekaligus.
-  // Menjawab ulang yang sudah dijawab bukan hal yang dilarang, tapi memilih
-  // "semua" lalu menimpa jawaban yang sudah masuk adalah cara paling mudah
-  // menghapus pekerjaan MC lain tanpa sadar.
-  const memilih = bolehMenjawab
-  const bisaDipilih = useMemo(() => tersaring.filter((r) => r.answer === 'pending'), [tersaring])
+  // Kotak centang hanya ada di baris yang bisa ditindak sekaligus (masukan
+  // klien 7 Desember 2026): MC dan admin memilih yang BELUM dijawab untuk
+  // dijawab, admin memilih yang Diterima tanpa invoice untuk ditagih. Baris
+  // lain tidak bercentang; kotak mati di setiap baris terbaca sebagai rusak.
+  // Yang sudah dijawab tidak ikut "pilih semua": menimpa jawaban yang sudah
+  // masuk adalah cara paling mudah menghapus pekerjaan MC lain tanpa sadar.
+  const memilih = bolehMenjawab || bolehTagih
+  const bisaDipilih = useMemo(
+    () =>
+      tersaring.filter(
+        (r) => (bolehMenjawab && r.answer === 'pending') || (bolehTagih && r.stage === 'will_renew'),
+      ),
+    [tersaring, bolehMenjawab, bolehTagih],
+  )
+  const terpilihBelumDijawab = bisaDipilih.filter((r) => terpilih.has(r.id) && r.answer === 'pending')
+  const terpilihSiapDitagih = bisaDipilih.filter((r) => terpilih.has(r.id) && r.stage === 'will_renew')
   const idDipilih = useMemo(() => new Set(bisaDipilih.map((r) => r.id)), [bisaDipilih])
 
   // Pilihan dibersihkan saat daftarnya berubah. Tanpa ini, id yang sudah tidak
@@ -242,7 +252,7 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   }, [period, chapterFilter, kota.kota, tahap, permintaan.data])
 
   const jawabMassal = async (answer: RenewalAnswer) => {
-    const daftar = bisaDipilih.filter((r) => terpilih.has(r.id))
+    const daftar = terpilihBelumDijawab
     if (daftar.length === 0) return
     setMassalSibuk(true)
     let berhasil = 0
@@ -492,7 +502,7 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
               {terpilih.size} dipilih
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              {bolehMenjawab && (
+              {bolehMenjawab && terpilihBelumDijawab.length > 0 && (
               <>
               <Button
                 size="sm"
@@ -513,6 +523,12 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                 Tolak
               </Button>
               </>
+              )}
+              {bolehTagih && terpilihSiapDitagih.length > 0 && (
+                <Button size="sm" loading={memproses === 'semua'} onClick={() => buatInvoice(terpilihSiapDitagih)}>
+                  <FileText className="h-4 w-4" />
+                  Buat invoice ({terpilihSiapDitagih.length})
+                </Button>
               )}
               <button
                 type="button"
@@ -577,7 +593,7 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                     <Th className="w-10">
                       <input
                         type="checkbox"
-                        aria-label={bolehMenjawab ? 'Pilih semua yang belum dijawab' : 'Pilih semua yang siap diminta invoice'}
+                        aria-label="Pilih semua yang bisa ditindak"
                         checked={bisaDipilih.length > 0 && terpilih.size === bisaDipilih.length}
                         onChange={(e) =>
                           setTerpilih(e.target.checked ? new Set(bisaDipilih.map((r) => r.id)) : new Set())
@@ -599,11 +615,11 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                   <Tr key={r.id}>
                     {memilih && (
                       <Td>
+                        {idDipilih.has(r.id) && (
                         <input
                           type="checkbox"
                           aria-label={`Pilih ${r.memberName ?? r.memberId}`}
                           checked={terpilih.has(r.id)}
-                          disabled={!idDipilih.has(r.id)}
                           onChange={() =>
                             setTerpilih((lama) => {
                               const baru = new Set(lama)
@@ -612,8 +628,9 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                               return baru
                             })
                           }
-                          className="h-4 w-4 cursor-pointer rounded border-ink-300 text-brand-500 focus:ring-brand-400 disabled:opacity-40"
+                          className="h-4 w-4 cursor-pointer rounded border-ink-300 text-brand-500 focus:ring-brand-400"
                         />
+                        )}
                       </Td>
                     )}
                     <Td className="whitespace-nowrap">

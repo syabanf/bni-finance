@@ -1,4 +1,3 @@
-import { hapusPermintaanMember } from './renewalRepository'
 import type { MemberRepository } from '@/services/types'
 import type { Member, MemberFilters, MemberPage, MemberStatus, MemberWithChapter } from '@/types'
 import { bolehDitagih } from '@/lib/status'
@@ -45,6 +44,7 @@ function saring(f: MemberFilters | undefined, denganStatus: boolean): MemberWith
   const kosong = (v?: string | null) => !v?.trim()
   return store.members
     .filter((m) => {
+      if (!!m.archivedAt !== !!f?.archived) return false
       if (f?.chapterId && f.chapterId !== 'all' && m.chapterId !== f.chapterId) return false
       if (!diKota(m.chapterId, f?.city)) return false
       if (denganStatus && f?.status && f.status !== 'all' && m.status !== f.status) return false
@@ -159,14 +159,27 @@ export const mockMemberRepository: MemberRepository = {
     return delay(member, 250)
   },
 
+  // Sama dengan server: hapus mengarsipkan, dan invoice yang belum selesai menahannya.
   async remove(id) {
-    // Penjaga yang sama dengan server: member bertagihan diubah ke Inactive.
-    if (!store.members.some((m) => m.id === id)) throw new Error('Member tidak ditemukan.')
-    const n = store.invoices.filter((i) => i.memberId === id).length
-    if (n > 0) throw new Error(`member masih punya ${n} invoice; ubah statusnya menjadi inactive`)
-    hapusPermintaanMember(id)
-    store.members = store.members.filter((m) => m.id !== id)
+    const m = store.members.find((x) => x.id === id && !x.archivedAt)
+    if (!m) throw new Error('Member tidak ditemukan.')
+    const terbuka = store.invoices
+      .filter((i) => i.memberId === id && ['draft', 'sent', 'overdue'].includes(i.status))
+      .map((i) => i.number)
+    if (terbuka.length) {
+      throw new Error(`member masih punya invoice yang belum selesai (${terbuka.join(', ')}); hapus atau tagih invoice itu dulu`)
+    }
+    m.archivedAt = nowISO()
+    m.archivedBy = 'Admin Nasional'
     return delay(undefined, 250)
+  },
+
+  async restore(id) {
+    const m = store.members.find((x) => x.id === id && x.archivedAt)
+    if (!m) throw new Error('Member tidak ditemukan.')
+    m.archivedAt = null
+    m.archivedBy = null
+    return delay(m, 250)
   },
 
   async sync() {

@@ -68,7 +68,7 @@ export function LaporanOperasional({ chapterId, city }: { chapterId: string; cit
         <CardHeader title="Invoice per status" subtitle="Jumlah dan nominal di periode terpilih." />
         <Daftar
           baris={STATUS.map((s) => ({
-            label: s === 'void' ? 'Void' : INVOICE_STATUS_LABEL[s],
+            label: s === 'void' ? 'Dihapus' : INVOICE_STATUS_LABEL[s],
             jumlah: byStatus[s]?.count ?? 0,
             nominal: byStatus[s]?.amount ?? 0,
             buka: () => navigate(`/invoices?status=${s}${q && `&${q}`}`),

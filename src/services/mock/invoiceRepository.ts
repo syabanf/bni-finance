@@ -502,7 +502,7 @@ export const mockInvoiceRepository: InvoiceRepository = {
       const inv = store.invoices.find((i) => i.id === id)
       if (!inv) return { invoiceId: id, berhasil: false, alasan: 'invoice tidak ditemukan' }
       if (inv.status !== 'draft' && inv.status !== 'sent' && inv.status !== 'overdue') {
-        return { invoiceId: id, number: inv.number, berhasil: false, alasan: `invoice berstatus ${inv.status} tidak bisa di-void` }
+        return { invoiceId: id, number: inv.number, berhasil: false, alasan: `invoice berstatus ${inv.status} tidak bisa dihapus` }
       }
       const lama = inv.status
       inv.status = 'cancelled'
@@ -518,10 +518,10 @@ export const mockInvoiceRepository: InvoiceRepository = {
         actorId: 'admin-national',
         actorName: 'Admin Nasional',
         notes: !inv.paperIdInvoiceId
-          ? 'Void'
+          ? 'Dihapus'
           : hapusPaperId
-            ? 'Void, dokumen Paper.id dihapus'
-            : 'Void, dokumen Paper.id tidak dihapus (dimatikan di Pengaturan)',
+            ? 'Dihapus, dokumen Paper.id dihapus'
+            : 'Dihapus, dokumen Paper.id tidak dihapus (dimatikan di Pengaturan)',
       })
       return { invoiceId: id, number: inv.number, berhasil: true }
     })

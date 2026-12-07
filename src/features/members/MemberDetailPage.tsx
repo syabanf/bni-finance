@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Calendar, Mail, Pencil, Phone, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, Calendar, Mail, Pencil, Phone, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import type { Invoice, MemberWithChapter } from '@/types'
 import {
   Avatar,
@@ -70,6 +70,18 @@ export function MemberDetailPage() {
     .filter((i) => i.status === 'paid')
     .reduce((acc, i) => acc + i.amount, 0)
   const outstanding = (invoices ?? []).filter((i) => i.status === 'sent' || i.status === 'overdue').length
+  // Invoice draft atau belum dibayar menahan Hapus, sama dengan server.
+  const belumSelesai = (invoices ?? []).filter((i) => ['draft', 'sent', 'overdue'].includes(i.status))
+  const diarsipkan = !!member.archivedAt
+  const pulihkan = async () => {
+    try {
+      await memberService.restore(member.id)
+      toast(`${member.name} dipulihkan.`)
+      reload()
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Gagal memulihkan member.', 'error')
+    }
+  }
   const activePeriodEnd = (invoices ?? [])
     .filter((i) => i.status !== 'cancelled')
     .sort((a, b) => b.periodEnd.localeCompare(a.periodEnd))[0]?.periodEnd
@@ -87,25 +99,41 @@ export function MemberDetailPage() {
             Kembali ke Member
           </button>
         }
-        description={<MemberStatusBadge status={member.status} />}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <MemberStatusBadge status={member.status} />
+            {diarsipkan && (
+              <span className="text-sm text-red-600">
+                Dihapus {formatDate(member.archivedAt)}
+                {member.archivedBy ? ` oleh ${member.archivedBy}` : ''}. Member ini tidak tampil di daftar dan tidak bisa ditagih.
+              </span>
+            )}
+          </span>
+        }
         action={
           // Tipe mengikuti status: yang belum anggota (termasuk New Member yang
           // baru ditambahkan) ditagih pendaftaran, member aktif ditagih renewal.
           <div className="flex flex-wrap items-center gap-2">
-            {bolehUbah && (
+            {bolehUbah && diarsipkan && (
+              <Button onClick={pulihkan}>
+                <RotateCcw className="h-4 w-4" />
+                Pulihkan
+              </Button>
+            )}
+            {bolehUbah && !diarsipkan && (
               <Button variant="outline" onClick={() => setUbahBuka(true)}>
                 <Pencil className="h-4 w-4" />
                 Ubah Data
               </Button>
             )}
-            {bolehUbah && (
+            {bolehUbah && !diarsipkan && (
               <Button
                 variant="outline"
                 onClick={() => setHapusBuka(true)}
-                disabled={(invoices ?? []).length > 0}
+                disabled={belumSelesai.length > 0}
                 title={
-                  (invoices ?? []).length > 0
-                    ? 'Member yang punya invoice tidak bisa dihapus; ubah statusnya ke Inactive.'
+                  belumSelesai.length > 0
+                    ? `Hapus atau tagih dulu invoice ${belumSelesai.map((i) => i.number).join(', ')}.`
                     : undefined
                 }
               >
@@ -113,6 +141,7 @@ export function MemberDetailPage() {
                 Hapus
               </Button>
             )}
+            {!diarsipkan && (
             <Button
               onClick={() =>
                 navigate(
@@ -123,6 +152,7 @@ export function MemberDetailPage() {
               <Plus className="h-4 w-4" />
               Buat Invoice
             </Button>
+            )}
           </div>
         }
       />
@@ -132,7 +162,7 @@ export function MemberDetailPage() {
         open={hapusBuka}
         onClose={() => setHapusBuka(false)}
         title={`Hapus ${member.name}?`}
-        description="Permintaan konfirmasi renewal member ini ikut terhapus. Penghapusan tidak bisa dibatalkan."
+        description="Member hilang dari daftar, laporan renewal, dan pilihan invoice. Invoice dan pembayarannya tetap tersimpan, dan admin bisa memulihkannya dari daftar Member, pilihan Dihapus."
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setHapusBuka(false)} disabled={menghapus}>

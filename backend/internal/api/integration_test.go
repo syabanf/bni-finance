@@ -276,11 +276,15 @@ func TestLiveSQLPaths(t *testing.T) {
 		"/api/v1/payments?invoiceId="+inv.ID+"&method=bank_transfer&paidFrom=2020-01-01&paidTo=2030-01-01",
 		"", http.StatusOK)
 
-	// An invoice with payments can't be deleted, and neither can the chapter or
-	// member behind it — 409, not a foreign-key 500.
+	// An invoice with payments can't be deleted, and neither can the chapter
+	// behind it — 409, not a foreign-key 500. The member is archived instead
+	// (7 Desember 2026): hidden from the list, history intact, restorable.
 	s.req(t, http.MethodDelete, "/api/v1/invoices/"+inv.ID, "", http.StatusConflict)
 	s.req(t, http.MethodDelete, "/api/v1/chapters/ch-it", "", http.StatusConflict)
-	s.req(t, http.MethodDelete, "/api/v1/members/"+m.ID, "", http.StatusConflict)
+	s.req(t, http.MethodDelete, "/api/v1/members/"+m.ID, "", http.StatusNoContent)
+	s.req(t, http.MethodDelete, "/api/v1/members/"+m.ID, "", http.StatusNotFound)
+	s.req(t, http.MethodGet, "/api/v1/invoices/"+inv.ID, "", http.StatusOK)
+	s.req(t, http.MethodPost, "/api/v1/members/"+m.ID+"/restore", "", http.StatusOK)
 
 	// Malformed uuid must not surface as a 500.
 	s.req(t, http.MethodGet, "/api/v1/invoices/bukan-uuid", "", http.StatusNotFound)

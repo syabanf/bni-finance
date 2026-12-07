@@ -58,32 +58,32 @@ func (s *Service) void(ctx context.Context, invoiceID string) (*domain.Invoice, 
 		return nil, err
 	}
 	if !bolehVoid(inv.Status) {
-		return nil, httpx.Conflict("invoice berstatus " + string(inv.Status) + " tidak bisa di-void")
+		return nil, httpx.Conflict("invoice berstatus " + string(inv.Status) + " tidak bisa dihapus")
 	}
 
-	catatan := "Void"
+	catatan := "Dihapus"
 	paperID, err := s.repo.PaperInvoiceID(ctx, invoiceID)
 	if err != nil {
 		return nil, err
 	}
 	switch {
 	case paperID != "" && s.Setelan(ctx, SetelanVoidPaperID) == "false":
-		catatan = "Void, dokumen Paper.id tidak dihapus (dimatikan di Pengaturan)"
+		catatan = "Dihapus, dokumen Paper.id tidak dihapus (dimatikan di Pengaturan)"
 	case paperID != "":
 		if s.gateway == nil {
 			return nil, httpx.NewError(http.StatusServiceUnavailable,
-				"Paper.id belum dikonfigurasi; invoice tidak di-void supaya tautan bayarnya tidak tertinggal hidup", nil)
+				"Paper.id belum dikonfigurasi; invoice tidak dihapus supaya tautan bayarnya tidak tertinggal hidup", nil)
 		}
 		err := s.gateway.DeleteInvoice(ctx, paperID)
 		var ae *apiError
 		switch {
 		// Paper.id tidak mengenal dokumennya: sudah terhapus lebih dulu.
 		case errors.As(err, &ae) && ae.Status == http.StatusNotFound:
-			catatan = "Void, dokumen Paper.id sudah tidak ada"
+			catatan = "Dihapus, dokumen Paper.id sudah tidak ada"
 		case err != nil:
 			return nil, gatewayError(fmt.Errorf("hapus di Paper.id: %w", err))
 		default:
-			catatan = "Void, dokumen Paper.id dihapus"
+			catatan = "Dihapus, dokumen Paper.id dihapus"
 		}
 	}
 

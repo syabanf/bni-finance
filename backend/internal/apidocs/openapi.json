@@ -1667,6 +1667,17 @@
             }
           },
           {
+            "name": "archived",
+            "in": "query",
+            "description": "`true` menampilkan HANYA member yang dihapus (diarsipkan). Tanpa ini, member arsip tidak ikut.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            }
+          },
+          {
             "name": "summary",
             "in": "query",
             "description": "`true` menambahkan `meta.summary.byStatus`: jumlah member per status untuk seluruh hasil filter, **tanpa** saringan `status`.\n",
@@ -2006,8 +2017,8 @@
         "tags": [
           "Member"
         ],
-        "summary": "Hapus member",
-        "description": "**Admin saja.** Member yang punya invoice tidak bisa dihapus — ubah\nstatusnya menjadi `inactive` supaya riwayat tagihannya utuh. Permintaan\nkonfirmasi renewal member itu ikut terhapus dalam transaksi yang sama.\n",
+        "summary": "Hapus (arsipkan) member",
+        "description": "**Admin saja.** Sejak 7 Desember 2026 menghapus berarti mengarsipkan:\nmember hilang dari daftar, laporan renewal, dan pilihan invoice, tetapi\ninvoice dan pembayarannya tetap utuh. `POST /members/{id}/restore`\nmemulihkannya. Member arsip tidak bisa ditagih atau dimintai\nkonfirmasi. Member yang masih punya invoice draft atau belum dibayar\ndijawab 409; hapus atau tagih invoice itu dulu.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/MemberId"
@@ -2015,7 +2026,7 @@
         ],
         "responses": {
           "204": {
-            "description": "Terhapus"
+            "description": "Diarsipkan"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
@@ -2024,7 +2035,7 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "Member masih punya invoice",
+            "description": "Member masih punya invoice yang belum selesai",
             "content": {
               "application/json": {
                 "schema": {
@@ -2032,6 +2043,38 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/members/{id}/restore": {
+      "post": {
+        "tags": [
+          "Member"
+        ],
+        "summary": "Pulihkan member arsip",
+        "description": "**Admin saja.** Mengembalikan member yang dihapus (diarsipkan) ke daftar.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/MemberId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Member yang dipulihkan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Member"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           }
         }
       }
@@ -4785,6 +4828,78 @@
         }
       }
     },
+    "/api/v1/reports/renewal/email": {
+      "post": {
+        "tags": [
+          "Laporan"
+        ],
+        "summary": "Kirim laporan renewal per member ke email ST",
+        "description": "**Admin dan ST** (masukan klien 7 Desember 2026). Server mengirim satu\nemail ke setiap akun ST di tiap chapter yang punya konfirmasi pada\nsaringan ini: ringkasan sudah dan belum bayar, lalu satu baris per\nmember (jawaban MC, status, nomor invoice). ST hanya bisa mengirim untuk\nchapternya sendiri. Saringan tanpa konfirmasi dan periode yang tidak\nterdaftar dijawab 400.\n",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "period": {
+                    "type": "string",
+                    "description": "Id periode; kosong = semua periode"
+                  },
+                  "chapterId": {
+                    "type": "string",
+                    "description": "Kosong = semua chapter dalam lingkup pemanggil"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hasil pengiriman",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "terkirim": {
+                      "type": "integer"
+                    },
+                    "gagal": {
+                      "type": "integer"
+                    },
+                    "belumDikonfigurasi": {
+                      "type": "boolean",
+                      "description": "Email aplikasi mati atau kunci Resend kosong"
+                    },
+                    "chapterTanpaSt": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Saringan tanpa konfirmasi atau periode tidak terdaftar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
     "/api/v1/payment-proofs": {
       "get": {
         "tags": [
@@ -7274,6 +7389,20 @@
             "description": "Tanggal perpanjangan diajukan untuk jatuh tempo sekarang."
           },
           "extensionSubmittedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "archivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Terisi bila member dihapus (diarsipkan)."
+          },
+          "archivedBy": {
             "type": [
               "string",
               "null"

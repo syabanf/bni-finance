@@ -1,26 +1,47 @@
-import { useMemo } from 'react'
-import { Download } from 'lucide-react'
-import type { RingkasanRenewal } from '@/types'
+import { useMemo, useState } from 'react'
+import { Download, Mail } from 'lucide-react'
+import type { RenewalRequest, RingkasanRenewal } from '@/types'
 import {
   Button,
   Card,
-  CardHeader,
   EmptyState,
   ErrorState,
   LoadingState,
+  Pagination,
+  TabBar,
   TBody,
   THead,
   Table,
   Td,
   Th,
   Tr,
+  useToast,
 } from '@/components/ui'
 import { useAsync } from '@/hooks/useAsync'
+import { usePaginasi } from '@/hooks/usePaginasi'
 import { useAuth } from '@/features/auth/AuthContext'
-import { renewalService } from '@/services'
+import { chapterService, renewalService } from '@/services'
 import { usePeriode } from '@/features/periode/usePeriode'
-import { formatCurrency } from '@/lib/format'
+import { TahapBadge } from '@/features/renewal/components/TahapBadge'
+import { formatCurrency, formatDate } from '@/lib/format'
 import { downloadXlsx } from '@/lib/xlsx'
+
+type TabRenewal = 'member' | 'periode' | 'chapter'
+
+// Tiga tampilan dalam tab (masukan klien 7 Desember 2026); per member lebih
+// dulu karena itu yang diminta klien saat membuka laporan ini.
+const TAB_RENEWAL: { value: TabRenewal; label: string }[] = [
+  { value: 'member', label: 'Per member' },
+  { value: 'periode', label: 'Per periode' },
+  { value: 'chapter', label: 'Per chapter' },
+]
+
+const LABEL_JAWABAN: Record<string, string> = {
+  pending: 'Belum dijawab',
+  will_renew: 'Diterima',
+  will_not: 'Ditolak',
+  unsure: 'Belum pasti',
+}
 
 /**
  * Tab Renewal di halaman Laporan: per periode dan per chapter (masukan klien
@@ -33,7 +54,11 @@ import { downloadXlsx } from '@/lib/xlsx'
  * Server sudah membatasi angkanya ke chapter pengguna.
  */
 
-type Kolom = { label: string; ambil: (r: RingkasanRenewal) => number; uang?: boolean }
+type Kolom = {
+  label: string
+  ambil: (r: RingkasanRenewal) => number
+  uang?: boolean
+}
 
 const KOLOM_MC: Kolom[] = [
   { label: 'Diminta', ambil: (r) => r.requested },
@@ -75,17 +100,48 @@ export function LaporanRenewal({ chapterId, city }: { chapterId: string; city: s
   }
 
   const namaPeriode = terpilih?.name
+  const { toast } = useToast()
+  const [tab, setTab] = useState<TabRenewal>('member')
+  const [mengirim, setMengirim] = useState(false)
+  const bolehKirim = user?.role === 'admin' || user?.role === 'st'
+
+  // Laporan per member ke email ST tiap chapter (masukan klien 7 Desember 2026).
+  const kirimKeST = async () => {
+    setMengirim(true)
+    try {
+      const h = await renewalService.emailReport({
+        period: period ?? '',
+        chapterId,
+      })
+      if (h.belumDikonfigurasi) toast('Email aplikasi belum aktif di server, jadi laporan belum terkirim.', 'error')
+      else {
+        if (h.terkirim) toast(`Laporan terkirim ke ${h.terkirim} email ST.`)
+        if (h.gagal) toast(`${h.gagal} email ST gagal terkirim.`, 'error')
+        if (h.chapterTanpaSt.length) toast(`Chapter tanpa akun ST: ${h.chapterTanpaSt.join(', ')}.`, 'error')
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Laporan gagal dikirim.', 'error')
+    } finally {
+      setMengirim(false)
+    }
+  }
 
   return (
     <div>
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <p className="mr-auto text-sm text-ink-500">
           {user?.role === 'mc'
-            ? 'Jawaban konfirmasi renewal per periode dan per chapter.'
+            ? 'Jawaban konfirmasi renewal per member, per periode, dan per chapter.'
             : user?.role === 'st'
-              ? 'Member yang sudah dan belum membayar renewal, per periode dan per chapter.'
-              : 'Konfirmasi dan pembayaran renewal per periode dan per chapter.'}
+              ? 'Member yang sudah dan belum membayar renewal, per member, per periode, dan per chapter.'
+              : 'Konfirmasi dan pembayaran renewal per member, per periode, dan per chapter.'}
         </p>
+        {bolehKirim && (
+          <Button variant="outline" size="sm" onClick={kirimKeST} loading={mengirim}>
+            <Mail className="h-4 w-4" />
+            Kirim ke email ST
+          </Button>
+        )}
         <Button variant="outline" size="sm" onClick={unduh} disabled={!laporan.data}>
           <Download className="h-4 w-4" />
           Unduh Excel
@@ -97,19 +153,25 @@ export function LaporanRenewal({ chapterId, city }: { chapterId: string; city: s
       ) : laporan.error ? (
         <ErrorState message={laporan.error} onRetry={laporan.reload} />
       ) : (
-        <div className="space-y-5">
-          <Card>
-            <CardHeader title="Per periode" subtitle="Semua periode, terbaru di atas." />
+        <Card>
+          <TabBar tabs={TAB_RENEWAL} value={tab} onChange={setTab} />
+          <p className="px-5 pt-3 text-sm text-ink-500">
+            {tab === 'member'
+              ? 'Jawaban MC dan status pembayaran tiap member, hanya untuk dilihat.'
+              : tab === 'periode'
+                ? 'Semua periode, terbaru di atas.'
+                : namaPeriode
+                  ? `Periode ${namaPeriode}`
+                  : 'Semua periode'}
+          </p>
+          {tab === 'member' ? (
+            <PerMember period={period ?? ''} chapterId={chapterId} city={city} />
+          ) : tab === 'periode' ? (
             <TabelRingkasan baris={laporan.data?.perPeriod ?? []} kolom={kolom} judul="Periode" />
-          </Card>
-          <Card>
-            <CardHeader
-              title="Per chapter"
-              subtitle={namaPeriode ? `Periode ${namaPeriode}` : 'Semua periode'}
-            />
+          ) : (
             <TabelRingkasan baris={laporan.data?.perChapter ?? []} kolom={kolom} judul="Chapter" />
-          </Card>
-        </div>
+          )}
+        </Card>
       )}
     </div>
   )
@@ -156,5 +218,71 @@ function TabelRingkasan({ baris, kolom, judul }: { baris: RingkasanRenewal[]; ko
         )}
       </TBody>
     </Table>
+  )
+}
+
+/**
+ * Satu baris per member (masukan klien 7 Desember 2026: laporan per orang,
+ * bukan hanya ringkasan). Hanya untuk dilihat; tindakannya ada di Konfirmasi
+ * Renewal. Server membatasi barisnya ke chapter pengguna.
+ */
+function PerMember({ period, chapterId, city }: { period: string; chapterId: string; city: string }) {
+  const data = useAsync(
+    () => Promise.all([renewalService.list({ period }), chapterService.list().catch(() => [])]),
+    [period],
+  )
+  const baris = useMemo(() => {
+    if (!data.data) return []
+    const [daftar, chapters] = data.data
+    const diKota = new Set(chapters.filter((c) => !city || c.cityName === city).map((c) => c.id))
+    return daftar
+      .filter((r: RenewalRequest) => (!chapterId || r.chapterId === chapterId) && diKota.has(r.chapterId))
+      .sort(
+        (a, b) =>
+          (a.chapterName ?? '').localeCompare(b.chapterName ?? '') ||
+          (a.memberName ?? '').localeCompare(b.memberName ?? ''),
+      )
+  }, [data.data, chapterId, city])
+  const { potongan, paginasi } = usePaginasi(baris, 25)
+
+  return data.loading && !data.data ? (
+    <LoadingState />
+  ) : data.error ? (
+    <ErrorState message={data.error} onRetry={data.reload} />
+  ) : baris.length === 0 ? (
+    <EmptyState
+      title="Belum ada konfirmasi renewal"
+      description="Daftar per member muncul setelah konfirmasi diminta."
+    />
+  ) : (
+    <>
+      <Table>
+        <THead>
+          <Tr>
+            <Th>Member</Th>
+            <Th>Chapter</Th>
+            <Th>Jatuh tempo</Th>
+            <Th>Jawaban MC</Th>
+            <Th>Status</Th>
+            <Th>Invoice</Th>
+          </Tr>
+        </THead>
+        <TBody>
+          {potongan.map((r) => (
+            <Tr key={r.id}>
+              <Td className="font-medium text-ink-900">{r.memberName ?? r.memberId}</Td>
+              <Td className="text-ink-600">{r.chapterName ?? r.chapterId}</Td>
+              <Td className="whitespace-nowrap text-ink-600">{r.renewalDate ? formatDate(r.renewalDate) : '—'}</Td>
+              <Td className="whitespace-nowrap text-ink-600">{LABEL_JAWABAN[r.answer] ?? r.answer}</Td>
+              <Td className="whitespace-nowrap">
+                <TahapBadge tahap={r.stage} />
+              </Td>
+              <Td className="whitespace-nowrap text-ink-600">{r.invoiceNumber ?? '—'}</Td>
+            </Tr>
+          ))}
+        </TBody>
+      </Table>
+      <Pagination {...paginasi} satuan="member" />
+    </>
   )
 }

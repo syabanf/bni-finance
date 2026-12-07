@@ -24,6 +24,7 @@ const columns = `
 	m.status, m.joined_date, m.renewal_date, m.synced_at,
 	CASE WHEN m.extension_submitted_for = m.renewal_date THEN m.extension_submitted_at END,
 	CASE WHEN m.extension_submitted_for = m.renewal_date THEN m.extension_submitted_by END,
+	m.archived_at, m.archived_by,
 	c.id, c.name, c.display_name, c.area_name, c.city_name, c.synced_at`
 
 const from = `FROM members m LEFT JOIN chapters c ON c.id = m.chapter_id`
@@ -55,6 +56,7 @@ func scan(row scannable, extra ...any) (*domain.Member, error) {
 		&m.ID, &m.ChapterID, &m.Name, &m.Email, &m.Phone, &m.Company, &m.BusinessField,
 		&m.Status, &joined, &renewal, &m.SyncedAt,
 		&diajukan, &m.ExtensionSubmittedBy,
+		&m.ArchivedAt, &m.ArchivedBy,
 		&chID, &chName, &chDisplay, &chArea, &chCity, &chSynced,
 	}
 	dest = append(dest, extra...)
@@ -94,7 +96,10 @@ func scan(row scannable, extra ...any) (*domain.Member, error) {
 // membutuhkannya: dengan saringan status menyala, semua status lain selalu
 // terhitung nol dan kartu ringkasan tidak lagi bisa dipakai berpindah status.
 func klausaMember(ctx context.Context, f domain.MemberFilter, denganStatus bool) (string, []any) {
-	where := []string{"1=1"}
+	where := []string{"m.archived_at IS NULL"}
+	if f.Arsip {
+		where[0] = "m.archived_at IS NOT NULL"
+	}
 	args := []any{}
 	add := func(clause string, value any) {
 		args = append(args, value)
@@ -242,6 +247,7 @@ func (r *Repository) RenewalDue(ctx context.Context, days, limit int) ([]domain.
 		SELECT %s, (m.renewal_date - CURRENT_DATE)::int
 		%s
 		WHERE m.status IN ('active', 'new_member')
+		  AND m.archived_at IS NULL
 		  AND m.renewal_date IS NOT NULL
 		  AND m.renewal_date >= CURRENT_DATE
 		  -- date + int stays typed. Building the interval by concatenating
@@ -357,39 +363,48 @@ func (r *Repository) Update(ctx context.Context, id string, in domain.UpdateMemb
 	return r.GetByID(ctx, updatedID)
 }
 
-// Delete ikut menghapus permintaan konfirmasi renewal member itu, dalam satu
-// transaksi. Permintaan tanpa member tidak berarti apa-apa, dan tanpa ini
-// foreign key-nya menolak penghapusan dengan galat 500.
-func (r *Repository) Delete(ctx context.Context, id string) error {
+// Arsipkan menyembunyikan member dari daftar dan pilihan (masukan klien
+// 7 Desember 2026). Member yang masih punya invoice draft atau belum dibayar
+// ditolak: tagihan yang hidup untuk member yang tidak tampil di mana pun
+// hanya membingungkan, dan tautan bayarnya di Paper.id tetap aktif.
+func (r *Repository) Arsipkan(ctx context.Context, id, oleh string) error {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("mulai transaksi: %w", err)
 	}
 	defer tx.Rollback(ctx)
 
-	if _, err := tx.Exec(ctx, "DELETE FROM renewal_requests WHERE member_id = $1", id); err != nil {
-		return fmt.Errorf("hapus permintaan renewal: %w", err)
-	}
-	tag, err := tx.Exec(ctx, "DELETE FROM members WHERE id = $1", id)
-	if err != nil {
-		// Invoice yang terbit di antara pemeriksaan service dan penghapusan ini.
-		if strings.Contains(err.Error(), "23503") {
-			return httpx.Conflict("member masih punya invoice; ubah statusnya menjadi inactive")
-		}
-		return fmt.Errorf("hapus member: %w", err)
-	}
-	if tag.RowsAffected() == 0 {
+	var terbuka string
+	err = tx.QueryRow(ctx, `
+		SELECT COALESCE((SELECT string_agg(i.number, ', ' ORDER BY i.created_at) FROM invoices i
+		                  WHERE i.member_id = m.id AND i.status IN ('draft', 'sent', 'overdue')), '')
+		  FROM members m WHERE m.id = $1 AND m.archived_at IS NULL FOR UPDATE`, id).Scan(&terbuka)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
 		return httpx.ErrNotFound
+	case err != nil:
+		return fmt.Errorf("periksa invoice member: %w", err)
+	case terbuka != "":
+		return httpx.Conflict("member masih punya invoice yang belum selesai (" + terbuka + "); hapus atau tagih invoice itu dulu")
+	}
+	if _, err := tx.Exec(ctx,
+		"UPDATE members SET archived_at = now(), archived_by = $2 WHERE id = $1", id, oleh); err != nil {
+		return fmt.Errorf("arsipkan member: %w", err)
 	}
 	return tx.Commit(ctx)
 }
 
-// CountInvoices reports how many invoices a member has — a delete would
-// otherwise fail on the foreign key with an opaque message.
-func (r *Repository) CountInvoices(ctx context.Context, id string) (int, error) {
-	var n int
-	err := r.db.QueryRow(ctx, "SELECT COUNT(*) FROM invoices WHERE member_id = $1", id).Scan(&n)
-	return n, err
+// Pulihkan mengembalikan member arsip ke daftar.
+func (r *Repository) Pulihkan(ctx context.Context, id string) error {
+	tag, err := r.db.Exec(ctx,
+		"UPDATE members SET archived_at = NULL, archived_by = NULL WHERE id = $1 AND archived_at IS NOT NULL", id)
+	if err != nil {
+		return fmt.Errorf("pulihkan member: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return httpx.ErrNotFound
+	}
+	return nil
 }
 
 // nullBilaKosong menyimpan isian yang dikosongkan sebagai NULL, sama seperti

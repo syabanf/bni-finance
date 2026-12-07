@@ -88,7 +88,7 @@ export function AlurRenewalCard() {
           </Select>
         </Field>
         <Field
-          label="Saat invoice di-void"
+          label="Saat invoice dihapus"
           hint="Menghapus di Paper.id mematikan tautan bayarnya. Bila tidak dihapus, batalkan juga di dashboard Paper.id."
         >
           <Select value={nilai.void_hapus_paperid} onChange={(e) => ubah('void_hapus_paperid', e.target.value)}>

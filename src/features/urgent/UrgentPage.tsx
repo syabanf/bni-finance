@@ -156,13 +156,13 @@ function OverdueSection({
   }
 
   const voidTerpilih = async () => {
-    if (!window.confirm(`Void ${terpilih.length} invoice? Tautan bayarnya di Paper.id ikut dimatikan.`)) return
+    if (!window.confirm(`Hapus ${terpilih.length} invoice? Tautan bayarnya di Paper.id ikut dimatikan.`)) return
     setSibuk('void')
     try {
       const hasil = await invoiceService.voidBulk(terpilih.map((i) => i.id))
       laporMassal(
         toast,
-        hasil.berhasil ? `${hasil.berhasil} invoice di-void dan dihapus di Paper.id.` : null,
+        hasil.berhasil ? `${hasil.berhasil} invoice dihapus, juga di Paper.id.` : null,
         hasil.baris.filter((b) => !b.berhasil).map((b) => `${b.number ?? b.invoiceId} (${b.alasan ?? 'gagal'})`),
       )
       setSelected(new Set(hasil.baris.filter((b) => !b.berhasil).map((b) => b.invoiceId)))
@@ -219,7 +219,7 @@ function OverdueSection({
             {bolehVoid && (
               <Button variant="outline" size="sm" loading={sibuk === 'void'} disabled={!!sibuk} onClick={voidTerpilih}>
                 <Ban className="h-4 w-4" />
-                Void {terpilih.length}
+                Hapus {terpilih.length}
               </Button>
             )}
             <Button size="sm" loading={sibuk === 'ingat'} disabled={!!sibuk} onClick={ingatkanTerpilih}>

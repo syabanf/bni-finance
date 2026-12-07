@@ -20,6 +20,7 @@ function paramFilter(f: MemberFilters | undefined) {
     kelompok: nilai(f?.kelompok),
     kontak: nilai(f?.kontak),
     punyaJatuhTempo: f?.punyaJatuhTempo ? 'true' : undefined,
+    archived: f?.archived ? 'true' : undefined,
     renewalFrom: f?.dueFrom || undefined,
     renewalTo: f?.dueTo || undefined,
     extension: f?.extension,
@@ -100,6 +101,10 @@ export const apiMemberRepository: MemberRepository = {
 
   async remove(id) {
     await api.delete(`/members/${encodeURIComponent(id)}`)
+  },
+
+  async restore(id) {
+    return api.post<Member>(`/members/${encodeURIComponent(id)}/restore`, {})
   },
 
   async sync() {

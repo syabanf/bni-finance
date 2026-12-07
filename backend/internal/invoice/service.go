@@ -246,7 +246,7 @@ func (s *Service) TerbitkanRenewal(ctx context.Context, memberID string) (*domai
 	// konfirmasinya diminta, sudah menagih member ini. Invoice kedua berarti
 	// tagihan ganda untuk tahun berikutnya.
 	if terbuka != "" {
-		return nil, httpx.Conflict("member ini masih punya invoice renewal yang belum dibayar (" + terbuka + "); kirim atau void invoice itu")
+		return nil, httpx.Conflict("member ini masih punya invoice renewal yang belum dibayar (" + terbuka + "); kirim atau hapus invoice itu")
 	}
 	_, oleh := pelaku(ctx)
 	return s.Create(ctx, domain.CreateInvoiceInput{

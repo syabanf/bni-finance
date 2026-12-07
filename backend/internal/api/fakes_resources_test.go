@@ -239,21 +239,20 @@ func (s *fakeMemberStore) Update(_ context.Context, id string, in domain.UpdateM
 	return &m, nil
 }
 
-func (s *fakeMemberStore) Delete(_ context.Context, id string) error {
+func (s *fakeMemberStore) Arsipkan(_ context.Context, id, _ string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.items[id]; !ok {
 		return httpx.ErrNotFound
 	}
+	if s.invoices > 0 {
+		return httpx.Conflict("member masih punya invoice yang belum selesai")
+	}
 	delete(s.items, id)
 	return nil
 }
 
-func (s *fakeMemberStore) CountInvoices(_ context.Context, _ string) (int, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.invoices, nil
-}
+func (s *fakeMemberStore) Pulihkan(_ context.Context, _ string) error { return httpx.ErrNotFound }
 
 // --- settings ---------------------------------------------------------------
 
