@@ -207,6 +207,11 @@ export const ALUR: AlurPanduan[] = [
         tunjuk: 'renewal-list',
       },
       { teks: 'Bila invoicenya masih draft, misalnya karena gagal terkirim, tekan Kirim invoice di baris yang sama untuk mengirimnya lewat Paper.id.' },
+      {
+        teks: 'Tab Pendataan ST menampilkan daftar yang sama seperti dilihat ST, hanya untuk dilihat. Tekan Kirim ke ST untuk mengirim daftar per member ke email ST tiap chapter.',
+        buka: '/renewal?tab=st',
+        tunjuk: 'renewal-tabs',
+      },
     ],
   },
   {
