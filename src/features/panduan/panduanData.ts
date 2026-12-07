@@ -198,7 +198,7 @@ export const ALUR: AlurPanduan[] = [
     ringkas: 'Admin bisa menyusun daftar untuk beberapa chapter sekaligus, dan MC tiap chapter menerima email.',
     peran: ['admin'],
     langkah: [
-      { teks: 'Buka Konfirmasi Renewal, pilih periode, lalu tekan Minta Konfirmasi.', buka: '/renewal', tunjuk: 'renewal-masukkan' },
+      { teks: 'Buka Konfirmasi Renewal, pilih periode, lalu tekan Konfirmasi MC.', buka: '/renewal', tunjuk: 'renewal-masukkan' },
       { teks: 'Pilih chapter atau Semua chapter, periksa member yang dicentang, lalu tekan Kirim permintaan. MC tiap chapter menerima email.' },
       { teks: 'Kolom Status renewal menunjukkan tahap tiap member sampai lunas.', buka: '/renewal', tunjuk: 'renewal-list' },
       {
