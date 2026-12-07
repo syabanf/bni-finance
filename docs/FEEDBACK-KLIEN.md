@@ -42,6 +42,7 @@ Masukan setelah Paper.id tersambung.
 | F-38 | Hapus member belum bisa (7 Desember) | Tombol Hapus mati untuk member yang pernah punya invoice | Hapus mengarsipkan: member hilang dari daftar, laporan renewal, dan pilihan invoice, invoice dan pembayarannya tetap. Pulihkan dari saringan Dihapus. Invoice draft atau belum dibayar menahan Hapus |
 | F-39 | Konfirmasi Renewal tidak bisa multiple select; filter Laporan Renewal per tab (7 Desember) | F-36 menyembunyikan centang di baris yang sudah dijawab, jadi daftar yang semuanya terjawab tidak bisa dipilih | Semua baris bisa dicentang. Aksi massal: Diterima, Tolak, Belum pasti (mengganti jawaban diminta konfirmasi), Buat invoice, dan Kirim invoice. Tab Per member punya saringan nama, jawaban MC, dan status bayar; tab Per periode dan Per chapter punya kolom cari |
 | F-40 | Tombol kirim ke ST yang hanya view, dan tampilan ST yang hanya view (7 Desember) | Kirim ke email ST baru ada di Laporan; admin tidak bisa melihat halaman seperti ST melihatnya | Konfirmasi Renewal mendapat tombol Kirim ke ST (daftar per member ke email ST, hanya untuk dilihat) dan sakelar Tampilan ST untuk admin: tanpa centang, tombol aksi, Minta Konfirmasi, dan Kelola Periode |
+| F-41 | Dua tombol: Kirim ke ST dan Konfirmasi MC (7 Desember) | Tombol yang mengirim permintaan ke MC bernama Minta Konfirmasi | Tombol itu bernama Konfirmasi MC, berdampingan dengan Kirim ke ST. Sakelar Tampilan ST tetap ada |
 
 ## Putaran 30 November 2026
 

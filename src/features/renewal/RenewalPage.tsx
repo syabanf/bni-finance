@@ -1022,13 +1022,13 @@ function TombolMinta({
     <>
       <Button onClick={() => setBuka(true)} data-tour="renewal-masukkan">
         <Send className="h-4 w-4" />
-        {olehMc ? 'Masukkan Daftar' : 'Minta Konfirmasi'}
+        {olehMc ? 'Masukkan Daftar' : 'Konfirmasi MC'}
       </Button>
 
       <Modal
         open={buka}
         onClose={() => setBuka(false)}
-        title={olehMc ? `Daftar renewal periode ${namaPeriode}` : `Minta konfirmasi periode ${namaPeriode}`}
+        title={olehMc ? `Daftar renewal periode ${namaPeriode}` : `Konfirmasi MC periode ${namaPeriode}`}
       >
         <div className="space-y-4">
           {!olehMc && (
