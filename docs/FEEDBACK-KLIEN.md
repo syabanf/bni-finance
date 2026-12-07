@@ -40,6 +40,7 @@ Masukan setelah Paper.id tersambung.
 | F-36 | Centang di Konfirmasi Renewal masih bug; ST tidak boleh mengelola (7 Desember) | Baris yang sudah dijawab tetap bercentang tapi mati, dan baris Diterima tidak bisa dipilih untuk ditagih | Centang hanya di baris yang bisa ditindak: belum dijawab (MC, admin) dan Diterima tanpa invoice (admin, untuk Buat invoice massal). ST tidak punya centang maupun tombol aksi |
 | F-37 | Void diganti Hapus (7 Desember) | Istilah Void tidak dikenal pengguna | Tombol, tab, pesan, dan riwayat invoice memakai Hapus/Dihapus. Nilai tersimpan di basis data tetap |
 | F-38 | Hapus member belum bisa (7 Desember) | Tombol Hapus mati untuk member yang pernah punya invoice | Hapus mengarsipkan: member hilang dari daftar, laporan renewal, dan pilihan invoice, invoice dan pembayarannya tetap. Pulihkan dari saringan Dihapus. Invoice draft atau belum dibayar menahan Hapus |
+| F-39 | Konfirmasi Renewal tidak bisa multiple select; filter Laporan Renewal per tab (7 Desember) | F-36 menyembunyikan centang di baris yang sudah dijawab, jadi daftar yang semuanya terjawab tidak bisa dipilih | Semua baris bisa dicentang. Aksi massal: Diterima, Tolak, Belum pasti (mengganti jawaban diminta konfirmasi), Buat invoice, dan Kirim invoice. Tab Per member punya saringan nama, jawaban MC, dan status bayar; tab Per periode dan Per chapter punya kolom cari |
 
 ## Putaran 30 November 2026
 

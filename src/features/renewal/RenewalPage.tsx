@@ -227,23 +227,16 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   const [terpilih, setTerpilih] = useState<Set<string>>(new Set())
   const [massalSibuk, setMassalSibuk] = useState(false)
 
-  // Kotak centang hanya ada di baris yang bisa ditindak sekaligus (masukan
-  // klien 7 Desember 2026): MC dan admin memilih yang BELUM dijawab untuk
-  // dijawab, admin memilih yang Diterima tanpa invoice untuk ditagih. Baris
-  // lain tidak bercentang; kotak mati di setiap baris terbaca sebagai rusak.
-  // Yang sudah dijawab tidak ikut "pilih semua": menimpa jawaban yang sudah
-  // masuk adalah cara paling mudah menghapus pekerjaan MC lain tanpa sadar.
+  // Setiap baris bisa dicentang (masukan klien 7 Desember 2026), sama
+  // seperti tombol Diterima, Tolak, dan Belum pasti yang ada di setiap baris.
+  // Aksi massal mengikuti isi pilihan: Buat invoice untuk yang Diterima tanpa
+  // invoice, Kirim invoice untuk draft. Mengganti jawaban yang sudah masuk
+  // diminta konfirmasi dulu, karena itu menimpa pekerjaan MC.
   const memilih = bolehMenjawab || bolehTagih
-  const bisaDipilih = useMemo(
-    () =>
-      tersaring.filter(
-        (r) => (bolehMenjawab && r.answer === 'pending') || (bolehTagih && r.stage === 'will_renew'),
-      ),
-    [tersaring, bolehMenjawab, bolehTagih],
-  )
-  const terpilihBelumDijawab = bisaDipilih.filter((r) => terpilih.has(r.id) && r.answer === 'pending')
-  const terpilihSiapDitagih = bisaDipilih.filter((r) => terpilih.has(r.id) && r.stage === 'will_renew')
-  const idDipilih = useMemo(() => new Set(bisaDipilih.map((r) => r.id)), [bisaDipilih])
+  const bisaDipilih = memilih ? tersaring : []
+  const terpilihBaris = bisaDipilih.filter((r) => terpilih.has(r.id))
+  const terpilihSiapDitagih = terpilihBaris.filter((r) => r.stage === 'will_renew')
+  const terpilihDraft = terpilihBaris.filter((r) => r.stage === 'invoice_draft' && r.invoiceId)
 
   // Pilihan dibersihkan saat daftarnya berubah. Tanpa ini, id yang sudah tidak
   // tampil tetap ikut terkirim saat tombol massal ditekan.
@@ -252,8 +245,10 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   }, [period, chapterFilter, kota.kota, tahap, permintaan.data])
 
   const jawabMassal = async (answer: RenewalAnswer) => {
-    const daftar = terpilihBelumDijawab
+    const daftar = terpilihBaris
     if (daftar.length === 0) return
+    const diganti = daftar.filter((r) => r.answer !== 'pending' && r.answer !== answer).length
+    if (diganti && !window.confirm(`${diganti} member sudah dijawab. Ganti jawabannya menjadi ${LABEL[answer]}?`)) return
     setMassalSibuk(true)
     let berhasil = 0
     let terkirim = 0
@@ -307,6 +302,24 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
         const { tagihan } = await renewalService.createInvoice(r.id)
         if (tagihan?.terkirim) terkirim.push(tagihan.number ?? r.memberName ?? r.id)
         else gagal.push(`${r.memberName ?? r.memberId}: ${tagihan?.pesan ?? 'invoice belum terkirim'}`)
+      } catch (err) {
+        gagal.push(`${r.memberName ?? r.memberId}: ${err instanceof Error ? err.message : 'gagal'}`)
+      }
+    }
+    laporMassal(toast, terkirim.length ? `Invoice ${terkirim.join(', ')} terkirim lewat Paper.id.` : null, gagal)
+    setMemproses(null)
+    permintaan.reload()
+  }
+
+  const kirimDraftMassal = async (daftar: RenewalRequest[]) => {
+    if (!window.confirm(`Kirim ${daftar.length} invoice draft lewat Paper.id?`)) return
+    setMemproses('semua')
+    const terkirim: string[] = []
+    const gagal: string[] = []
+    for (const r of daftar) {
+      try {
+        await invoiceService.send(r.invoiceId!)
+        terkirim.push(r.invoiceNumber ?? r.memberName ?? r.id)
       } catch (err) {
         gagal.push(`${r.memberName ?? r.memberId}: ${err instanceof Error ? err.message : 'gagal'}`)
       }
@@ -502,7 +515,7 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
               {terpilih.size} dipilih
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              {bolehMenjawab && terpilihBelumDijawab.length > 0 && (
+              {bolehMenjawab && (
               <>
               <Button
                 size="sm"
@@ -522,7 +535,22 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                 <XCircle className="h-4 w-4" />
                 Tolak
               </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                loading={massalSibuk}
+                onClick={() => jawabMassal('unsure')}
+              >
+                <HelpCircle className="h-4 w-4" />
+                Belum pasti
+              </Button>
               </>
+              )}
+              {bolehTagih && terpilihDraft.length > 0 && (
+                <Button size="sm" loading={memproses === 'semua'} onClick={() => kirimDraftMassal(terpilihDraft)}>
+                  <Send className="h-4 w-4" />
+                  Kirim invoice ({terpilihDraft.length})
+                </Button>
               )}
               {bolehTagih && terpilihSiapDitagih.length > 0 && (
                 <Button size="sm" loading={memproses === 'semua'} onClick={() => buatInvoice(terpilihSiapDitagih)}>
@@ -593,7 +621,7 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                     <Th className="w-10">
                       <input
                         type="checkbox"
-                        aria-label="Pilih semua yang bisa ditindak"
+                        aria-label="Pilih semua"
                         checked={bisaDipilih.length > 0 && terpilih.size === bisaDipilih.length}
                         onChange={(e) =>
                           setTerpilih(e.target.checked ? new Set(bisaDipilih.map((r) => r.id)) : new Set())
@@ -615,7 +643,6 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                   <Tr key={r.id}>
                     {memilih && (
                       <Td>
-                        {idDipilih.has(r.id) && (
                         <input
                           type="checkbox"
                           aria-label={`Pilih ${r.memberName ?? r.memberId}`}
@@ -630,7 +657,6 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                           }
                           className="h-4 w-4 cursor-pointer rounded border-ink-300 text-brand-500 focus:ring-brand-400"
                         />
-                        )}
                       </Td>
                     )}
                     <Td className="whitespace-nowrap">

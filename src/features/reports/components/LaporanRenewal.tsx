@@ -7,7 +7,9 @@ import {
   EmptyState,
   ErrorState,
   LoadingState,
+  Input,
   Pagination,
+  Select,
   TabBar,
   TBody,
   THead,
@@ -102,6 +104,9 @@ export function LaporanRenewal({ chapterId, city }: { chapterId: string; city: s
   const namaPeriode = terpilih?.name
   const { toast } = useToast()
   const [tab, setTab] = useState<TabRenewal>('member')
+  const [cariRingkasan, setCariRingkasan] = useState('')
+  const saringNama = (rows: RingkasanRenewal[]) =>
+    rows.filter((r) => r.name.toLowerCase().includes(cariRingkasan.trim().toLowerCase()))
   const [mengirim, setMengirim] = useState(false)
   const bolehKirim = user?.role === 'admin' || user?.role === 'st'
 
@@ -154,7 +159,14 @@ export function LaporanRenewal({ chapterId, city }: { chapterId: string; city: s
         <ErrorState message={laporan.error} onRetry={laporan.reload} />
       ) : (
         <Card>
-          <TabBar tabs={TAB_RENEWAL} value={tab} onChange={setTab} />
+          <TabBar
+            tabs={TAB_RENEWAL}
+            value={tab}
+            onChange={(t) => {
+              setTab(t)
+              setCariRingkasan('')
+            }}
+          />
           <p className="px-5 pt-3 text-sm text-ink-500">
             {tab === 'member'
               ? 'Jawaban MC dan status pembayaran tiap member, hanya untuk dilihat.'
@@ -167,9 +179,31 @@ export function LaporanRenewal({ chapterId, city }: { chapterId: string; city: s
           {tab === 'member' ? (
             <PerMember period={period ?? ''} chapterId={chapterId} city={city} />
           ) : tab === 'periode' ? (
-            <TabelRingkasan baris={laporan.data?.perPeriod ?? []} kolom={kolom} judul="Periode" />
+            <>
+              <div className="px-5 py-3">
+                <Input
+                  value={cariRingkasan}
+                  onChange={(e) => setCariRingkasan(e.target.value)}
+                  placeholder="Cari periode…"
+                  className="w-full sm:w-56"
+                  aria-label="Cari periode"
+                />
+              </div>
+              <TabelRingkasan baris={saringNama(laporan.data?.perPeriod ?? [])} kolom={kolom} judul="Periode" />
+            </>
           ) : (
-            <TabelRingkasan baris={laporan.data?.perChapter ?? []} kolom={kolom} judul="Chapter" />
+            <>
+              <div className="px-5 py-3">
+                <Input
+                  value={cariRingkasan}
+                  onChange={(e) => setCariRingkasan(e.target.value)}
+                  placeholder="Cari chapter…"
+                  className="w-full sm:w-56"
+                  aria-label="Cari chapter"
+                />
+              </div>
+              <TabelRingkasan baris={saringNama(laporan.data?.perChapter ?? [])} kolom={kolom} judul="Chapter" />
+            </>
           )}
         </Card>
       )}
@@ -226,7 +260,15 @@ function TabelRingkasan({ baris, kolom, judul }: { baris: RingkasanRenewal[]; ko
  * bukan hanya ringkasan). Hanya untuk dilihat; tindakannya ada di Konfirmasi
  * Renewal. Server membatasi barisnya ke chapter pengguna.
  */
+const SUDAH_BAYAR = ['paid', 'submitted']
+const BELUM_BAYAR = ['invoice_draft', 'invoiced', 'proof_pending']
+
 function PerMember({ period, chapterId, city }: { period: string; chapterId: string; city: string }) {
+  // Saringan khusus tab ini (masukan klien 7 Desember 2026), di atas periode,
+  // kota, dan chapter yang berlaku untuk seluruh halaman Laporan.
+  const [cari, setCari] = useState('')
+  const [jawaban, setJawaban] = useState('')
+  const [bayar, setBayar] = useState('')
   const data = useAsync(
     () => Promise.all([renewalService.list({ period }), chapterService.list().catch(() => [])]),
     [period],
@@ -235,54 +277,108 @@ function PerMember({ period, chapterId, city }: { period: string; chapterId: str
     if (!data.data) return []
     const [daftar, chapters] = data.data
     const diKota = new Set(chapters.filter((c) => !city || c.cityName === city).map((c) => c.id))
+    const q = cari.trim().toLowerCase()
+    const cocokBayar = (r: RenewalRequest) =>
+      !bayar ||
+      (bayar === 'sudah' && SUDAH_BAYAR.includes(r.stage)) ||
+      (bayar === 'belum' && BELUM_BAYAR.includes(r.stage)) ||
+      (bayar === 'tanpa' && !SUDAH_BAYAR.includes(r.stage) && !BELUM_BAYAR.includes(r.stage))
     return daftar
       .filter((r: RenewalRequest) => (!chapterId || r.chapterId === chapterId) && diKota.has(r.chapterId))
+      .filter((r) => !q || (r.memberName ?? '').toLowerCase().includes(q))
+      .filter((r) => !jawaban || r.answer === jawaban)
+      .filter(cocokBayar)
       .sort(
         (a, b) =>
           (a.chapterName ?? '').localeCompare(b.chapterName ?? '') ||
           (a.memberName ?? '').localeCompare(b.memberName ?? ''),
       )
-  }, [data.data, chapterId, city])
+  }, [data.data, chapterId, city, cari, jawaban, bayar])
   const { potongan, paginasi } = usePaginasi(baris, 25)
 
-  return data.loading && !data.data ? (
-    <LoadingState />
-  ) : data.error ? (
-    <ErrorState message={data.error} onRetry={data.reload} />
-  ) : baris.length === 0 ? (
-    <EmptyState
-      title="Belum ada konfirmasi renewal"
-      description="Daftar per member muncul setelah konfirmasi diminta."
-    />
-  ) : (
+  const saringan = (
+    <div className="flex flex-wrap items-center gap-3 px-5 py-3" data-tour="laporan-renewal-saring-member">
+      <Input
+        value={cari}
+        onChange={(e) => setCari(e.target.value)}
+        placeholder="Cari nama member…"
+        className="w-full sm:w-56"
+        aria-label="Cari nama member"
+      />
+      <Select
+        value={jawaban}
+        onChange={(e) => setJawaban(e.target.value)}
+        className="w-full sm:w-44"
+        aria-label="Jawaban MC"
+      >
+        <option value="">Semua jawaban</option>
+        {Object.entries(LABEL_JAWABAN).map(([v, l]) => (
+          <option key={v} value={v}>
+            {l}
+          </option>
+        ))}
+      </Select>
+      <Select
+        value={bayar}
+        onChange={(e) => setBayar(e.target.value)}
+        className="w-full sm:w-52"
+        aria-label="Status bayar"
+      >
+        <option value="">Semua status bayar</option>
+        <option value="sudah">Sudah bayar</option>
+        <option value="belum">Belum bayar</option>
+        <option value="tanpa">Belum ditagih</option>
+      </Select>
+    </div>
+  )
+
+  return (
     <>
-      <Table>
-        <THead>
-          <Tr>
-            <Th>Member</Th>
-            <Th>Chapter</Th>
-            <Th>Jatuh tempo</Th>
-            <Th>Jawaban MC</Th>
-            <Th>Status</Th>
-            <Th>Invoice</Th>
-          </Tr>
-        </THead>
-        <TBody>
-          {potongan.map((r) => (
-            <Tr key={r.id}>
-              <Td className="font-medium text-ink-900">{r.memberName ?? r.memberId}</Td>
-              <Td className="text-ink-600">{r.chapterName ?? r.chapterId}</Td>
-              <Td className="whitespace-nowrap text-ink-600">{r.renewalDate ? formatDate(r.renewalDate) : '—'}</Td>
-              <Td className="whitespace-nowrap text-ink-600">{LABEL_JAWABAN[r.answer] ?? r.answer}</Td>
-              <Td className="whitespace-nowrap">
-                <TahapBadge tahap={r.stage} />
-              </Td>
-              <Td className="whitespace-nowrap text-ink-600">{r.invoiceNumber ?? '—'}</Td>
-            </Tr>
-          ))}
-        </TBody>
-      </Table>
-      <Pagination {...paginasi} satuan="member" />
+      {saringan}
+      {data.loading && !data.data ? (
+        <LoadingState />
+      ) : data.error ? (
+        <ErrorState message={data.error} onRetry={data.reload} />
+      ) : baris.length === 0 ? (
+        <EmptyState
+          title={data.data?.[0].length ? 'Tidak ada yang cocok' : 'Belum ada konfirmasi renewal'}
+          description={
+            data.data?.[0].length
+              ? 'Ubah saringan nama, jawaban, atau status bayar.'
+              : 'Daftar per member muncul setelah konfirmasi diminta.'
+          }
+        />
+      ) : (
+        <>
+          <Table>
+            <THead>
+              <Tr>
+                <Th>Member</Th>
+                <Th>Chapter</Th>
+                <Th>Jatuh tempo</Th>
+                <Th>Jawaban MC</Th>
+                <Th>Status</Th>
+                <Th>Invoice</Th>
+              </Tr>
+            </THead>
+            <TBody>
+              {potongan.map((r) => (
+                <Tr key={r.id}>
+                  <Td className="font-medium text-ink-900">{r.memberName ?? r.memberId}</Td>
+                  <Td className="text-ink-600">{r.chapterName ?? r.chapterId}</Td>
+                  <Td className="whitespace-nowrap text-ink-600">{r.renewalDate ? formatDate(r.renewalDate) : '—'}</Td>
+                  <Td className="whitespace-nowrap text-ink-600">{LABEL_JAWABAN[r.answer] ?? r.answer}</Td>
+                  <Td className="whitespace-nowrap">
+                    <TahapBadge tahap={r.stage} />
+                  </Td>
+                  <Td className="whitespace-nowrap text-ink-600">{r.invoiceNumber ?? '—'}</Td>
+                </Tr>
+              ))}
+            </TBody>
+          </Table>
+          <Pagination {...paginasi} satuan="member" />
+        </>
+      )}
     </>
   )
 }
