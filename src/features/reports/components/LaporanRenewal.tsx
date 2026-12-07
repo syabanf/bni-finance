@@ -17,11 +17,11 @@ import {
   Td,
   Th,
   Tr,
-  useToast,
 } from '@/components/ui'
 import { useAsync } from '@/hooks/useAsync'
 import { usePaginasi } from '@/hooks/usePaginasi'
 import { useAuth } from '@/features/auth/AuthContext'
+import { useKirimKeST } from '@/features/renewal/useKirimKeST'
 import { chapterService, renewalService } from '@/services'
 import { usePeriode } from '@/features/periode/usePeriode'
 import { TahapBadge } from '@/features/renewal/components/TahapBadge'
@@ -102,34 +102,13 @@ export function LaporanRenewal({ chapterId, city }: { chapterId: string; city: s
   }
 
   const namaPeriode = terpilih?.name
-  const { toast } = useToast()
   const [tab, setTab] = useState<TabRenewal>('member')
   const [cariRingkasan, setCariRingkasan] = useState('')
   const saringNama = (rows: RingkasanRenewal[]) =>
     rows.filter((r) => r.name.toLowerCase().includes(cariRingkasan.trim().toLowerCase()))
-  const [mengirim, setMengirim] = useState(false)
   const bolehKirim = user?.role === 'admin' || user?.role === 'st'
 
-  // Laporan per member ke email ST tiap chapter (masukan klien 7 Desember 2026).
-  const kirimKeST = async () => {
-    setMengirim(true)
-    try {
-      const h = await renewalService.emailReport({
-        period: period ?? '',
-        chapterId,
-      })
-      if (h.belumDikonfigurasi) toast('Email aplikasi belum aktif di server, jadi laporan belum terkirim.', 'error')
-      else {
-        if (h.terkirim) toast(`Laporan terkirim ke ${h.terkirim} email ST.`)
-        if (h.gagal) toast(`${h.gagal} email ST gagal terkirim.`, 'error')
-        if (h.chapterTanpaSt.length) toast(`Chapter tanpa akun ST: ${h.chapterTanpaSt.join(', ')}.`, 'error')
-      }
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Laporan gagal dikirim.', 'error')
-    } finally {
-      setMengirim(false)
-    }
-  }
+  const kirimKeST = useKirimKeST()
 
   return (
     <div>
@@ -142,7 +121,7 @@ export function LaporanRenewal({ chapterId, city }: { chapterId: string; city: s
               : 'Konfirmasi dan pembayaran renewal per member, per periode, dan per chapter.'}
         </p>
         {bolehKirim && (
-          <Button variant="outline" size="sm" onClick={kirimKeST} loading={mengirim}>
+          <Button variant="outline" size="sm" onClick={() => kirimKeST.kirim(period ?? '', chapterId)} loading={kirimKeST.mengirim}>
             <Mail className="h-4 w-4" />
             Kirim ke email ST
           </Button>

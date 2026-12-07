@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { CalendarCog, CheckCircle2, FileText, FileUp, HelpCircle, Send, Trash2, Upload, XCircle } from 'lucide-react'
+import { CalendarCog, CheckCircle2, Eye, FileText, FileUp, HelpCircle, Mail, Send, Trash2, Upload, XCircle } from 'lucide-react'
 import type { MemberWithChapter, RenewalAnswer, RenewalRequest, RenewalStage } from '@/types'
 import {
   Badge,
@@ -42,6 +42,7 @@ import { RenewalSubmissionPage } from './RenewalSubmissionPage'
 import { useKota } from '@/features/kota/useKota'
 import { PilihKota } from '@/features/kota/PilihKota'
 import { laporMassal } from '@/lib/laporMassal'
+import { useKirimKeST } from './useKirimKeST'
 
 /**
  * Konfirmasi renewal — ST menanyakan, MC menjawab.
@@ -134,7 +135,10 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   // halaman membuka periode yang memuat hari ini.
   const periode = useAsync(() => periodService.list(), [])
   const [kelolaPeriode, setKelolaPeriode] = useState(false)
-  const bolehKelolaPeriode = useCan('settings:manage')
+  // Admin bisa melihat halaman ini persis seperti ST melihatnya: tanpa
+  // centang, tombol aksi, dan pengaturan (masukan klien 7 Desember 2026).
+  const [tampilanST, setTampilanST] = useState(false)
+  const bolehKelolaPeriode = useCan('settings:manage') && !tampilanST
   useEffect(() => {
     // Bawaan halaman ini saja: tidak ditulis ke pilihan bersama.
     if (!period && periode.data) setPeriodLokal(periodeAwal(periode.data) ?? '')
@@ -149,7 +153,8 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
     [period],
   )
   const navigate = useNavigate()
-  const bolehTagih = useCan('invoice:create')
+  const bolehTagih = useCan('invoice:create') && !tampilanST
+  const kirimKeST = useKirimKeST()
   const bolehKirimBukti = useCan('payment:submit')
   // Daftar akun hanya bisa dibaca admin. Untuk ST dan MC panggilannya gagal,
   // dan itu tidak boleh menggagalkan halaman — kolom "Ditugaskan ke" cukup
@@ -157,10 +162,10 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
   const akun = useAsync(() => userService.list().catch(() => []), [])
   const [memproses, setMemproses] = useState<string | null>(null)
 
-  const bolehMenjawab = user?.role === 'mc' || user?.role === 'admin'
+  const bolehMenjawab = (user?.role === 'mc' || user?.role === 'admin') && !tampilanST
   // MC menyusun daftarnya sendiri dari laporan BNI Connect lalu menjawab; ST
   // hanya memantau (masukan klien 30 November 2026). Server menolak ST.
-  const bolehMeminta = user?.role === 'mc' || user?.role === 'admin'
+  const bolehMeminta = (user?.role === 'mc' || user?.role === 'admin') && !tampilanST
 
   const chapters = useAsync(() => chapterService.list().catch(() => []), [])
   const kota = useKota(chapters.data)
@@ -402,7 +407,24 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
         title="Konfirmasi Renewal"
         description="MC memasukkan daftar member dari laporan BNI Connect lalu menjawab per member. ST memantau hasilnya."
         action={
-          bolehMeminta && periodeIni ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {user?.role === 'admin' && (
+              <Button
+                variant="outline"
+                onClick={() => kirimKeST.kirim(period === SEMUA_PERIODE ? '' : period, chapterFilter === 'all' ? '' : chapterFilter)}
+                loading={kirimKeST.mengirim}
+              >
+                <Mail className="h-4 w-4" />
+                Kirim ke ST
+              </Button>
+            )}
+            {user?.role === 'admin' && (
+              <Button variant={tampilanST ? 'primary' : 'outline'} onClick={() => setTampilanST((v) => !v)}>
+                <Eye className="h-4 w-4" />
+                {tampilanST ? 'Tampilan admin' : 'Tampilan ST'}
+              </Button>
+            )}
+          {bolehMeminta && periodeIni ? (
             <TombolMinta
               period={period}
               namaPeriode={periodeIni.name}
@@ -423,11 +445,17 @@ function KonfirmasiRenewal({ navigasi }: { navigasi: ReactNode }) {
                 periode.reload()
               }}
             />
-          ) : undefined
+          ) : null}
+          </div>
         }
       />
       {navigasi}
 
+      {tampilanST && (
+        <p className="mb-4 rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-800">
+          Pratinjau tampilan ST: ST hanya melihat jawaban MC dan status renewal, tanpa kotak centang dan tombol aksi.
+        </p>
+      )}
       <Card data-tour="renewal-list">
         <CardHeader
           title={period === SEMUA_PERIODE ? 'Semua periode' : period ? `Periode ${periodeIni?.name ?? period}` : 'Periode'}
