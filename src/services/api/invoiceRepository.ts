@@ -324,8 +324,8 @@ export const apiInvoiceRepository: InvoiceRepository = {
     return { ...inv, taxInvoiceUrl: fileUrl(inv.taxInvoiceUrl) }
   },
 
-  async voidBulk(ids) {
-    return api.post<HasilMassal>('/invoices/void', { invoiceIds: ids })
+  async voidBulk(ids, opsi) {
+    return api.post<HasilMassal>('/invoices/void', { invoiceIds: ids, skipPaperId: !!opsi?.tanpaPaperId })
   },
 
 

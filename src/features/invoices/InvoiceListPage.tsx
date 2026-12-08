@@ -43,6 +43,7 @@ import { useTampilan } from '@/hooks/useTampilan'
 import { useKota } from '@/features/kota/useKota'
 import { PilihKota } from '@/features/kota/PilihKota'
 import { laporMassal } from '@/lib/laporMassal'
+import { hapusInvoice } from '@/features/invoices/lib/hapusInvoice'
 
 type StatusFilter = InvoiceStatus | 'all' | 'outstanding'
 
@@ -263,10 +264,10 @@ export function InvoiceListPage() {
     if (selectedVoidable.length === 0) return
     setMembatalkan(true)
     try {
-      const hasil = await invoiceService.voidBulk(selectedVoidable.map((inv) => inv.id))
+      const hasil = await hapusInvoice(selectedVoidable.map((inv) => inv.id))
       laporMassal(
         toast,
-        hasil.berhasil ? `${hasil.berhasil} invoice dihapus, juga di Paper.id.` : null,
+        hasil.berhasil ? `${hasil.berhasil} invoice dihapus.` : null,
         hasil.baris.filter((b) => !b.berhasil).map((b) => `${b.number ?? b.invoiceId} (${b.alasan ?? 'gagal'})`),
       )
     } catch (err) {

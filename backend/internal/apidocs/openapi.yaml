@@ -1712,6 +1712,13 @@ paths:
               required: [invoiceIds]
               properties:
                 invoiceIds: { type: array, maxItems: 200, items: { type: string, format: uuid } }
+                skipPaperId:
+                  type: boolean
+                  description: |
+                    Hapus di sistem saja, tanpa menghubungi Paper.id. Dipakai
+                    setelah Paper.id menolak menghapus dokumennya (masukan klien
+                    8 Desember 2026). Riwayat mencatat bahwa dokumen Paper.id
+                    perlu dihapus manual dari dashboard Paper.id.
       responses:
         "200":
           description: Hasil per invoice

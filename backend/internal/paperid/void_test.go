@@ -46,18 +46,26 @@ func TestVoidMenghapusDiPaperID(t *testing.T) {
 		mauVoid    bool
 		mauDihapus string
 		mauCatatan string
+		tanpaPaper bool
 	}{
-		{"terhapus", "pp-1", &hapusGateway{}, true, "pp-1", "Dihapus, dokumen Paper.id dihapus"},
+		{"terhapus", "pp-1", &hapusGateway{}, true, "pp-1", "Dihapus, dokumen Paper.id dihapus", false},
 		{"sudah tidak ada", "pp-1", &hapusGateway{err: &apiError{Status: http.StatusNotFound}}, true, "pp-1",
-			"Dihapus, dokumen Paper.id sudah tidak ada"},
+			"Dihapus, dokumen Paper.id sudah tidak ada", false},
 		{"Paper.id menolak", "pp-1", &hapusGateway{err: &apiError{Status: http.StatusBadRequest, Message: "sudah dibayar"}},
-			false, "pp-1", ""},
-		{"belum pernah dikirim", "", &hapusGateway{err: errors.New("tidak boleh dipanggil")}, true, "", "Dihapus"},
+			false, "pp-1", "", false},
+		{"belum pernah dikirim", "", &hapusGateway{err: errors.New("tidak boleh dipanggil")}, true, "", "Dihapus", false},
+		// Setelah Paper.id menolak, admin menghapus di sistem saja: Paper.id
+		// tidak dihubungi lagi, dan riwayat menyuruh menghapus manual.
+		{"hapus di sistem saja", "pp-1", &hapusGateway{err: errors.New("tidak boleh dipanggil")}, true, "",
+			"Dihapus di sistem saja; dokumen Paper.id belum dihapus, hapus manual di dashboard Paper.id", true},
 	} {
 		t.Run(k.nama, func(t *testing.T) {
 			store := &voidStore{paperID: k.paperID}
 			svc := &Service{repo: store, gateway: k.gw}
-			_, err := svc.void(context.Background(), "inv-1")
+			nomor, err := svc.void(context.Background(), "inv-1", k.tanpaPaper)
+			if nomor != "INV-1" {
+				t.Errorf("nomor = %q, mau INV-1 juga saat gagal", nomor)
+			}
 			if store.divoid != k.mauVoid || k.gw.dihapus != k.mauDihapus || store.catatan != k.mauCatatan {
 				t.Fatalf("void=%v (mau %v), dihapus=%q (mau %q), catatan=%q (mau %q), err=%v",
 					store.divoid, k.mauVoid, k.gw.dihapus, k.mauDihapus, store.catatan, k.mauCatatan, err)
@@ -71,7 +79,7 @@ func TestVoidMenghapusDiPaperID(t *testing.T) {
 
 func TestVoidTanpaGatewayTidakMembatalkan(t *testing.T) {
 	store := &voidStore{paperID: "pp-1"}
-	if _, err := (&Service{repo: store}).void(context.Background(), "inv-1"); err == nil || store.divoid {
+	if _, err := (&Service{repo: store}).void(context.Background(), "inv-1", false); err == nil || store.divoid {
 		t.Fatalf("invoice dengan dokumen Paper.id di-void tanpa gateway: err=%v", err)
 	}
 }
