@@ -345,6 +345,43 @@ sendiri berarti 100 PBKDF2 600 ribu iterasi, dan yang terukur jadi hashing.
 > Skenario `tulis` benar-benar membuat invoice. Jalankan hanya ke database
 > sekali pakai, dan muat ulang `db/init.sql` setelahnya.
 
+#### Baca serentak — 10.000 pengguna
+
+`loadtest/baca-serentak.js` meniru banyak admin, ST, dan MC yang membuka
+aplikasi bersamaan (10% admin, 45% ST, 45% MC, jeda baca 1–3 detik). Tidak ada
+yang ditulis. Login lewat quick-login di `setup()`, jadi backend uji butuh
+`AUTH_QUICK_LOGIN` berisi akun admin seed, `st.beban@uji.local`, dan
+`mc.beban@uji.local`. `BASE_URLS` (dipisah koma) membagi pengguna ke beberapa
+instance sebagai pengganti load balancer.
+
+```bash
+BASE_URLS=http://127.0.0.1:8130,http://127.0.0.1:8131 ADMIN_EMAIL=admin@bni-finance.com \
+  VUS=10000 k6 run loadtest/baca-serentak.js
+```
+
+Hasil 8 Desember 2026 di satu laptop 10 inti (k6, dua instance API, dan Postgres
+di mesin yang sama; Data Contoh; tanpa Redis; pool bawaan 10 koneksi per
+instance, sama dengan production):
+
+| Pengguna serentak | Median | p95 | p99 | Gagal (aplikasi) | Permintaan/detik |
+| --- | --- | --- | --- | --- | --- |
+| 2.000 | 0,6 ms | 6 ms | 50 ms | 0% | 787 |
+| 5.000 | 182 ms | 1,95 dtk | 3,1 dtk | 0% | 1.584 |
+| 10.000 (2 instance) | 2,9 dtk | 7,3 dtk | 10 dtk | 0% | 1.621 |
+| 10.000 (1 instance) | 7,6 dtk | 23,5 dtk | 60 dtk | 1% (timeout `/dashboard/summary`) | 652 |
+
+- Aplikasi tidak pernah menjawab galat. Satu-satunya kegagalan pada 2 instance
+  dengan pool 40 adalah `can't assign requested address`: macOS kehabisan port
+  lokal di sisi k6.
+- Throughput campuran mentok di sekitar 1.600/detik saat CPU API masih ±30%;
+  pengukuran per endpoint dengan `ab -c 100` pada SATU instance memberi
+  1.758/detik (`/dashboard/summary`) sampai 4.904/detik (`/chapters`). Batas itu
+  milik laptop yang menjalankan penguji dan server sekaligus.
+- Menaikkan `DB_MAX_CONNS` ke 40 tidak menaikkan throughput. Menambah replika
+  menaikkannya 2,5 kali dan menghapus timeout.
+- Production memakai Redis untuk ringkasan dashboard dan daftar chapter, jadi
+  endpoint terberat di sana lebih ringan daripada di uji ini.
+
 **Tes E2E** (`internal/api/e2e_test.go`) menelusuri seluruh perjalanan lewat HTTP: masuk →
 tolak tanpa token → tolak peran user untuk menulis → daftarkan chapter & member → terbitkan
 draft → periksa audit → dorong ke Paper.id sungguhan → pastikan member yang ganti nomor
