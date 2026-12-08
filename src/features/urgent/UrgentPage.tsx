@@ -52,6 +52,7 @@ import { useTampilan, type Tampilan } from '@/hooks/useTampilan'
 import { useKota } from '@/features/kota/useKota'
 import { PilihKota } from '@/features/kota/PilihKota'
 import { laporMassal } from '@/lib/laporMassal'
+import { hapusInvoice } from '@/features/invoices/lib/hapusInvoice'
 
 /** Tiga daftar berbagi satu halaman, jadi tiap daftar dipotong lebih pendek. */
 const PER_SEKSI = 10
@@ -159,10 +160,10 @@ function OverdueSection({
     if (!window.confirm(`Hapus ${terpilih.length} invoice? Tautan bayarnya di Paper.id ikut dimatikan.`)) return
     setSibuk('void')
     try {
-      const hasil = await invoiceService.voidBulk(terpilih.map((i) => i.id))
+      const hasil = await hapusInvoice(terpilih.map((i) => i.id))
       laporMassal(
         toast,
-        hasil.berhasil ? `${hasil.berhasil} invoice dihapus, juga di Paper.id.` : null,
+        hasil.berhasil ? `${hasil.berhasil} invoice dihapus.` : null,
         hasil.baris.filter((b) => !b.berhasil).map((b) => `${b.number ?? b.invoiceId} (${b.alasan ?? 'gagal'})`),
       )
       setSelected(new Set(hasil.baris.filter((b) => !b.berhasil).map((b) => b.invoiceId)))

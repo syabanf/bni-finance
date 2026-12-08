@@ -3602,6 +3602,13 @@
           "required": true,
           "description": "",
           "complex": true
+        },
+        {
+          "name": "skipPaperId",
+          "type": "boolean",
+          "required": false,
+          "description": "Hapus di sistem saja, tanpa menghubungi Paper.id. Dipakai",
+          "complex": false
         }
       ],
       "bodyRequired": true,

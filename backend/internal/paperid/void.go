@@ -7,7 +7,6 @@ import (
 	"net/http"
 
 	"github.com/syabanf/bni-finance/backend/internal/auth"
-	"github.com/syabanf/bni-finance/backend/internal/domain"
 	"github.com/syabanf/bni-finance/backend/internal/httpx"
 )
 
@@ -21,6 +20,11 @@ import (
 // VoidInput adalah permintaan void massal.
 type VoidInput struct {
 	InvoiceIDs []string `json:"invoiceIds"`
+	// TanpaPaperID menghapus di sistem saja, tanpa menghubungi Paper.id.
+	// Dipakai admin setelah Paper.id menolak menghapus dokumennya (masukan
+	// klien 8 Desember 2026); riwayat mencatat bahwa dokumen Paper.id perlu
+	// dihapus manual dari dashboard Paper.id.
+	TanpaPaperID bool `json:"skipPaperId"`
 }
 
 // VoidBulk membatalkan banyak invoice, satu per satu. Seperti SendBulk, satu
@@ -36,12 +40,15 @@ func (s *Service) VoidBulk(ctx context.Context, in VoidInput) (*BulkHasil, error
 			break
 		}
 		baris := BulkBaris{InvoiceID: id}
-		inv, err := s.void(ctx, id)
+		nomor, err := s.void(ctx, id, in.TanpaPaperID)
+		// Nomor ikut dilaporkan saat gagal, supaya pesannya menyebut
+		// INV-2026-004 dan bukan id basis datanya.
+		baris.Number = nomor
 		if err != nil {
 			baris.Alasan, baris.Status = err.Error(), httpx.StatusOf(err)
 			hasil.Gagal++
 		} else {
-			baris.Berhasil, baris.Number = true, inv.Number
+			baris.Berhasil = true
 			hasil.Berhasil++
 		}
 		hasil.Baris = append(hasil.Baris, baris)
@@ -52,26 +59,28 @@ func (s *Service) VoidBulk(ctx context.Context, in VoidInput) (*BulkHasil, error
 // void menghapus dokumen Paper.id lebih dulu, baru membatalkan di sistem.
 // Urutan ini disengaja: bila Paper.id menolak, invoice tetap aktif dan tidak
 // ada tagihan batal yang tautan bayarnya masih hidup.
-func (s *Service) void(ctx context.Context, invoiceID string) (*domain.Invoice, error) {
+func (s *Service) void(ctx context.Context, invoiceID string, tanpaPaperID bool) (string, error) {
 	inv, err := s.repo.GetSendable(ctx, invoiceID)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	if !bolehVoid(inv.Status) {
-		return nil, httpx.Conflict("invoice berstatus " + string(inv.Status) + " tidak bisa dihapus")
+		return inv.Number, httpx.Conflict("invoice berstatus " + string(inv.Status) + " tidak bisa dihapus")
 	}
 
 	catatan := "Dihapus"
 	paperID, err := s.repo.PaperInvoiceID(ctx, invoiceID)
 	if err != nil {
-		return nil, err
+		return inv.Number, err
 	}
 	switch {
+	case paperID != "" && tanpaPaperID:
+		catatan = "Dihapus di sistem saja; dokumen Paper.id belum dihapus, hapus manual di dashboard Paper.id"
 	case paperID != "" && s.Setelan(ctx, SetelanVoidPaperID) == "false":
 		catatan = "Dihapus, dokumen Paper.id tidak dihapus (dimatikan di Pengaturan)"
 	case paperID != "":
 		if s.gateway == nil {
-			return nil, httpx.NewError(http.StatusServiceUnavailable,
+			return inv.Number, httpx.NewError(http.StatusServiceUnavailable,
 				"Paper.id belum dikonfigurasi; invoice tidak dihapus supaya tautan bayarnya tidak tertinggal hidup", nil)
 		}
 		err := s.gateway.DeleteInvoice(ctx, paperID)
@@ -81,7 +90,7 @@ func (s *Service) void(ctx context.Context, invoiceID string) (*domain.Invoice, 
 		case errors.As(err, &ae) && ae.Status == http.StatusNotFound:
 			catatan = "Dihapus, dokumen Paper.id sudah tidak ada"
 		case err != nil:
-			return nil, gatewayError(fmt.Errorf("hapus di Paper.id: %w", err))
+			return inv.Number, gatewayError(fmt.Errorf("hapus di Paper.id: %w", err))
 		default:
 			catatan = "Dihapus, dokumen Paper.id dihapus"
 		}
@@ -91,5 +100,6 @@ func (s *Service) void(ctx context.Context, invoiceID string) (*domain.Invoice, 
 	if u, ok := auth.UserFrom(ctx); ok {
 		actor = u.Name
 	}
-	return s.repo.TandaiVoid(ctx, invoiceID, actor, catatan)
+	_, err = s.repo.TandaiVoid(ctx, invoiceID, actor, catatan)
+	return inv.Number, err
 }

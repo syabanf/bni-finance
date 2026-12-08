@@ -495,8 +495,8 @@ export const mockInvoiceRepository: InvoiceRepository = {
     return delay(invoice, 400)
   },
 
-  async voidBulk(ids) {
-    const hapusPaperId = (await getMockAppSetting('void_hapus_paperid')) !== 'false'
+  async voidBulk(ids, opsi) {
+    const hapusPaperId = !opsi?.tanpaPaperId && (await getMockAppSetting('void_hapus_paperid')) !== 'false'
     const baris = [...new Set(ids)].map((id) => {
       const inv = store.invoices.find((i) => i.id === id)
       if (!inv) return { invoiceId: id, berhasil: false, alasan: 'invoice tidak ditemukan' }

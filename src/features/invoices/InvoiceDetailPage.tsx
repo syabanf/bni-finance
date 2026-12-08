@@ -46,6 +46,7 @@ import { useCan } from '@/features/auth/usePermission'
 import { invoiceService, paymentService } from '@/services'
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/format'
 import { bolehDihapus } from '@/lib/status'
+import { hapusInvoice } from '@/features/invoices/lib/hapusInvoice'
 import { MANUAL_METHODS, paymentMethodLabel } from '@/lib/paymentMethod'
 import { addYear, todayISO } from '@/lib/date'
 import { cn } from '@/lib/cn'
@@ -241,13 +242,13 @@ export function InvoiceDetailPage() {
   // belum dibayar dan yang Dibatalkan. Draft punya Hapus Draft sendiri.
   const canHapus = canManage && status !== 'draft' && bolehDihapus(invoice)
   // Invoice yang dihapus hilang dari semua daftar, jadi halaman kembali ke Semua Invoice.
-  const hapusInvoice = async () => {
+  const hapusDariDetail = async () => {
     setBusy(true)
     try {
-      const hasil = await invoiceService.voidBulk([invoice.id])
+      const hasil = await hapusInvoice([invoice.id])
       const baris = hasil.baris[0]
       if (!baris?.berhasil) throw new Error(baris?.alasan ?? 'Invoice gagal dihapus.')
-      toast(`${invoice.number} dihapus, juga di Paper.id.`)
+      toast(`${invoice.number} dihapus.`)
       navigate('/invoices')
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Invoice gagal dihapus.', 'error')
@@ -856,7 +857,7 @@ export function InvoiceDetailPage() {
         footer={
           <>
             <Button variant="outline" onClick={() => setDialog(null)} disabled={busy}>Batal</Button>
-            <Button variant="danger" loading={busy} onClick={hapusInvoice}>
+            <Button variant="danger" loading={busy} onClick={hapusDariDetail}>
               <Trash2 className="h-4 w-4" />
               Hapus Invoice
             </Button>

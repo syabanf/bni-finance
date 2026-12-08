@@ -2881,6 +2881,10 @@
                       "type": "string",
                       "format": "uuid"
                     }
+                  },
+                  "skipPaperId": {
+                    "type": "boolean",
+                    "description": "Hapus di sistem saja, tanpa menghubungi Paper.id. Dipakai\nsetelah Paper.id menolak menghapus dokumennya (masukan klien\n8 Desember 2026). Riwayat mencatat bahwa dokumen Paper.id\nperlu dihapus manual dari dashboard Paper.id.\n"
                   }
                 }
               }
