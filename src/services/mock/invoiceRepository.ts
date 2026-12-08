@@ -1,5 +1,5 @@
 import type { CreateInvoiceInput, InvoiceRepository } from '@/services/types'
-import { alasanBelumKonfirmasi, bolehDitagih } from '@/lib/status'
+import { alasanBelumKonfirmasi, bolehDihapus, bolehDitagih } from '@/lib/status'
 import { rincianInvoice } from '@/lib/rincianBiaya'
 import { konfirmasiTerakhir } from './renewalRepository'
 import type {
@@ -501,10 +501,11 @@ export const mockInvoiceRepository: InvoiceRepository = {
     const baris = [...new Set(ids)].map((id) => {
       const inv = store.invoices.find((i) => i.id === id)
       if (!inv) return { invoiceId: id, berhasil: false, alasan: 'invoice tidak ditemukan' }
-      if (inv.status !== 'draft' && inv.status !== 'sent' && inv.status !== 'overdue') {
+      if (!bolehDihapus(inv)) {
         return { invoiceId: id, number: inv.number, berhasil: false, alasan: `invoice berstatus ${inv.status} tidak bisa dihapus` }
       }
       const lama = inv.status
+      const alasanLama = lama === 'cancelled' && inv.cancelReason ? ` (sebelumnya dibatalkan: ${inv.cancelReason})` : ''
       inv.status = 'cancelled'
       inv.cancelReason = 'Void'
       inv.cancelledAt = nowISO()
@@ -517,11 +518,12 @@ export const mockInvoiceRepository: InvoiceRepository = {
         newStatus: 'cancelled',
         actorId: 'admin-national',
         actorName: 'Admin Nasional',
-        notes: !inv.paperIdInvoiceId
-          ? 'Dihapus'
-          : hapusPaperId
-            ? 'Dihapus, dokumen Paper.id dihapus'
-            : 'Dihapus, dokumen Paper.id tidak dihapus (dimatikan di Pengaturan)',
+        notes:
+          (!inv.paperIdInvoiceId
+            ? 'Dihapus'
+            : hapusPaperId
+              ? 'Dihapus, dokumen Paper.id dihapus'
+              : 'Dihapus, dokumen Paper.id tidak dihapus (dimatikan di Pengaturan)') + alasanLama,
       })
       return { invoiceId: id, number: inv.number, berhasil: true }
     })

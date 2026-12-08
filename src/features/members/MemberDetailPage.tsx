@@ -263,7 +263,7 @@ export function MemberDetailPage() {
                         </div>
                       </div>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        <InvoiceStatusBadge status={inv.status} />
+                        <InvoiceStatusBadge status={inv.status} cancelReason={inv.cancelReason} />
                         <InvoiceTypeBadge type={inv.type} />
                       </div>
                       <div className="mt-1 text-xs text-ink-400">
@@ -296,7 +296,7 @@ export function MemberDetailPage() {
                         </Td>
                         <Td className="font-medium text-ink-900">{formatCurrency(inv.amount)}</Td>
                         <Td>
-                          <InvoiceStatusBadge status={inv.status} />
+                          <InvoiceStatusBadge status={inv.status} cancelReason={inv.cancelReason} />
                         </Td>
                         <Td className="whitespace-nowrap text-xs text-ink-500">
                           {formatDate(inv.periodStart)} – {formatDate(inv.periodEnd)}

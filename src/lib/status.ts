@@ -109,3 +109,11 @@ export function statusRenewal(
 export function bolehDitagih(status: MemberStatus, tipe: InvoiceType): boolean {
   return STATUS_UNTUK_TIPE[tipe].includes(status)
 }
+
+/**
+ * Invoice yang bisa dihapus (void): belum dibayar, atau Dibatalkan yang belum
+ * dihapus (masukan klien 8 Desember 2026). Sama dengan bolehVoid di server.
+ */
+export function bolehDihapus(i: { status: InvoiceStatus; cancelReason?: string | null }): boolean {
+  return i.status === 'draft' || i.status === 'sent' || i.status === 'overdue' || (i.status === 'cancelled' && i.cancelReason !== 'Void')
+}

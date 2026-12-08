@@ -45,6 +45,7 @@ import { useAsync } from '@/hooks/useAsync'
 import { useCan } from '@/features/auth/usePermission'
 import { invoiceService, paymentService } from '@/services'
 import { formatCurrency, formatDate, formatDateTime } from '@/lib/format'
+import { bolehDihapus } from '@/lib/status'
 import { MANUAL_METHODS, paymentMethodLabel } from '@/lib/paymentMethod'
 import { addYear, todayISO } from '@/lib/date'
 import { cn } from '@/lib/cn'
@@ -80,7 +81,7 @@ const AUDIT_LABEL: Record<AuditAction, string> = {
   renewal_submitted: 'Renewal diajukan ke BNI Global',
 }
 
-type DialogKind = 'send' | 'preview' | 'paid' | 'manual' | 'cancel' | 'terminate' | 'edit' | 'delete' | null
+type DialogKind = 'send' | 'preview' | 'paid' | 'manual' | 'cancel' | 'terminate' | 'edit' | 'delete' | 'hapus' | null
 
 
 export function InvoiceDetailPage() {
@@ -236,6 +237,15 @@ export function InvoiceDetailPage() {
   const canTerminate = canManage && status !== 'paid' && status !== 'terminated'
   const canAttachTax = canManage && status === 'paid'
   const canEditDraft = canManage && status === 'draft'
+  // Hapus (void) dari halaman ini juga (masukan klien 8 Desember 2026): yang
+  // belum dibayar dan yang Dibatalkan. Draft punya Hapus Draft sendiri.
+  const canHapus = canManage && status !== 'draft' && bolehDihapus(invoice)
+  const hapusInvoice = () =>
+    runAction(async () => {
+      const hasil = await invoiceService.voidBulk([invoice.id])
+      const baris = hasil.baris[0]
+      if (!baris?.berhasil) throw new Error(baris?.alasan ?? 'Invoice gagal dihapus.')
+    }, `${invoice.number} dihapus, juga di Paper.id.`)
 
   const openEdit = () => {
     setEdAmount(invoice.amount)
@@ -279,7 +289,7 @@ export function InvoiceDetailPage() {
         }
         description={
           <span className="flex items-center gap-2">
-            <InvoiceStatusBadge status={status} />
+            <InvoiceStatusBadge status={status} cancelReason={invoice.cancelReason} />
             <InvoiceTypeBadge type={invoice.type} />
           </span>
         }
@@ -323,6 +333,12 @@ export function InvoiceDetailPage() {
               <Button variant="danger" onClick={() => setDialog('cancel')}>
                 <Ban className="h-4 w-4" />
                 Batalkan
+              </Button>
+            )}
+            {canHapus && (
+              <Button variant="outline" onClick={() => setDialog('hapus')}>
+                <Trash2 className="h-4 w-4" />
+                Hapus Invoice
               </Button>
             )}
             {canTerminate && (
@@ -819,6 +835,22 @@ export function InvoiceDetailPage() {
             <Button variant="danger" loading={busy} onClick={hapusDraft}>
               <Trash2 className="h-4 w-4" />
               Hapus Draft
+            </Button>
+          </>
+        }
+      />
+
+      <Modal
+        open={dialog === 'hapus'}
+        onClose={() => setDialog(null)}
+        title={`Hapus ${invoice.number}?`}
+        description="Invoice pindah ke tab Dihapus dan dokumennya di Paper.id ikut dihapus, jadi tautan bayarnya mati. Riwayat dan alasan pembatalan sebelumnya tetap tercatat."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialog(null)} disabled={busy}>Batal</Button>
+            <Button variant="danger" loading={busy} onClick={hapusInvoice}>
+              <Trash2 className="h-4 w-4" />
+              Hapus Invoice
             </Button>
           </>
         }

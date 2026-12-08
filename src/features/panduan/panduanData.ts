@@ -98,12 +98,12 @@ export const ALUR: AlurPanduan[] = [
   },
   {
     id: 'void-invoice',
-    judul: 'Hapus invoice yang belum dibayar',
-    ringkas: 'Membatalkan banyak invoice sekaligus dan mematikan tautan bayarnya di Paper.id.',
+    judul: 'Hapus invoice',
+    ringkas: 'Menghapus invoice yang belum dibayar atau dibatalkan, sekaligus mematikan tautan bayarnya di Paper.id.',
     peran: ['admin'],
     langkah: [
       {
-        teks: 'Di Semua Invoice, centang invoice yang belum dibayar, lalu tekan Hapus. Sistem membatalkannya dan menghapus dokumennya di Paper.id.',
+        teks: 'Di Semua Invoice, centang invoice yang belum dibayar atau dibatalkan, lalu tekan Hapus. Satu invoice juga bisa dihapus dari halaman detailnya lewat Hapus Invoice. Sistem ikut menghapus dokumennya di Paper.id.',
         buka: '/invoices?status=sent',
         tunjuk: 'invoice-table',
       },

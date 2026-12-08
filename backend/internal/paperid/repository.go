@@ -371,14 +371,22 @@ func (r *Repository) TandaiVoid(ctx context.Context, invoiceID, actor, catatan s
 	defer tx.Rollback(ctx)
 
 	var status domain.InvoiceStatus
+	var alasan string
 	switch err := tx.QueryRow(ctx,
-		"SELECT status FROM invoices WHERE id = $1 FOR UPDATE", invoiceID).Scan(&status); {
+		"SELECT status, COALESCE(cancel_reason, '') FROM invoices WHERE id = $1 FOR UPDATE", invoiceID).Scan(&status, &alasan); {
 	case errors.Is(err, pgx.ErrNoRows):
 		return nil, httpx.NotFound("invoice tidak ditemukan")
 	case err != nil:
 		return nil, fmt.Errorf("kunci invoice: %w", err)
 	case !bolehVoid(status):
 		return nil, httpx.Conflict("invoice berstatus " + string(status) + " tidak bisa dihapus")
+	case status == domain.StatusCancelled && alasan == "Void":
+		return nil, httpx.Conflict("invoice ini sudah dihapus")
+	}
+	// Invoice Dibatalkan yang dihapus (masukan klien 8 Desember 2026): alasan
+	// pembatalan lamanya tetap tercatat di riwayat.
+	if status == domain.StatusCancelled && alasan != "" {
+		catatan += " (sebelumnya dibatalkan: " + alasan + ")"
 	}
 
 	inv, err := scanInvoice(tx.QueryRow(ctx, `
@@ -401,7 +409,8 @@ func (r *Repository) TandaiVoid(ctx context.Context, invoiceID, actor, catatan s
 	return inv, nil
 }
 
-// bolehVoid: hanya invoice yang belum dibayar.
+// bolehVoid: invoice yang belum dibayar, dan sejak 8 Desember 2026 juga yang
+// Dibatalkan. Yang sudah dihapus ditolak TandaiVoid lewat cancel_reason.
 func bolehVoid(s domain.InvoiceStatus) bool {
-	return s == domain.StatusDraft || s == domain.StatusSent || s == domain.StatusOverdue
+	return s == domain.StatusDraft || s == domain.StatusSent || s == domain.StatusOverdue || s == domain.StatusCancelled
 }

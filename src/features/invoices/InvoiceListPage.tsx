@@ -36,7 +36,7 @@ import { PintasanTanggal } from '@/features/periode/PintasanTanggal'
 import { usePeriode } from '@/features/periode/usePeriode'
 import { cn } from '@/lib/cn'
 import { formatCurrency, formatCurrencyCompact, formatDate, formatDateTime } from '@/lib/format'
-import { INVOICE_STATUS_LABEL } from '@/lib/status'
+import { INVOICE_STATUS_LABEL, bolehDihapus } from '@/lib/status'
 import { downloadXlsx } from '@/lib/xlsx'
 import { printTableReport } from '@/lib/pdfReport'
 import { useTampilan } from '@/hooks/useTampilan'
@@ -253,8 +253,8 @@ export function InvoiceListPage() {
     () => selectedInvoices.filter((inv) => inv.status === 'draft' || inv.status === 'sent' || inv.status === 'overdue'),
     [selectedInvoices],
   )
-  // Yang belum dibayar bisa di-void: draft, terkirim, dan terlambat.
-  const selectedVoidable = selectedSendable
+  // Yang bisa dihapus: belum dibayar, atau Dibatalkan yang belum dihapus.
+  const selectedVoidable = useMemo(() => selectedInvoices.filter(bolehDihapus), [selectedInvoices])
 
   /**
    * Void massal (masukan klien 30 November 2026): tanpa alasan, dan server
