@@ -8,7 +8,7 @@ import { formatCurrency } from '@/lib/format'
 import { INVOICE_STATUS_LABEL } from '@/lib/status'
 import type { InvoiceStatus } from '@/types'
 
-const STATUS: (InvoiceStatus | 'void')[] = ['draft', 'sent', 'overdue', 'paid', 'cancelled', 'void', 'terminated']
+const STATUS: InvoiceStatus[] = ['draft', 'sent', 'overdue', 'paid', 'cancelled', 'terminated']
 
 const UMUR = [
   { aging: '1-30', label: '1 sampai 30 hari' },
@@ -68,7 +68,7 @@ export function LaporanOperasional({ chapterId, city }: { chapterId: string; cit
         <CardHeader title="Invoice per status" subtitle="Jumlah dan nominal di periode terpilih." />
         <Daftar
           baris={STATUS.map((s) => ({
-            label: s === 'void' ? 'Dihapus' : INVOICE_STATUS_LABEL[s],
+            label: INVOICE_STATUS_LABEL[s],
             jumlah: byStatus[s]?.count ?? 0,
             nominal: byStatus[s]?.amount ?? 0,
             buka: () => navigate(`/invoices?status=${s}${q && `&${q}`}`),

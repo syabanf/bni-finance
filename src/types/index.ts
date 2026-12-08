@@ -278,7 +278,7 @@ export interface DashboardSummary {
 
 export interface InvoiceFilters {
   /** `outstanding` adalah jalan pintas server untuk sent + overdue. */
-  status?: InvoiceStatus | 'all' | 'outstanding' | 'void'
+  status?: InvoiceStatus | 'all' | 'outstanding'
   type?: InvoiceType | 'all'
   chapterId?: string | 'all'
   /** Kota chapter (chapters.city_name). */

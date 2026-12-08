@@ -68,18 +68,17 @@ function selisihHari(dari: string, sampai: string): number {
  * Mock yang menyaring lain dari server membuat bug hanya muncul di produksi,
  * dan justru di sanalah bug paling mahal untuk ditemukan.
  */
-/** Cermin statusTampil di server: pembatalan beralasan Void punya tab sendiri. */
-const statusTampil = (i: Invoice): string =>
-  i.status === 'cancelled' && i.cancelReason === 'Void' ? 'void' : i.status
+/** Sama dengan server: invoice yang dihapus (alasan 'Void') tidak tampil di daftar mana pun. */
+const dihapus = (i: Invoice) => i.status === 'cancelled' && i.cancelReason === 'Void'
 
 function saring(semua: InvoiceWithRelations[], filters?: InvoiceFilters) {
-  let hasil = semua
+  let hasil = semua.filter((i) => !dihapus(i))
 
   if (filters?.status && filters.status !== 'all') {
     hasil =
       filters.status === 'outstanding'
         ? hasil.filter((i) => i.status === 'sent' || i.status === 'overdue')
-        : hasil.filter((i) => statusTampil(i) === filters.status)
+        : hasil.filter((i) => i.status === filters.status)
   }
   if (filters?.type && filters.type !== 'all') {
     hasil = hasil.filter((i) => i.type === filters.type)
@@ -187,7 +186,7 @@ export const mockInvoiceRepository: InvoiceRepository = {
       (diminta === 'outstanding' ? st === 'sent' || st === 'overdue' : st === diminta)
 
     for (const i of semua) {
-      const st = statusTampil(i)
+      const st: string = i.status
       const b = (byStatus[st] ??= { count: 0, amount: 0 })
       b.count += 1
       b.amount += i.amount
@@ -218,7 +217,7 @@ export const mockInvoiceRepository: InvoiceRepository = {
   async listByMember(memberId) {
     return delay(
       store.invoices
-        .filter((i) => i.memberId === memberId)
+        .filter((i) => i.memberId === memberId && !dihapus(i))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     )
   },
