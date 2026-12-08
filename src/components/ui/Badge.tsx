@@ -50,8 +50,8 @@ const INVOICE_STATUS_TONE: Record<InvoiceStatus, Tone> = {
 
 /**
  * Invoice yang dihapus (void) tersimpan sebagai `cancelled` dengan alasan
- * 'Void'; berikan cancelReason supaya lencananya berbunyi Dihapus, sama
- * dengan tab di Semua Invoice.
+ * 'Void'. Daftar tidak memuatnya lagi, tetapi detailnya masih bisa dibuka
+ * lewat alamat; berikan cancelReason supaya lencananya berbunyi Dihapus.
  */
 export function InvoiceStatusBadge({ status, cancelReason }: { status: InvoiceStatus; cancelReason?: string | null }) {
   if (status === 'cancelled' && cancelReason === 'Void') return <Badge tone="gray">Dihapus</Badge>

@@ -240,12 +240,20 @@ export function InvoiceDetailPage() {
   // Hapus (void) dari halaman ini juga (masukan klien 8 Desember 2026): yang
   // belum dibayar dan yang Dibatalkan. Draft punya Hapus Draft sendiri.
   const canHapus = canManage && status !== 'draft' && bolehDihapus(invoice)
-  const hapusInvoice = () =>
-    runAction(async () => {
+  // Invoice yang dihapus hilang dari semua daftar, jadi halaman kembali ke Semua Invoice.
+  const hapusInvoice = async () => {
+    setBusy(true)
+    try {
       const hasil = await invoiceService.voidBulk([invoice.id])
       const baris = hasil.baris[0]
       if (!baris?.berhasil) throw new Error(baris?.alasan ?? 'Invoice gagal dihapus.')
-    }, `${invoice.number} dihapus, juga di Paper.id.`)
+      toast(`${invoice.number} dihapus, juga di Paper.id.`)
+      navigate('/invoices')
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Invoice gagal dihapus.', 'error')
+      setBusy(false)
+    }
+  }
 
   const openEdit = () => {
     setEdAmount(invoice.amount)
@@ -844,7 +852,7 @@ export function InvoiceDetailPage() {
         open={dialog === 'hapus'}
         onClose={() => setDialog(null)}
         title={`Hapus ${invoice.number}?`}
-        description="Invoice pindah ke tab Dihapus dan dokumennya di Paper.id ikut dihapus, jadi tautan bayarnya mati. Riwayat dan alasan pembatalan sebelumnya tetap tercatat."
+        description="Invoice hilang dari semua daftar dan laporan, dan dokumennya di Paper.id ikut dihapus, jadi tautan bayarnya mati."
         footer={
           <>
             <Button variant="outline" onClick={() => setDialog(null)} disabled={busy}>Batal</Button>

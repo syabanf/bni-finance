@@ -524,9 +524,10 @@ paths:
           in: query
           description: |
             Salah satu status, atau `outstanding` sebagai jalan pintas untuk
-            `sent` + `overdue` — sama seperti tab di UI. `void` memilih invoice
-            yang dibatalkan lewat Void; `cancelled` memilih pembatalan lainnya.
-            Ringkasannya juga memisahkan keduanya di `byStatus.void`.
+            `sent` + `overdue` — sama seperti tab di UI. Invoice yang dihapus
+            (pembatalan beralasan `Void`) tidak pernah ikut daftar maupun
+            ringkasan sejak 8 Desember 2026; `void` dipertahankan untuk tautan
+            lama dan selalu kosong.
           schema:
             type: string
             enum: [draft, sent, paid, overdue, cancelled, void, terminated, outstanding]
@@ -1692,8 +1693,9 @@ paths:
         **Admin saja.** Masukan klien 30 November 2026. Menghapus invoice
         `draft`, `sent`, atau `overdue`, dan sejak 8 Desember 2026 juga yang
         `cancelled` dan belum dihapus, tanpa alasan (`cancel_reason` berisi
-        `Void`, tampil sebagai Dihapus). Alasan pembatalan lama tercatat di
-        riwayat. Dokumennya di Paper.id ikut dihapus lewat
+        `Void`). Invoice yang dihapus hilang dari semua daftar dan ringkasan;
+        detailnya masih bisa dibuka lewat id, dan alasan pembatalan lama
+        tercatat di riwayat. Dokumennya di Paper.id ikut dihapus lewat
         `DELETE /api/v1/sales-invoice/{id}`, sehingga tautan bayarnya mati.
 
         Paper.id dihubungi lebih dulu. Bila Paper.id menolak atau tidak bisa

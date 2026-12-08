@@ -3588,7 +3588,7 @@
       "path": "/api/v1/invoices/void",
       "tag": "Paper.id",
       "summary": "Void invoice yang belum dibayar, massal",
-      "description": "**Admin saja.** Masukan klien 30 November 2026. Menghapus invoice\n`draft`, `sent`, atau `overdue`, dan sejak 8 Desember 2026 juga yang\n`cancelled` dan belum dihapus, tanpa alasan (`cancel_reason` berisi\n`Void`, tampil sebagai Dihapus). Alasan pembatalan lama tercatat di\nriwayat. Dokumennya di Paper.id ikut dihapus lewat\n`DELETE /api/v1/sales-invoice/{id}`, sehingga tautan bayarnya mati.\n\nPaper.id dihubungi lebih dulu. Bila Paper.id menolak atau tidak bisa\ndihubungi, invoice itu **tidak** di-void dan alasannya ada di barisnya.\nJawaban 404 dari Paper.id dianggap sudah terhapus. Invoice lunas atau\nsudah batal ditolak 409 per baris. Barisnya tetap tersimpan sebagai\nriwayat.\n",
+      "description": "**Admin saja.** Masukan klien 30 November 2026. Menghapus invoice\n`draft`, `sent`, atau `overdue`, dan sejak 8 Desember 2026 juga yang\n`cancelled` dan belum dihapus, tanpa alasan (`cancel_reason` berisi\n`Void`). Invoice yang dihapus hilang dari semua daftar dan ringkasan;\ndetailnya masih bisa dibuka lewat id, dan alasan pembatalan lama\ntercatat di riwayat. Dokumennya di Paper.id ikut dihapus lewat\n`DELETE /api/v1/sales-invoice/{id}`, sehingga tautan bayarnya mati.\n\nPaper.id dihubungi lebih dulu. Bila Paper.id menolak atau tidak bisa\ndihubungi, invoice itu **tidak** di-void dan alasannya ada di barisnya.\nJawaban 404 dari Paper.id dianggap sudah terhapus. Invoice lunas atau\nsudah batal ditolak 409 per baris. Barisnya tetap tersimpan sebagai\nriwayat.\n",
       "params": [],
       "body": {
         "invoiceIds": [

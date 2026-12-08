@@ -107,11 +107,7 @@ export const ALUR: AlurPanduan[] = [
         buka: '/invoices?status=sent',
         tunjuk: 'invoice-table',
       },
-      {
-        teks: 'Invoice yang dihapus pindah ke tab Dihapus, terpisah dari Dibatalkan, supaya mudah diperiksa ulang.',
-        buka: '/invoices?status=void',
-        tunjuk: 'invoice-status-tabs',
-      },
+      { teks: 'Invoice yang dihapus hilang dari semua daftar invoice, laporan, dan riwayat member.' },
       { teks: 'Bila Pengaturan, Alur Renewal diatur untuk tidak menghapus di Paper.id, batalkan juga invoicenya di dashboard Paper.id.' },
     ],
   },

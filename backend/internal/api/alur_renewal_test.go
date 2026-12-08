@@ -339,6 +339,17 @@ func TestVoidMassal(t *testing.T) {
 			t.Errorf("invoice %s sesudah void: status %s", id, inv.Status)
 		}
 	}
+	// Invoice yang dihapus tidak tampil di daftar mana pun (8 Desember 2026),
+	// tetapi detailnya masih bisa dibuka lewat id.
+	for _, q := range []string{"", "&status=cancelled", "&status=void"} {
+		var daftar struct{ Data []domain.Invoice }
+		mustJSON(t, s.req(t, http.MethodGet, "/api/v1/invoices?chapterId=ch-void"+q, "", http.StatusOK), &daftar)
+		for _, inv := range daftar.Data {
+			if inv.ID == draft || inv.ID == terkirim {
+				t.Errorf("invoice yang dihapus masih tampil di daftar%s", q)
+			}
+		}
+	}
 	// Void kedua atas invoice yang sudah dihapus ditolak per baris, tidak 500.
 	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices/void", `{"invoiceIds":["`+draft+`"]}`, http.StatusOK), &hasil)
 	if hasil.Gagal != 1 {
