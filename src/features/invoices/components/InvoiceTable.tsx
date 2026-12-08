@@ -224,7 +224,7 @@ export function InvoiceTable({ invoices, compact = false, selected, onSelectChan
                   </div>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <InvoiceStatusBadge status={inv.status} />
+                  <InvoiceStatusBadge status={inv.status} cancelReason={inv.cancelReason} />
                   <InvoiceTypeBadge type={inv.type} />
                   {!!inv.paperIdReminderCount && (
                     <span className="text-xs text-ink-500">{inv.paperIdReminderCount}× diingatkan</span>
@@ -309,7 +309,7 @@ export function InvoiceTable({ invoices, compact = false, selected, onSelectChan
                   </Td>
                   <Td className="font-medium text-ink-900">{formatCurrency(inv.amount)}</Td>
                   <Td>
-                    <InvoiceStatusBadge status={inv.status} />
+                    <InvoiceStatusBadge status={inv.status} cancelReason={inv.cancelReason} />
                   </Td>
                   <Td className="whitespace-nowrap text-ink-600">
                     <div className="leading-tight">

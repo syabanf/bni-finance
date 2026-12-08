@@ -339,10 +339,27 @@ func TestVoidMassal(t *testing.T) {
 			t.Errorf("invoice %s sesudah void: status %s", id, inv.Status)
 		}
 	}
-	// Void kedua atas invoice yang sudah batal ditolak per baris, tidak 500.
+	// Void kedua atas invoice yang sudah dihapus ditolak per baris, tidak 500.
 	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices/void", `{"invoiceIds":["`+draft+`"]}`, http.StatusOK), &hasil)
 	if hasil.Gagal != 1 {
 		t.Fatalf("void ulang: %+v", hasil)
+	}
+
+	// Invoice Dibatalkan juga bisa dihapus (masukan klien 8 Desember 2026):
+	// pindah ke Dihapus, dan alasan pembatalan lamanya tercatat di riwayat.
+	batal := buat("sent")
+	s.req(t, http.MethodPatch, "/api/v1/invoices/"+batal, `{"status":"cancelled","cancelReason":"salah nominal"}`, http.StatusOK)
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices/void", `{"invoiceIds":["`+batal+`"]}`, http.StatusOK), &hasil)
+	if hasil.Berhasil != 1 {
+		t.Fatalf("hapus invoice dibatalkan: %+v", hasil)
+	}
+	var catatan string
+	if err := s.pool.QueryRow(context.Background(),
+		`SELECT notes FROM invoice_audit_log WHERE invoice_id = $1 ORDER BY created_at DESC LIMIT 1`, batal).Scan(&catatan); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(catatan, "sebelumnya dibatalkan: salah nominal") {
+		t.Errorf("catatan riwayat: %q", catatan)
 	}
 }
 

@@ -44,6 +44,7 @@ Masukan setelah Paper.id tersambung.
 | F-40 | Tombol kirim ke ST yang hanya view, dan tampilan ST yang hanya view (7 Desember) | Kirim ke email ST baru ada di Laporan; admin tidak bisa melihat halaman seperti ST melihatnya | Konfirmasi Renewal mendapat tombol Kirim ke ST (daftar per member ke email ST, hanya untuk dilihat) dan sakelar Tampilan ST untuk admin: tanpa centang, tombol aksi, Minta Konfirmasi, dan Kelola Periode |
 | F-41 | Dua tombol: Kirim ke ST dan Konfirmasi MC (7 Desember) | Tombol yang mengirim permintaan ke MC bernama Minta Konfirmasi | Tombol itu bernama Konfirmasi MC, berdampingan dengan Kirim ke ST. Sakelar Tampilan ST tetap ada |
 | F-42 | Tambah tab Pendataan ST di Konfirmasi Renewal (7 Desember) | Tampilan ST berupa sakelar di kepala halaman | Tab Pendataan ST (admin) di antara Konfirmasi MC dan Pengajuan Perpanjangan: daftar seperti yang dilihat ST, hanya untuk dilihat, dengan tombol Kirim ke ST. Sakelar Tampilan ST dihapus |
+| F-43 | Hapus invoice dari halaman detail, dan invoice Dibatalkan juga bisa dihapus (8 Desember) | Hapus hanya ada di aksi massal Semua Invoice, untuk invoice belum dibayar; lencana invoice yang dihapus tetap berbunyi Dibatalkan | Tombol Hapus Invoice di detail invoice. Invoice Dibatalkan bisa dihapus dari detail maupun aksi massal, pindah ke tab Dihapus, dan alasan pembatalan lamanya tercatat di riwayat. Lencananya berbunyi Dihapus |
 
 ## Putaran 30 November 2026
 

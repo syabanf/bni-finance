@@ -1689,9 +1689,11 @@ paths:
       tags: [Paper.id]
       summary: Void invoice yang belum dibayar, massal
       description: |
-        **Admin saja.** Masukan klien 30 November 2026. Membatalkan invoice
-        `draft`, `sent`, atau `overdue` tanpa alasan (`cancel_reason` berisi
-        `Void`) dan menghapus dokumennya di Paper.id lewat
+        **Admin saja.** Masukan klien 30 November 2026. Menghapus invoice
+        `draft`, `sent`, atau `overdue`, dan sejak 8 Desember 2026 juga yang
+        `cancelled` dan belum dihapus, tanpa alasan (`cancel_reason` berisi
+        `Void`, tampil sebagai Dihapus). Alasan pembatalan lama tercatat di
+        riwayat. Dokumennya di Paper.id ikut dihapus lewat
         `DELETE /api/v1/sales-invoice/{id}`, sehingga tautan bayarnya mati.
 
         Paper.id dihubungi lebih dulu. Bila Paper.id menolak atau tidak bisa
