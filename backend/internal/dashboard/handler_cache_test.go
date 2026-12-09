@@ -5,7 +5,10 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/syabanf/bni-finance/backend/internal/cache"
 	"github.com/syabanf/bni-finance/backend/internal/domain"
@@ -88,17 +91,61 @@ func TestCacheRingkasanGugurSetelahTulis(t *testing.T) {
 	}
 }
 
-// Tanpa Redis layanan tetap menjawab, langsung dari repository.
-func TestRingkasanTanpaCache(t *testing.T) {
+// Tanpa Redis, ringkasan disimpan sebentar di memori: dibaca ulang dari
+// simpanan, dipisah per lingkup, dan gugur setelah invoice atau pembayaran
+// ditulis lewat layanan ini.
+func TestRingkasanTanpaRedisDisimpanSebentar(t *testing.T) {
 	store := &storePalsu{}
 	svc := NewService(store)
-	svc.Kedaluwarsakan(context.Background())
+	admin := scope.WithoutLimit(context.Background())
 	for i := 0; i < 2; i++ {
-		if _, err := svc.Summary(scope.WithoutLimit(context.Background()), 6, Saring{}); err != nil {
+		if _, err := svc.Summary(admin, 6, Saring{}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if store.tanya != 2 {
-		t.Errorf("tanpa cache repository ditanya %d kali, ingin 2", store.tanya)
+	if store.tanya != 1 {
+		t.Fatalf("dua kali dibaca, repository ditanya %d kali, ingin 1", store.tanya)
+	}
+	st, err := svc.Summary(scope.WithChapter(context.Background(), "ch-a"), 6, Saring{})
+	if err != nil || st.Total.Count != 7 {
+		t.Fatalf("ST mendapat angka admin dari simpanan: %+v, %v", st, err)
+	}
+	svc.Kedaluwarsakan(context.Background())
+	if _, err := svc.Summary(admin, 6, Saring{}); err != nil {
+		t.Fatal(err)
+	}
+	if store.tanya != 3 {
+		t.Errorf("setelah ditulis repository ditanya %d kali, ingin 3", store.tanya)
+	}
+}
+
+// storeLambat menahan setiap query sebentar dan menghitung dengan aman dari
+// banyak goroutine.
+type storeLambat struct{ tanya atomic.Int32 }
+
+func (s *storeLambat) Summary(context.Context, int, Saring) (*domain.DashboardSummary, error) {
+	s.tanya.Add(1)
+	time.Sleep(50 * time.Millisecond)
+	return &domain.DashboardSummary{}, nil
+}
+
+// Permintaan serentak dengan kunci yang sama menjadi satu query (uji beban
+// 8 Desember 2026), juga saat Redis tidak dipakai dan simpanannya kosong.
+func TestRingkasanSerentakSatuQuery(t *testing.T) {
+	store := &storeLambat{}
+	svc := NewService(store)
+	var wg sync.WaitGroup
+	for i := 0; i < 200; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := svc.Summary(scope.WithoutLimit(context.Background()), 6, Saring{}); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	if n := store.tanya.Load(); n != 1 {
+		t.Errorf("200 permintaan serentak menjadi %d query, ingin 1", n)
 	}
 }

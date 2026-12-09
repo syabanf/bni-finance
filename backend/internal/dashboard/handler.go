@@ -4,7 +4,11 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"sync"
+	"sync/atomic"
 	"time"
+
+	"golang.org/x/sync/singleflight"
 
 	"github.com/syabanf/bni-finance/backend/internal/cache"
 	"github.com/syabanf/bni-finance/backend/internal/domain"
@@ -21,7 +25,25 @@ var _ Store = (*Repository)(nil)
 type Service struct {
 	repo  Store
 	cache *cache.Redis
+	// serentak menggabungkan permintaan dengan kunci yang sama yang datang
+	// bersamaan menjadi satu query (uji beban 8 Desember 2026: ringkasan
+	// dashboard adalah satu-satunya endpoint yang habis waktu pada 10.000
+	// pengguna serentak di satu instance).
+	serentak singleflight.Group
+	// lokal menyimpan ringkasan sebentar di memori saat Redis tidak dipakai.
+	lokal    sync.Map // kunci -> simpananLokal
+	genLokal atomic.Int64
 }
+
+type simpananLokal struct {
+	nilai  *domain.DashboardSummary
+	sampai time.Time
+}
+
+// ttlLokal lebih pendek dari ttlRingkasan: simpanan di memori hanya gugur oleh
+// tulisan lewat instance yang sama, jadi replika lain bisa tertinggal sampai
+// selama ini.
+const ttlLokal = 5 * time.Second
 
 func NewService(repo Store) *Service { return &Service{repo: repo} }
 
@@ -53,23 +75,57 @@ const ttlRingkasan = 15 * time.Second
 // tersimpan lebih dulu akan disajikan ke ST.
 func (s *Service) Summary(ctx context.Context, months int, sr Saring) (*domain.DashboardSummary, error) {
 	lim := scope.Chapter(ctx)
-	if s.cache == nil || lim.Buntu {
+	if lim.Buntu {
 		return s.repo.Summary(ctx, months, sr)
 	}
 	lingkup := "semua"
 	if lim.Terbatas {
 		lingkup = "chapter=" + lim.ChapterID
 	}
-	key := fmt.Sprintf("dashboard:%d:%s:%d:%q:%s:%s", s.cache.Generasi(ctx, kunciGenerasi), lingkup, months,
-		sr.Tipe, sr.Dari, sr.Sampai)
-	return cache.Ingat(ctx, s.cache, key, ttlRingkasan, func() (*domain.DashboardSummary, error) {
-		return s.repo.Summary(ctx, months, sr)
+	gen := s.genLokal.Load()
+	if s.cache != nil {
+		gen = s.cache.Generasi(ctx, kunciGenerasi)
+	}
+	key := fmt.Sprintf("dashboard:%d:%s:%d:%q:%s:%s", gen, lingkup, months, sr.Tipe, sr.Dari, sr.Sampai)
+
+	// Satu query untuk semua yang menunggu kunci ini. Context-nya dilepas dari
+	// pembatalan peminta pertama, supaya penunggu lain tidak ikut gagal saat
+	// peminta itu menutup halamannya; lingkup tetap terbawa di nilai context.
+	hitung := func() (*domain.DashboardSummary, error) {
+		v, err, _ := s.serentak.Do(key, func() (any, error) {
+			return s.repo.Summary(context.WithoutCancel(ctx), months, sr)
+		})
+		if err != nil {
+			return nil, err
+		}
+		return v.(*domain.DashboardSummary), nil
+	}
+	if s.cache != nil {
+		return cache.Ingat(ctx, s.cache, key, ttlRingkasan, hitung)
+	}
+
+	sekarang := time.Now()
+	if v, ok := s.lokal.Load(key); ok && sekarang.Before(v.(simpananLokal).sampai) {
+		return v.(simpananLokal).nilai, nil
+	}
+	nilai, err := hitung()
+	if err != nil {
+		return nil, err
+	}
+	s.lokal.Range(func(k, v any) bool {
+		if !sekarang.Before(v.(simpananLokal).sampai) {
+			s.lokal.Delete(k)
+		}
+		return true
 	})
+	s.lokal.Store(key, simpananLokal{nilai: nilai, sampai: sekarang.Add(ttlLokal)})
+	return nilai, nil
 }
 
-// Kedaluwarsakan menggugurkan cache ringkasan. Dipanggil setelah invoice atau
-// pembayaran ditulis.
+// Kedaluwarsakan menggugurkan cache ringkasan, di Redis maupun di memori.
+// Dipanggil setelah invoice atau pembayaran ditulis.
 func (s *Service) Kedaluwarsakan(ctx context.Context) {
+	s.genLokal.Add(1)
 	s.cache.NaikkanGenerasi(ctx, kunciGenerasi)
 }
 

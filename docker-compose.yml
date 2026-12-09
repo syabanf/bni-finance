@@ -3,7 +3,7 @@
 #
 #   docker compose up -d --build
 #   docker compose logs -f api
-#   API_REPLICAS=3 docker compose up -d    # ubah jumlah replika (bawaan 2)
+#   API_REPLICAS=4 docker compose up -d    # ubah jumlah replika (bawaan 3)
 #
 #   web (WEB_PORT 8081) ── /api ──────┐
 #                                     ├──> lb ──> api x API_REPLICAS ──> db, redis
@@ -110,8 +110,12 @@ services:
     #
     # Setiap replika membuka DB_MAX_CONNS koneksi (bawaan 10). Jumlah replika
     # kali angka itu harus di bawah max_connections Postgres (bawaan 100).
+    #
+    # Bawaan 3 sejak uji beban 9 Desember 2026: menambah replika menaikkan
+    # throughput hampir sebanding, sedangkan memperbesar DB_MAX_CONNS tidak.
+    # Tiap replika memakai sekitar 100–350 MB RAM saat sibuk.
     deploy:
-      replicas: ${API_REPLICAS:-2}
+      replicas: ${API_REPLICAS:-3}
     volumes:
       # Bukti pembayaran harus selamat dari `docker compose down`. Tanpa volume,
       # setiap pembangunan ulang menghapus seluruh lampiran yang pernah diunggah.

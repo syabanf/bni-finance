@@ -192,6 +192,12 @@ func (r *Repository) statusBreakdown(ctx context.Context, sr Saring) ([]domain.S
 
 // monthly returns the last `months` calendar months, including empty ones —
 // generate_series keeps gaps in the chart from silently disappearing.
+//
+// Bulan dicocokkan sebagai rentang [awal bulan, awal bulan berikutnya), bukan
+// date_trunc(kolom) = bulan. Membungkus kolom dengan date_trunc menutup jalan
+// ke idx_invoices_created_at dan idx_payments_paid_at, sehingga setiap bulan
+// memindai seluruh tabel: diukur pada 15.000 invoice, kueri 12 bulan butuh
+// 37–53 ms dan menjadi kueri terlambat dashboard (uji beban 9 Desember 2026).
 func (r *Repository) monthly(ctx context.Context, months int, sr Saring) ([]domain.MonthlyPoint, error) {
 	const q = `
 	WITH bulan AS (
@@ -200,10 +206,11 @@ func (r *Repository) monthly(ctx context.Context, months int, sr Saring) ([]doma
 	)
 	SELECT to_char(m, 'YYYY-MM'),
 	  coalesce((SELECT sum(i.amount) FROM invoices i
-	             WHERE i.status <> 'cancelled' AND date_trunc('month', i.created_at) = bulan.m
+	             WHERE i.status <> 'cancelled'
+	               AND i.created_at >= bulan.m AND i.created_at < bulan.m + interval '1 month'
 	               AND %[1]s), 0),
 	  coalesce((SELECT sum(p.amount) FROM payments p
-	             WHERE date_trunc('month', p.paid_at) = bulan.m
+	             WHERE p.paid_at >= bulan.m AND p.paid_at < bulan.m + interval '1 month'
 	               AND %[2]s), 0)
 	FROM bulan
 	ORDER BY m`
