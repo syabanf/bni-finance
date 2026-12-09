@@ -345,6 +345,74 @@ sendiri berarti 100 PBKDF2 600 ribu iterasi, dan yang terukur jadi hashing.
 > Skenario `tulis` benar-benar membuat invoice. Jalankan hanya ke database
 > sekali pakai, dan muat ulang `db/init.sql` setelahnya.
 
+#### Baca serentak — 10.000 pengguna
+
+`loadtest/baca-serentak.js` meniru banyak admin, ST, dan MC yang membuka
+aplikasi bersamaan (10% admin, 45% ST, 45% MC, jeda baca 1–3 detik). Tidak ada
+yang ditulis. Login lewat quick-login di `setup()`, jadi backend uji butuh
+`AUTH_QUICK_LOGIN` berisi akun admin seed, `st.beban@uji.local`, dan
+`mc.beban@uji.local`. `BASE_URLS` (dipisah koma) membagi pengguna ke beberapa
+instance sebagai pengganti load balancer.
+
+```bash
+BASE_URLS=http://127.0.0.1:8130,http://127.0.0.1:8131 ADMIN_EMAIL=admin@bni-finance.com \
+  VUS=10000 k6 run loadtest/baca-serentak.js
+```
+
+Hasil 8 Desember 2026 di satu laptop 10 inti (k6, dua instance API, dan Postgres
+di mesin yang sama; Data Contoh; tanpa Redis; pool bawaan 10 koneksi per
+instance, sama dengan production):
+
+| Pengguna serentak | Median | p95 | p99 | Gagal (aplikasi) | Permintaan/detik |
+| --- | --- | --- | --- | --- | --- |
+| 2.000 | 0,6 ms | 6 ms | 50 ms | 0% | 787 |
+| 5.000 | 182 ms | 1,95 dtk | 3,1 dtk | 0% | 1.584 |
+| 10.000 (2 instance) | 2,9 dtk | 7,3 dtk | 10 dtk | 0% | 1.621 |
+| 10.000 (1 instance) | 7,6 dtk | 23,5 dtk | 60 dtk | 1% (timeout `/dashboard/summary`) | 652 |
+
+- Aplikasi tidak pernah menjawab galat. Satu-satunya kegagalan pada 2 instance
+  dengan pool 40 adalah `can't assign requested address`: macOS kehabisan port
+  lokal di sisi k6.
+- Throughput campuran mentok di sekitar 1.600/detik saat CPU API masih ±30%;
+  pengukuran per endpoint dengan `ab -c 100` pada SATU instance memberi
+  1.758/detik (`/dashboard/summary`) sampai 4.904/detik (`/chapters`). Batas itu
+  milik laptop yang menjalankan penguji dan server sekaligus.
+- Menaikkan `DB_MAX_CONNS` ke 40 tidak menaikkan throughput. Menambah replika
+  menaikkannya 2,5 kali dan menghapus timeout.
+- Production memakai Redis untuk ringkasan dashboard dan daftar chapter, jadi
+  endpoint terberat di sana lebih ringan daripada di uji ini.
+
+Perbaikan 9 Desember 2026, dari temuan uji di atas:
+
+- **Kueri tren bulanan dashboard** mencocokkan bulan sebagai rentang tanggal,
+  bukan `date_trunc(kolom) = bulan`, sehingga `idx_invoices_created_at` dan
+  `idx_payments_paid_at` terpakai. Pada 15.000 invoice: 37–53 ms menjadi
+  1,5–2,5 ms, dengan hasil identik untuk 12 bulan.
+- **Ringkasan dashboard** menggabungkan permintaan serentak berkunci sama
+  menjadi satu query (`singleflight`), dan tanpa Redis menyimpan hasilnya 5 detik
+  di memori (gugur saat invoice atau pembayaran ditulis lewat instance itu).
+- **Replika bawaan** di `docker-compose.yml` naik dari 2 ke 3.
+
+Pembanding binary `main` dan binary baru, bergantian di data yang sama
+(15.000 invoice, tanpa Redis, `ab -n 4000 -c 200` ke `/dashboard/summary`):
+
+| Versi | Permintaan/detik | p95 | Gagal |
+| --- | --- | --- | --- |
+| sebelum | 87–106 | 2,6–2,9 dtk | 0 |
+| sesudah | 14.684–20.316 | 11–15 ms | 0 |
+
+Uji 10.000 pengguna penuh tidak bisa diulang dengan andal di laptop pengembang:
+saat diulang, proses lain (mesin virtual Docker proyek lain, sinkronisasi berkas)
+memakai 460–700% CPU dan load average mencapai 31–63 di 10 inti, sehingga dua
+run berkonfigurasi sama berbeda tiga kali lipat. Angka 10.000 pengguna yang
+layak dipegang harus diukur dengan penguji di mesin terpisah dari server, ke
+staging atau ke production di luar jam kerja.
+
+Dengan 15.000 invoice, `COUNT(*)` untuk total di daftar invoice dan member
+menjadi kueri terbanyak di bawah beban (1,5–3 ms sendirian). Data Grow dan Rise
+saat ini jauh di bawah ukuran itu; bila tumbuh ke sana, total daftar bisa
+dihitung dari tabel ringkasan.
+
 **Tes E2E** (`internal/api/e2e_test.go`) menelusuri seluruh perjalanan lewat HTTP: masuk →
 tolak tanpa token → tolak peran user untuk menulis → daftarkan chapter & member → terbitkan
 draft → periksa audit → dorong ke Paper.id sungguhan → pastikan member yang ganti nomor
@@ -532,12 +600,12 @@ usaha ikut mengganti bidang usaha member yang memakainya.
 | `db` | Postgres 17 |
 | `redis` | Redis 7.4 tanpa persistensi, maksimal 128 MB. Isinya bisa dibangun ulang dari Postgres |
 | `migrate` | Menerapkan `db/init.sql` (idempoten) setiap kali stack dinyalakan, lalu keluar. `api` baru start setelahnya |
-| `api` | Backend Go, `API_REPLICAS` replika (bawaan 2). Tidak membuka port ke host |
+| `api` | Backend Go, `API_REPLICAS` replika (bawaan 3). Tidak membuka port ke host |
 | `lb` | nginx load balancer di `API_PORT` (bawaan 8080), membagi permintaan ke semua replika `api` |
 | `web` | nginx di `WEB_PORT` (bawaan 8081): bundel frontend, dan meneruskan `/api`, `/uploads`, `/healthz`, `/docs`, `/openapi.*` ke `lb` |
 
 Reverse proxy yang sudah menunjuk ke `:8080` tetap jalan tanpa diubah, karena port itu sekarang
-dipegang `lb`. Jumlah replika diubah dengan `API_REPLICAS=3 make deploy`. Tiap replika membuka
+dipegang `lb`. Jumlah replika diubah dengan `API_REPLICAS=4 make deploy`. Tiap replika membuka
 `DB_MAX_CONNS` koneksi (bawaan 10), jadi jumlah replika kali angka itu harus di bawah
 `max_connections` Postgres (bawaan 100).
 
