@@ -22,8 +22,7 @@ const columns = `
 	due_date, period_start, period_end, status,
 	paper_id_invoice_id, paper_id_invoice_url, paper_id_payment_url, paper_id_sent_at,
 	paper_id_reminder_count, tax_invoice_url, tax_invoice_at,
-	payment_provider, xendit_external_id, xendit_payment_id, xendit_payment_method,
-	xendit_va_bank, xendit_va_number, xendit_qris_string, xendit_payment_status, xendit_expires_at,
+	payment_provider,
 	paid_at, paid_amount, notes, created_by, cancelled_by, cancelled_at, cancel_reason,
 	created_at, updated_at, rincian, renewal_submitted_at, renewal_submitted_by, billed_to`
 
@@ -82,8 +81,7 @@ func scan(row scannable) (*domain.Invoice, error) {
 		&due, &periodStart, &periodEnd, &inv.Status,
 		&inv.PaperIDInvoiceID, &inv.PaperIDInvoiceURL, &inv.PaperIDPaymentURL, &inv.PaperIDSentAt,
 		&inv.PaperIDReminderCount, &inv.TaxInvoiceURL, &inv.TaxInvoiceAt,
-		&inv.PaymentProvider, &inv.XenditExternalID, &inv.XenditPaymentID, &inv.XenditPaymentMethod,
-		&inv.XenditVaBank, &inv.XenditVaNumber, &inv.XenditQrisString, &inv.XenditPaymentStatus, &inv.XenditExpiresAt,
+		&inv.PaymentProvider,
 		&inv.PaidAt, &inv.PaidAmount, &inv.Notes, &inv.CreatedBy, &inv.CancelledBy, &inv.CancelledAt, &inv.CancelReason,
 		&inv.CreatedAt, &inv.UpdatedAt, &inv.Rincian, &inv.RenewalSubmittedAt, &inv.RenewalSubmittedBy, &inv.BilledTo,
 	)

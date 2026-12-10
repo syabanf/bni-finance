@@ -1,7 +1,7 @@
 // Package paperid integrates Paper.id: it pushes an invoice to Paper.id so the
 // member gets a hosted invoice + payment link, and receives the payment
-// callback. The client_id/client_secret stay on the server — the browser never
-// sees them, same stance as the Xendit integration.
+// callback. The client_id/client_secret stay on the server; the browser never
+// sees them.
 package paperid
 
 import (

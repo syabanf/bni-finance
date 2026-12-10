@@ -102,7 +102,7 @@ func RegisterRuntime(r *Registry) {
 		func(m *runtime.MemStats) float64 { return float64(m.NumGC) })
 }
 
-// Integrations counts outbound and inbound calls to Paper.id, Xendit, and BNI
+// Integrations counts outbound and inbound calls to Paper.id and BNI
 // VM. The blackbox page shows the last N calls; this survives a restart's worth
 // of aggregation and can raise an alert, which a ring buffer cannot.
 type Integrations struct {

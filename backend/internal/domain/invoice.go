@@ -108,16 +108,11 @@ type Invoice struct {
 	// jumlahnya selalu sama dengan Amount. Kosong berarti invoice satu baris.
 	Rincian []BarisBiaya `json:"rincian,omitempty"`
 
-	// Xendit (self-payment)
-	PaymentProvider     *string    `json:"paymentProvider,omitempty"`
-	XenditExternalID    *string    `json:"xenditExternalId,omitempty"`
-	XenditPaymentID     *string    `json:"xenditPaymentId,omitempty"`
-	XenditPaymentMethod *string    `json:"xenditPaymentMethod,omitempty"`
-	XenditVaBank        *string    `json:"xenditVaBank,omitempty"`
-	XenditVaNumber      *string    `json:"xenditVaNumber,omitempty"`
-	XenditQrisString    *string    `json:"xenditQrisString,omitempty"`
-	XenditPaymentStatus *string    `json:"xenditPaymentStatus,omitempty"`
-	XenditExpiresAt     *time.Time `json:"xenditExpiresAt,omitempty"`
+	// PaymentProvider selalu "paper_id" sejak pembayaran mandiri (Xendit)
+	// dihapus. Kolom xendit_* masih ada di basis data, sengaja: membuangnya
+	// berarti migrasi destruktif atas data yang sudah tersimpan. Tidak ada kode
+	// yang membacanya lagi.
+	PaymentProvider *string `json:"paymentProvider,omitempty"`
 
 	PaidAt     *time.Time `json:"paidAt,omitempty"`
 	PaidAmount *int64     `json:"paidAmount,omitempty"`

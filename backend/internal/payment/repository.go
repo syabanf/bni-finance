@@ -18,7 +18,7 @@ import (
 
 const columns = `
 	id, invoice_id, amount, paid_at, payment_method,
-	paper_id_payment_id, paper_id_status, xendit_payment_id, xendit_status,
+	paper_id_payment_id, paper_id_status,
 	proof_url, note, created_at`
 
 type Repository struct {
@@ -35,7 +35,7 @@ func scan(row scannable) (*domain.Payment, error) {
 	var p domain.Payment
 	err := row.Scan(
 		&p.ID, &p.InvoiceID, &p.Amount, &p.PaidAt, &p.PaymentMethod,
-		&p.PaperIDPaymentID, &p.PaperIDStatus, &p.XenditPaymentID, &p.XenditStatus,
+		&p.PaperIDPaymentID, &p.PaperIDStatus,
 		&p.ProofURL, &p.Note, &p.CreatedAt,
 	)
 	if err != nil {

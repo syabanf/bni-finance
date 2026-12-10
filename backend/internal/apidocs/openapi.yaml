@@ -76,7 +76,7 @@ tags:
   - name: Paper.id
     description: Kirim invoice ke Paper.id & terima callback pembayaran
   - name: Blackbox
-    description: Rekaman lalu lintas integrasi (Paper.id, Xendit, Business Network International VM)
+    description: Rekaman lalu lintas integrasi (Paper.id, Business Network International VM)
   - name: Publik
     description: Dapat diakses tanpa token — pembayar bukan pengguna aplikasi
   - name: Sistem
@@ -1407,16 +1407,14 @@ paths:
 
         | Kunci | Arti | Bawaan |
         |---|---|---|
-        | `self_payment_mode` | `true` → pembayaran lewat Xendit, Paper.id tidak dipanggil | `false` |
         | `invoice_draft_days_before` | Invoice renewal disusun N hari sebelum periode berakhir | `30` |
         | `invoice_due_days_after` | Jatuh tempo = tanggal kirim ke Paper.id + N hari | `3` |
         | `paperid_send_email` | Paper.id mengantar invoice via email saat Terbitkan | `true` |
         | `paperid_send_whatsapp` | Paper.id mengantar invoice via WhatsApp saat Terbitkan | `true` |
         | `bni_vm_token` | Token sinkronisasi Business Network International VM (tersamar) | — |
 
-        Untuk kunci `paperid_send_*`, hanya nilai `false` yang mematikan —
-        baris yang belum ada tetap berarti mengantar. Untuk `self_payment_mode`
-        sebaliknya: hanya `true` yang mengaktifkan.
+        Untuk kunci `paperid_send_*`, hanya nilai `false` yang mematikan;
+        baris yang belum ada tetap berarti mengantar.
       responses:
         "200":
           description: Konfigurasi
@@ -1449,7 +1447,7 @@ paths:
       summary: Simpan konfigurasi (upsert)
       description: |
         **Admin saja.** Tabel ini adalah sumber kebenaran untuk feature flag
-        seperti `self_payment_mode`, jadi penulisan tidak bergantung pada
+        seperti `paperid_send_email`, jadi penulisan tidak bergantung pada
         barisnya sudah ada atau belum.
 
         Mengirim balik nilai tersamar (`••••••`) ditolak **400**, supaya tidak
@@ -3411,7 +3409,7 @@ paths:
       summary: Rekaman panggilan integrasi
       description: |
         **Admin saja.** Perekam "kotak hitam": setiap panggilan **keluar** ke API
-        eksternal (Paper.id, Xendit, Business Network International VM) dan setiap **callback masuk**
+        eksternal (Paper.id, Business Network International VM) dan setiap **callback masuk**
         terekam dengan body request, endpoint yang dihubungi, body response, dan
         status berhasil/gagal.
 
@@ -3735,7 +3733,7 @@ components:
       in: path
       required: true
       description: Dinormalkan menjadi huruf kecil.
-      schema: { type: string, example: self_payment_mode }
+      schema: { type: string, example: paperid_send_email }
 
   responses:
     BadRequest:
@@ -3935,15 +3933,7 @@ components:
             sebelum rincian aktif, atau nominalnya diketik sendiri.
           type: array
           items: { $ref: "#/components/schemas/BarisBiaya" }
-        paymentProvider: { type: string, example: xendit }
-        xenditExternalId: { type: string }
-        xenditPaymentId: { type: string }
-        xenditPaymentMethod: { type: string, enum: [va, qris] }
-        xenditVaBank: { type: string }
-        xenditVaNumber: { type: string }
-        xenditQrisString: { type: string }
-        xenditPaymentStatus: { type: string }
-        xenditExpiresAt: { type: string, format: date-time }
+        paymentProvider: { type: string, example: paper_id }
         paidAt: { title: Waktu Pembayaran, type: string, format: date-time }
         paidAmount: { type: integer }
         notes: { title: Catatan, type: string }
@@ -4102,8 +4092,6 @@ components:
         paymentMethod: { title: Metode Pembayaran, type: string, example: bank_transfer }
         paperIdPaymentId: { type: string }
         paperIdStatus: { type: string }
-        xenditPaymentId: { type: string }
-        xenditStatus: { type: string }
         proofUrl:
 
           title: Bukti Pembayaran (URL)
@@ -4350,7 +4338,7 @@ components:
       type: object
       required: [key, value]
       properties:
-        key: { type: string, example: self_payment_mode }
+        key: { type: string, example: paperid_send_email }
         value: { title: Nilai, type: string }
         updatedAt: { type: string, format: date-time }
         masked:
@@ -4431,53 +4419,6 @@ components:
               registrationAmount: { type: integer }
 
     # --- Publik --------------------------------------------------------------
-    PublicInvoice:
-      type: object
-      description: |
-        Proyeksi sempit untuk halaman bayar. **Tidak memuat** email, telepon,
-        perusahaan, atau bidang usaha member.
-      required:
-        [id, number, type, amount, currency, status,
-         dueDate, periodStart, periodEnd, memberName, createdAt]
-      properties:
-        id: { title: ID, type: string, format: uuid }
-        number: { title: Nomor Invoice, type: string }
-        type: { title: Jenis Invoice, $ref: "#/components/schemas/InvoiceType" }
-        amount: { title: Nominal (Rp), type: integer }
-        currency: { title: Mata Uang, type: string }
-        status: { title: Status, $ref: "#/components/schemas/InvoiceStatus" }
-        dueDate: { title: Jatuh Tempo, type: string, format: date }
-        periodStart: { title: Periode Mulai, type: string, format: date }
-        periodEnd: { title: Periode Selesai, type: string, format: date }
-        memberName: { type: string }
-        chapterName: { type: string }
-        notes: { title: Catatan, type: string }
-        paymentProvider: { type: string }
-        paperIdPaymentUrl: { title: URL Pembayaran Paper.id, type: string }
-        xenditPaymentMethod: { type: string, enum: [va, qris] }
-        xenditVaBank: { type: string }
-        xenditVaNumber: { type: string }
-        xenditQrisString: { type: string }
-        xenditPaymentStatus: { type: string }
-        xenditExpiresAt: { type: string, format: date-time }
-        createdAt: { type: string, format: date-time }
-
-    PublicInvoiceView:
-      type: object
-      required: [invoice, selfPaymentMode]
-      properties:
-        invoice: { $ref: "#/components/schemas/PublicInvoice" }
-    PaymentResult:
-      type: object
-      required: [method, amount]
-      properties:
-        method: { title: Metode, type: string, enum: [va, qris] }
-        bank: { title: Bank, type: string }
-        vaNumber: { type: string }
-        qrString: { type: string }
-        amount: { title: Nominal (Rp), type: integer }
-        expiresAt: { type: [string, "null"], format: date-time }
-
     PaperTestInvoiceInput:
       type: object
       description: Semua field opsional — kosongkan untuk memakai data contoh.
@@ -4702,17 +4643,3 @@ components:
             Baris Business Network International VM yang namanya cocok secara ambigu dengan baris tersimpan.
             Baris ini mendapat baris baru, jadi bisa saja duplikat.
         syncedAt: { type: string, format: date-time }
-
-    XenditWebhook:
-      type: object
-      description: |
-        Xendit mengirim dua bentuk: callback VA memakai `external_id`,
-        callback QR memakai `reference_id`. Keduanya diterima.
-      properties:
-        external_id: { title: External ID, type: string }
-        reference_id: { title: Reference ID, type: string }
-        id: { title: ID, type: string }
-        payment_id: { title: ID Pembayaran, type: string }
-        amount: { title: Nominal (Rp), type: integer }
-        status: { title: Status, type: string, example: PAID }
-        created: { title: Waktu Dibuat, type: string, format: date-time }

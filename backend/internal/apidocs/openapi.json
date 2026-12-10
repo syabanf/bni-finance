@@ -61,7 +61,7 @@
     },
     {
       "name": "Blackbox",
-      "description": "Rekaman lalu lintas integrasi (Paper.id, Xendit, Business Network International VM)"
+      "description": "Rekaman lalu lintas integrasi (Paper.id, Business Network International VM)"
     },
     {
       "name": "Publik",
@@ -2403,7 +2403,7 @@
           "Pengaturan"
         ],
         "summary": "Semua konfigurasi key/value",
-        "description": "Nilai yang namanya berbau kredensial **selalu tersamar** — lihat\n`AppSetting.masked`.\n\nKunci yang dipakai sistem:\n\n| Kunci | Arti | Bawaan |\n|---|---|---|\n| `self_payment_mode` | `true` → pembayaran lewat Xendit, Paper.id tidak dipanggil | `false` |\n| `invoice_draft_days_before` | Invoice renewal disusun N hari sebelum periode berakhir | `30` |\n| `invoice_due_days_after` | Jatuh tempo = tanggal kirim ke Paper.id + N hari | `3` |\n| `paperid_send_email` | Paper.id mengantar invoice via email saat Terbitkan | `true` |\n| `paperid_send_whatsapp` | Paper.id mengantar invoice via WhatsApp saat Terbitkan | `true` |\n| `bni_vm_token` | Token sinkronisasi Business Network International VM (tersamar) | — |\n\nUntuk kunci `paperid_send_*`, hanya nilai `false` yang mematikan —\nbaris yang belum ada tetap berarti mengantar. Untuk `self_payment_mode`\nsebaliknya: hanya `true` yang mengaktifkan.\n",
+        "description": "Nilai yang namanya berbau kredensial **selalu tersamar** — lihat\n`AppSetting.masked`.\n\nKunci yang dipakai sistem:\n\n| Kunci | Arti | Bawaan |\n|---|---|---|\n| `invoice_draft_days_before` | Invoice renewal disusun N hari sebelum periode berakhir | `30` |\n| `invoice_due_days_after` | Jatuh tempo = tanggal kirim ke Paper.id + N hari | `3` |\n| `paperid_send_email` | Paper.id mengantar invoice via email saat Terbitkan | `true` |\n| `paperid_send_whatsapp` | Paper.id mengantar invoice via WhatsApp saat Terbitkan | `true` |\n| `bni_vm_token` | Token sinkronisasi Business Network International VM (tersamar) | — |\n\nUntuk kunci `paperid_send_*`, hanya nilai `false` yang mematikan;\nbaris yang belum ada tetap berarti mengantar.\n",
         "responses": {
           "200": {
             "description": "Konfigurasi",
@@ -2468,7 +2468,7 @@
           "Pengaturan"
         ],
         "summary": "Simpan konfigurasi (upsert)",
-        "description": "**Admin saja.** Tabel ini adalah sumber kebenaran untuk feature flag\nseperti `self_payment_mode`, jadi penulisan tidak bergantung pada\nbarisnya sudah ada atau belum.\n\nMengirim balik nilai tersamar (`••••••`) ditolak **400**, supaya tidak\nada yang menimpa kredensial asli dengan tanda bintang.\n",
+        "description": "**Admin saja.** Tabel ini adalah sumber kebenaran untuk feature flag\nseperti `paperid_send_email`, jadi penulisan tidak bergantung pada\nbarisnya sudah ada atau belum.\n\nMengirim balik nilai tersamar (`••••••`) ditolak **400**, supaya tidak\nada yang menimpa kredensial asli dengan tanda bintang.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/SettingKey"
@@ -5664,7 +5664,7 @@
           "Blackbox"
         ],
         "summary": "Rekaman panggilan integrasi",
-        "description": "**Admin saja.** Perekam \"kotak hitam\": setiap panggilan **keluar** ke API\neksternal (Paper.id, Xendit, Business Network International VM) dan setiap **callback masuk**\nterekam dengan body request, endpoint yang dihubungi, body response, dan\nstatus berhasil/gagal.\n\nDisimpan di **memori** sebagai ring buffer (default 200 entri, atur lewat\n`BLACKBOX_SIZE`), terbaru dulu — bukan tabel database. Ini alat\ndiagnosis: hanya lalu lintas terkini yang berguna, dan menyimpannya di\nmemori menghindari satu penulisan DB pada tiap panggilan integrasi.\n**Isinya hilang saat server restart** — memang disengaja.\n\n**Kredensial tidak pernah terekam.** Hanya body yang dicatat; `client_id`,\n`client_secret`, dan bearer token ada di header, jadi secara konstruksi\ntidak bisa masuk ke sini.\n",
+        "description": "**Admin saja.** Perekam \"kotak hitam\": setiap panggilan **keluar** ke API\neksternal (Paper.id, Business Network International VM) dan setiap **callback masuk**\nterekam dengan body request, endpoint yang dihubungi, body response, dan\nstatus berhasil/gagal.\n\nDisimpan di **memori** sebagai ring buffer (default 200 entri, atur lewat\n`BLACKBOX_SIZE`), terbaru dulu — bukan tabel database. Ini alat\ndiagnosis: hanya lalu lintas terkini yang berguna, dan menyimpannya di\nmemori menghindari satu penulisan DB pada tiap panggilan integrasi.\n**Isinya hilang saat server restart** — memang disengaja.\n\n**Kredensial tidak pernah terekam.** Hanya body yang dicatat; `client_id`,\n`client_secret`, dan bearer token ada di header, jadi secara konstruksi\ntidak bisa masuk ke sini.\n",
         "parameters": [
           {
             "name": "integration",
@@ -6160,7 +6160,7 @@
         "description": "Dinormalkan menjadi huruf kecil.",
         "schema": {
           "type": "string",
-          "example": "self_payment_mode"
+          "example": "paperid_send_email"
         }
       }
     },
@@ -6629,36 +6629,7 @@
           },
           "paymentProvider": {
             "type": "string",
-            "example": "xendit"
-          },
-          "xenditExternalId": {
-            "type": "string"
-          },
-          "xenditPaymentId": {
-            "type": "string"
-          },
-          "xenditPaymentMethod": {
-            "type": "string",
-            "enum": [
-              "va",
-              "qris"
-            ]
-          },
-          "xenditVaBank": {
-            "type": "string"
-          },
-          "xenditVaNumber": {
-            "type": "string"
-          },
-          "xenditQrisString": {
-            "type": "string"
-          },
-          "xenditPaymentStatus": {
-            "type": "string"
-          },
-          "xenditExpiresAt": {
-            "type": "string",
-            "format": "date-time"
+            "example": "paper_id"
           },
           "paidAt": {
             "title": "Waktu Pembayaran",
@@ -7124,12 +7095,6 @@
             "type": "string"
           },
           "paperIdStatus": {
-            "type": "string"
-          },
-          "xenditPaymentId": {
-            "type": "string"
-          },
-          "xenditStatus": {
             "type": "string"
           },
           "proofUrl": {
@@ -7735,7 +7700,7 @@
         "properties": {
           "key": {
             "type": "string",
-            "example": "self_payment_mode"
+            "example": "paperid_send_email"
           },
           "value": {
             "title": "Nilai",
@@ -7906,159 +7871,6 @@
                 }
               }
             }
-          }
-        }
-      },
-      "PublicInvoice": {
-        "type": "object",
-        "description": "Proyeksi sempit untuk halaman bayar. **Tidak memuat** email, telepon,\nperusahaan, atau bidang usaha member.\n",
-        "required": [
-          "id",
-          "number",
-          "type",
-          "amount",
-          "currency",
-          "status",
-          "dueDate",
-          "periodStart",
-          "periodEnd",
-          "memberName",
-          "createdAt"
-        ],
-        "properties": {
-          "id": {
-            "title": "ID",
-            "type": "string",
-            "format": "uuid"
-          },
-          "number": {
-            "title": "Nomor Invoice",
-            "type": "string"
-          },
-          "type": {
-            "title": "Jenis Invoice",
-            "$ref": "#/components/schemas/InvoiceType"
-          },
-          "amount": {
-            "title": "Nominal (Rp)",
-            "type": "integer"
-          },
-          "currency": {
-            "title": "Mata Uang",
-            "type": "string"
-          },
-          "status": {
-            "title": "Status",
-            "$ref": "#/components/schemas/InvoiceStatus"
-          },
-          "dueDate": {
-            "title": "Jatuh Tempo",
-            "type": "string",
-            "format": "date"
-          },
-          "periodStart": {
-            "title": "Periode Mulai",
-            "type": "string",
-            "format": "date"
-          },
-          "periodEnd": {
-            "title": "Periode Selesai",
-            "type": "string",
-            "format": "date"
-          },
-          "memberName": {
-            "type": "string"
-          },
-          "chapterName": {
-            "type": "string"
-          },
-          "notes": {
-            "title": "Catatan",
-            "type": "string"
-          },
-          "paymentProvider": {
-            "type": "string"
-          },
-          "paperIdPaymentUrl": {
-            "title": "URL Pembayaran Paper.id",
-            "type": "string"
-          },
-          "xenditPaymentMethod": {
-            "type": "string",
-            "enum": [
-              "va",
-              "qris"
-            ]
-          },
-          "xenditVaBank": {
-            "type": "string"
-          },
-          "xenditVaNumber": {
-            "type": "string"
-          },
-          "xenditQrisString": {
-            "type": "string"
-          },
-          "xenditPaymentStatus": {
-            "type": "string"
-          },
-          "xenditExpiresAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "PublicInvoiceView": {
-        "type": "object",
-        "required": [
-          "invoice",
-          "selfPaymentMode"
-        ],
-        "properties": {
-          "invoice": {
-            "$ref": "#/components/schemas/PublicInvoice"
-          }
-        }
-      },
-      "PaymentResult": {
-        "type": "object",
-        "required": [
-          "method",
-          "amount"
-        ],
-        "properties": {
-          "method": {
-            "title": "Metode",
-            "type": "string",
-            "enum": [
-              "va",
-              "qris"
-            ]
-          },
-          "bank": {
-            "title": "Bank",
-            "type": "string"
-          },
-          "vaNumber": {
-            "type": "string"
-          },
-          "qrString": {
-            "type": "string"
-          },
-          "amount": {
-            "title": "Nominal (Rp)",
-            "type": "integer"
-          },
-          "expiresAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
           }
         }
       },
@@ -8420,42 +8232,6 @@
             "description": "Baris Business Network International VM yang namanya cocok secara ambigu dengan baris tersimpan.\nBaris ini mendapat baris baru, jadi bisa saja duplikat.\n"
           },
           "syncedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "XenditWebhook": {
-        "type": "object",
-        "description": "Xendit mengirim dua bentuk: callback VA memakai `external_id`,\ncallback QR memakai `reference_id`. Keduanya diterima.\n",
-        "properties": {
-          "external_id": {
-            "title": "External ID",
-            "type": "string"
-          },
-          "reference_id": {
-            "title": "Reference ID",
-            "type": "string"
-          },
-          "id": {
-            "title": "ID",
-            "type": "string"
-          },
-          "payment_id": {
-            "title": "ID Pembayaran",
-            "type": "string"
-          },
-          "amount": {
-            "title": "Nominal (Rp)",
-            "type": "integer"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string",
-            "example": "PAID"
-          },
-          "created": {
-            "title": "Waktu Dibuat",
             "type": "string",
             "format": "date-time"
           }

@@ -255,8 +255,8 @@ func TestSecretSettingsAreRedacted(t *testing.T) {
 	}
 
 	// A non-secret flag stays readable.
-	s.do(t, http.MethodPut, "/api/v1/app-settings/self_payment_mode", `{"value":"true"}`)
-	_, body = s.do(t, http.MethodGet, "/api/v1/app-settings/self_payment_mode", "")
+	s.do(t, http.MethodPut, "/api/v1/app-settings/paperid_send_email", `{"value":"true"}`)
+	_, body = s.do(t, http.MethodGet, "/api/v1/app-settings/paperid_send_email", "")
 	if !strings.Contains(string(body), `"value":"true"`) {
 		t.Errorf("flag biasa harus terbaca apa adanya, dapat %s", body)
 	}
