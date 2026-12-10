@@ -1,5 +1,5 @@
 // Package blackbox is a flight-recorder for integration traffic: every call to
-// an external API (Paper.id, Xendit, BNI VM) and every callback we receive is
+// an external API (Paper.id, BNI VM) and every callback we receive is
 // captured with its request body, the endpoint hit, the response body, and
 // whether it succeeded.
 //

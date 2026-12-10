@@ -294,7 +294,7 @@ func TestLiveSQLPaths(t *testing.T) {
 	s.req(t, http.MethodPatch, "/api/v1/fee-settings",
 		`{"registrationFee":1750000,"renewalFee":1500000,"currency":"IDR","notes":"uji","updatedBy":"adm"}`,
 		http.StatusOK)
-	s.req(t, http.MethodPut, "/api/v1/app-settings/self_payment_mode", `{"value":"true"}`, http.StatusOK)
+	s.req(t, http.MethodPut, "/api/v1/app-settings/paperid_send_email", `{"value":"true"}`, http.StatusOK)
 	s.req(t, http.MethodGet, "/api/v1/app-settings", "", http.StatusOK)
 
 	// The five aggregate queries — the other bug lived here.

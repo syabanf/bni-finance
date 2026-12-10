@@ -17,8 +17,6 @@ type Payment struct {
 
 	PaperIDPaymentID *string `json:"paperIdPaymentId,omitempty"`
 	PaperIDStatus    *string `json:"paperIdStatus,omitempty"`
-	XenditPaymentID  *string `json:"xenditPaymentId,omitempty"`
-	XenditStatus     *string `json:"xenditStatus,omitempty"`
 
 	ProofURL *string `json:"proofUrl,omitempty"`
 	Note     *string `json:"note,omitempty"`

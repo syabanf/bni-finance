@@ -80,7 +80,6 @@ backend/
     ├── audit/                 # jejak invoice (baca + catatan manual)
     ├── dashboard/             # agregat KPI, read-only
     ├── upload/                # bukti pembayaran di disk
-    ├── publicpay/             # halaman bayar publik + Xendit
     ├── sync/                  # tarik member & chapter dari BNI VM
     ├── paperid/               # kirim invoice ke Paper.id + callback bayar
     ├── blackbox/              # perekam lalu lintas integrasi (in-memory)
@@ -248,13 +247,6 @@ chapter diturunkan dari daftar member. Token diambil dari
 | `POST` | `/uploads` | admin — multipart, field `file` |
 | `GET` | `/uploads/{nama}` | **publik** — nama berkas dibuat acak |
 
-### Publik (tanpa token)
-
-| Method | Path | Keterangan |
-|---|---|---|
-| `GET` | `/public/invoices/{id}` | Proyeksi sempit untuk halaman bayar |
-| `POST` | `/public/invoices/{id}/payment` | Buat pembayaran Xendit (VA/QRIS) |
-
 ### Paper.id
 
 | Method | Path | Akses |
@@ -295,7 +287,7 @@ diuji jalur produksi, bukan tiruannya.
 | `GET` | `/blackbox` | admin — rekaman panggilan integrasi |
 | `DELETE` | `/blackbox` | admin — kosongkan rekaman |
 
-Perekam "kotak hitam": setiap panggilan **keluar** ke Paper.id/Xendit/BNI VM dan
+Perekam "kotak hitam": setiap panggilan **keluar** ke Paper.id/BNI VM dan
 setiap **callback masuk** tercatat dengan body request, endpoint, body response,
 dan status berhasil/gagal. Ring buffer **di memori** (`BLACKBOX_SIZE`, default
 200), terbaru dulu — hilang saat restart, memang disengaja: ini alat diagnosis,
@@ -304,7 +296,7 @@ bukan audit trail.
 **Kredensial tidak pernah terekam** — hanya body yang dicatat, sedangkan
 `client_id`, `client_secret`, dan bearer token ada di header.
 
-Filter: `?integration=paper_id|xendit|bni_vm` · `?direction=outbound|inbound` ·
+Filter: `?integration=paper_id|bni_vm` · `?direction=outbound|inbound` ·
 `?status=failed`.
 
 ### Lain-lain
@@ -484,7 +476,7 @@ saja dan tidak bisa menegakkan apa pun per pengguna. Tiga tingkat akses:
 
 | Tingkat | Isi |
 |---|---|
-| Publik | `/auth/login`, `/public/**`, `/webhooks/xendit`, `/uploads/{nama}`, `/healthz` |
+| Publik | `/auth/login`, `/webhooks/paperid/**`, `/uploads/{nama}`, `/healthz` |
 | Login | Seluruh **pembacaan** `/api/**` |
 | Admin | Seluruh **penulisan** + `/users/**` |
 

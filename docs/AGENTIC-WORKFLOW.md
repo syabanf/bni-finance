@@ -35,7 +35,6 @@
 ## Epics
 
 - [`docs/epics/EPIC-000-project-bootstrap.md`](epics/EPIC-000-project-bootstrap.md) — bootstrap agentic workflow
-- [`docs/epics/EPIC-001-xendit-self-payment.md`](epics/EPIC-001-xendit-self-payment.md) — Self Payment Mode via Xendit
 
 ## Safety Boundaries
 

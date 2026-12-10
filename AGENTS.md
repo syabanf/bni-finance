@@ -74,5 +74,5 @@ menyembunyikan fakta itu.
 | --- | --- | --- |
 | `docs/` | `UPPERCASE-KEBAB.md` | `OVERVIEW.md` · `QA-E2E.md` · `SYSTEM-PLAN.md` |
 | `docs/features/` | `NN-nama.md` berurut | `02-invoice.md` |
-| `docs/epics/` | `EPIC-NNN-nama.md` | `EPIC-001-xendit-self-payment.md` |
+| `docs/epics/` | `EPIC-NNN-nama.md` | `EPIC-000-project-bootstrap.md` |
 | `scripts/` | `kebab-case.<ext>` | `build-api-collection.mjs` · `setup-env.sh` |

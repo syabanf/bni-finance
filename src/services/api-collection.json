@@ -48,7 +48,7 @@
     },
     {
       "name": "Blackbox",
-      "description": "Rekaman lalu lintas integrasi (Paper.id, Xendit, Business Network International VM)"
+      "description": "Rekaman lalu lintas integrasi (Paper.id, Business Network International VM)"
     },
     {
       "name": "Publik",
@@ -2885,7 +2885,7 @@
       "path": "/api/v1/app-settings",
       "tag": "Pengaturan",
       "summary": "Semua konfigurasi key/value",
-      "description": "Nilai yang namanya berbau kredensial **selalu tersamar** — lihat\n`AppSetting.masked`.\n\nKunci yang dipakai sistem:\n\n| Kunci | Arti | Bawaan |\n|---|---|---|\n| `self_payment_mode` | `true` → pembayaran lewat Xendit, Paper.id tidak dipanggil | `false` |\n| `invoice_draft_days_before` | Invoice renewal disusun N hari sebelum periode berakhir | `30` |\n| `invoice_due_days_after` | Jatuh tempo = tanggal kirim ke Paper.id + N hari | `3` |\n| `paperid_send_email` | Paper.id mengantar invoice via email saat Terbitkan | `true` |\n| `paperid_send_whatsapp` | Paper.id mengantar invoice via WhatsApp saat Terbitkan | `true` |\n| `bni_vm_token` | Token sinkronisasi Business Network International VM (tersamar) | — |\n\nUntuk kunci `paperid_send_*`, hanya nilai `false` yang mematikan —\nbaris yang belum ada tetap berarti mengantar. Untuk `self_payment_mode`\nsebaliknya: hanya `true` yang mengaktifkan.\n",
+      "description": "Nilai yang namanya berbau kredensial **selalu tersamar** — lihat\n`AppSetting.masked`.\n\nKunci yang dipakai sistem:\n\n| Kunci | Arti | Bawaan |\n|---|---|---|\n| `invoice_draft_days_before` | Invoice renewal disusun N hari sebelum periode berakhir | `30` |\n| `invoice_due_days_after` | Jatuh tempo = tanggal kirim ke Paper.id + N hari | `3` |\n| `paperid_send_email` | Paper.id mengantar invoice via email saat Terbitkan | `true` |\n| `paperid_send_whatsapp` | Paper.id mengantar invoice via WhatsApp saat Terbitkan | `true` |\n| `bni_vm_token` | Token sinkronisasi Business Network International VM (tersamar) | — |\n\nUntuk kunci `paperid_send_*`, hanya nilai `false` yang mematikan;\nbaris yang belum ada tetap berarti mengantar.\n",
       "params": [],
       "bodyRequired": false,
       "multipart": false,
@@ -2940,7 +2940,7 @@
       "path": "/api/v1/app-settings/{key}",
       "tag": "Pengaturan",
       "summary": "Simpan konfigurasi (upsert)",
-      "description": "**Admin saja.** Tabel ini adalah sumber kebenaran untuk feature flag\nseperti `self_payment_mode`, jadi penulisan tidak bergantung pada\nbarisnya sudah ada atau belum.\n\nMengirim balik nilai tersamar (`••••••`) ditolak **400**, supaya tidak\nada yang menimpa kredensial asli dengan tanda bintang.\n",
+      "description": "**Admin saja.** Tabel ini adalah sumber kebenaran untuk feature flag\nseperti `paperid_send_email`, jadi penulisan tidak bergantung pada\nbarisnya sudah ada atau belum.\n\nMengirim balik nilai tersamar (`••••••`) ditolak **400**, supaya tidak\nada yang menimpa kredensial asli dengan tanda bintang.\n",
       "params": [
         {
           "name": "key",
@@ -4066,7 +4066,7 @@
       "path": "/api/v1/blackbox",
       "tag": "Blackbox",
       "summary": "Rekaman panggilan integrasi",
-      "description": "**Admin saja.** Perekam \"kotak hitam\": setiap panggilan **keluar** ke API\neksternal (Paper.id, Xendit, Business Network International VM) dan setiap **callback masuk**\nterekam dengan body request, endpoint yang dihubungi, body response, dan\nstatus berhasil/gagal.\n\nDisimpan di **memori** sebagai ring buffer (default 200 entri, atur lewat\n`BLACKBOX_SIZE`), terbaru dulu — bukan tabel database. Ini alat\ndiagnosis: hanya lalu lintas terkini yang berguna, dan menyimpannya di\nmemori menghindari satu penulisan DB pada tiap panggilan integrasi.\n**Isinya hilang saat server restart** — memang disengaja.\n\n**Kredensial tidak pernah terekam.** Hanya body yang dicatat; `client_id`,\n`client_secret`, dan bearer token ada di header, jadi secara konstruksi\ntidak bisa masuk ke sini.\n",
+      "description": "**Admin saja.** Perekam \"kotak hitam\": setiap panggilan **keluar** ke API\neksternal (Paper.id, Business Network International VM) dan setiap **callback masuk**\nterekam dengan body request, endpoint yang dihubungi, body response, dan\nstatus berhasil/gagal.\n\nDisimpan di **memori** sebagai ring buffer (default 200 entri, atur lewat\n`BLACKBOX_SIZE`), terbaru dulu — bukan tabel database. Ini alat\ndiagnosis: hanya lalu lintas terkini yang berguna, dan menyimpannya di\nmemori menghindari satu penulisan DB pada tiap panggilan integrasi.\n**Isinya hilang saat server restart** — memang disengaja.\n\n**Kredensial tidak pernah terekam.** Hanya body yang dicatat; `client_id`,\n`client_secret`, dan bearer token ada di header, jadi secara konstruksi\ntidak bisa masuk ke sini.\n",
       "params": [
         {
           "name": "integration",
