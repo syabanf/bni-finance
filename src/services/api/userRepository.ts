@@ -26,11 +26,12 @@ export const apiUserRepository: UserRepository = {
     })
   },
 
-  async changeRole(id, role, chapterId, email) {
+  async changeRole(id, role, chapterId, ubah) {
     return api.patch<ManagedUser>(`/users/${encodeURIComponent(id)}/role`, {
       role,
       chapterId: chapterId || null,
-      email: email?.trim() || undefined,
+      email: ubah?.email?.trim() || undefined,
+      name: ubah?.name?.trim() || undefined,
     })
   },
 

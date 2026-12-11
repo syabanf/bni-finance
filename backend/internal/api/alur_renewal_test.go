@@ -754,8 +754,15 @@ func TestUbahEmailPengguna(t *testing.T) {
 	// Tanpa email: email tetap.
 	mustJSON(t, s.req(t, http.MethodPatch, "/api/v1/users/"+a.ID+"/role",
 		`{"role":"st","chapterId":"ch-akun"}`, http.StatusOK), &ubah)
-	if ubah.Email != "st.baru@uji.test" {
-		t.Errorf("tanpa email, email tidak boleh berubah: %q", ubah.Email)
+	if ubah.Email != "st.baru@uji.test" || ubah.Name != "ST Uji" {
+		t.Errorf("tanpa email dan nama, keduanya tidak boleh berubah: %+v", ubah)
+	}
+
+	// Nama ikut diubah dari dialog yang sama (masukan klien 11 Desember 2026).
+	mustJSON(t, s.req(t, http.MethodPatch, "/api/v1/users/"+a.ID+"/role",
+		`{"role":"st","chapterId":"ch-akun","name":"  ST Rise  "}`, http.StatusOK), &ubah)
+	if ubah.Name != "ST Rise" || ubah.Email != "st.baru@uji.test" {
+		t.Errorf("nama harus berubah dan dirapikan, email tetap: %+v", ubah)
 	}
 	s.req(t, http.MethodPatch, "/api/v1/users/"+a.ID+"/role",
 		`{"role":"st","chapterId":"ch-akun","email":"mc.lain@uji.test"}`, http.StatusConflict)
