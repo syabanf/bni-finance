@@ -1,7 +1,7 @@
 import type { InvoiceWithRelations } from '@/types'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { INVOICE_STATUS_LABEL } from '@/lib/status'
-import { TEKS_BAWAAN, muatTeksInvoice, type TeksInvoice } from './teksInvoice'
+import { TEKS_BAWAAN, muatTeksInvoice, teksTercetak, type TeksInvoice } from './teksInvoice'
 
 /**
  * Invoice, dibuat menyerupai dokumen yang diterbitkan Paper.id.
@@ -79,6 +79,12 @@ export function renderInvoiceBody(inv: InvoiceWithRelations, teks: TeksInvoice =
   const sisa = Math.max(0, inv.amount - terbayar)
   const rgb = WATERMARK[inv.status] ?? '150,150,158'
   const label = (INVOICE_STATUS_LABEL[inv.status] ?? 'Draft').toUpperCase()
+  const catatan = teksTercetak(teks.catatan, inv.periodStart)
+  // Satu butir per baris, dicetak bertitik seperti invoice Paper.id.
+  const syarat = teksTercetak(teks.syarat, inv.periodStart)
+    .split('\n')
+    .map((b) => b.trim().replace(/^(•|- |\* )\s*/, ''))
+    .filter(Boolean)
 
   // Watermark ada di SETIAP status, termasuk yang masih berjalan.
   //
@@ -210,17 +216,16 @@ export function renderInvoiceBody(inv: InvoiceWithRelations, teks: TeksInvoice =
 
       <div style="margin-top:34px;">
         <h2 style="font-size:14px;font-weight:700;margin:0 0 8px;padding-bottom:7px;border-bottom:1px solid ${LINE};">Keterangan</h2>
-        <p style="margin:0 0 ${teks.catatan ? '8px' : '20px'};color:${MUTED};">
+        <p style="margin:0 0 ${catatan ? '8px' : '20px'};color:${MUTED};">
           Periode keanggotaan ${esc(formatDate(inv.periodStart))} – ${esc(formatDate(inv.periodEnd))}.
         </p>
-        ${teks.catatan ? `<p style="margin:0 0 20px;color:${MUTED};white-space:pre-line;">${esc(teks.catatan)}</p>` : ''}
-        <h2 style="font-size:14px;font-weight:700;margin:0 0 8px;padding-bottom:7px;border-bottom:1px solid ${LINE};">Syarat dan Ketentuan</h2>
-        <p style="margin:0;color:${MUTED};white-space:pre-line;">${
-          teks.syarat
-            ? esc(teks.syarat)
-            : `Pembayaran dilakukan melalui tautan Paper.id yang dikirim ke email member.
-          Invoice ini diterbitkan otomatis oleh sistem dan sah tanpa tanda tangan.`
-        }</p>
+        ${catatan ? `<p style="margin:0 0 20px;color:${MUTED};white-space:pre-line;">${esc(catatan)}</p>` : ''}
+        ${
+          syarat.length
+            ? `<h2 style="font-size:14px;font-weight:700;margin:0 0 8px;padding-bottom:7px;border-bottom:1px solid ${LINE};">Syarat &amp; Ketentuan</h2>
+        <ul style="margin:0;padding-left:20px;list-style:disc;">${syarat.map((b) => `<li style="margin:0 0 3px;">${esc(b)}</li>`).join('')}</ul>`
+            : ''
+        }
       </div>
     </div>
   </div>`

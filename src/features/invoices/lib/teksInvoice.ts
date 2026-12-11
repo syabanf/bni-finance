@@ -24,16 +24,45 @@ export const KUNCI_TEKS = {
 export type TeksInvoice = Record<keyof typeof KUNCI_TEKS, string>
 
 /**
- * Yang dipakai bila pengaturannya kosong. Catatan dan syarat tidak punya
- * bawaan: kosong berarti bagian itu tidak dikirim ke Paper.id.
+ * Yang dipakai bila pengaturannya kosong. Catatan dan syarat disalin dari
+ * invoice yang klien buat sendiri di dashboard Paper.id (masukan 11 Desember
+ * 2026), dan harus sama dengan catatanBawaan dan syaratBawaan di
+ * backend/internal/paperid/service.go.
  */
 export const TEKS_BAWAAN: TeksInvoice = {
   produkPendaftaran: 'Biaya Pendaftaran Member Business Network International',
   deskripsiPendaftaran: 'Pendaftaran anggota baru (berlaku 1 tahun)',
   produkRenewal: 'Perpanjangan Keanggotaan Business Network International',
   deskripsiRenewal: 'Perpanjangan keanggotaan tahunan',
-  catatan: '',
-  syarat: '',
+  catatan: [
+    'Bank Account :',
+    'Account name : PT Inapola Tata Niaga Nusantara',
+    'SWIFT code : CENAIDJA',
+    'Bank name : BCA (Bank Central Asia)',
+    'Account Number : 2880577886',
+  ].join('\n'),
+  syarat: [
+    'Membership Due Date : {jatuh_tempo}.',
+    'Denda akan dikenakan sebesar Rp 100,000/ hari bilamana pembayaran diterima setelah tanggal due date membership, maksimal 14 hari.',
+    'Jika pembayaran diterima lebih dari 14 hari, maka akan dikenakan registration fee dan member tidak bisa mengakses BNIC s.d member melakukan pembayaran.',
+  ].join('\n'),
+}
+
+/** Isi "-" di pengaturan menyembunyikan catatan atau syarat dari invoice. */
+export const TANDA_SEMBUNYI = '-'
+
+const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+
+/**
+ * Teks catatan atau syarat seperti yang dicetak Paper.id: kosong bila
+ * disembunyikan, dan {jatuh_tempo} diganti jatuh tempo membership invoice ini
+ * ("1 Januari 2027"), sama dengan tanggalPanjang di backend.
+ */
+export function teksTercetak(teks: string, jatuhTempo?: string | null): string {
+  if (teks.trim() === TANDA_SEMBUNYI) return ''
+  const [y, m, d] = (jatuhTempo ?? '').slice(0, 10).split('-').map(Number)
+  const tanggal = y && m && d ? `${d} ${BULAN[m - 1]} ${y}` : '-'
+  return teks.replaceAll('{jatuh_tempo}', tanggal)
 }
 
 const NAMA = Object.keys(KUNCI_TEKS) as (keyof TeksInvoice)[]

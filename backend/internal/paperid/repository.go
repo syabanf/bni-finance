@@ -24,17 +24,20 @@ func NewRepository(db *pgxpool.Pool) *Repository { return &Repository{db: db} }
 // Sendable is everything needed to push one invoice to Paper.id: the invoice
 // itself plus the member's contact details (Paper.id requires a phone).
 type Sendable struct {
-	ID       string
-	Number   string
-	Amount   int64
-	Type     domain.InvoiceType
-	Status   domain.InvoiceStatus
-	DueDate  time.Time
-	MemberID string
-	Name     string
-	Email    string
-	Phone    string
-	Company  string
+	ID      string
+	Number  string
+	Amount  int64
+	Type    domain.InvoiceType
+	Status  domain.InvoiceStatus
+	DueDate time.Time
+	// PeriodStart adalah awal periode yang ditagih, yaitu jatuh tempo
+	// membership yang dicetak di syarat dan ketentuan.
+	PeriodStart time.Time
+	MemberID    string
+	Name        string
+	Email       string
+	Phone       string
+	Company     string
 	// BilledTo adalah pilihan atas nama yang tersimpan saat invoice dikirim.
 	BilledTo string
 
@@ -49,7 +52,7 @@ type Sendable struct {
 // GetSendable loads the invoice + member for the send path.
 func (r *Repository) GetSendable(ctx context.Context, invoiceID string) (*Sendable, error) {
 	const q = `
-		SELECT i.id, i.number, i.amount, i.type, i.status, i.due_date,
+		SELECT i.id, i.number, i.amount, i.type, i.status, i.due_date, i.period_start,
 		       m.id, m.name, coalesce(m.email,''), coalesce(m.phone,''), coalesce(m.company,''),
 		       i.billed_to, i.paper_id_reminder_count, i.rincian
 		FROM invoices i JOIN members m ON m.id = i.member_id
@@ -57,7 +60,7 @@ func (r *Repository) GetSendable(ctx context.Context, invoiceID string) (*Sendab
 
 	var s Sendable
 	err := r.db.QueryRow(ctx, q, invoiceID).Scan(
-		&s.ID, &s.Number, &s.Amount, &s.Type, &s.Status, &s.DueDate,
+		&s.ID, &s.Number, &s.Amount, &s.Type, &s.Status, &s.DueDate, &s.PeriodStart,
 		&s.MemberID, &s.Name, &s.Email, &s.Phone, &s.Company, &s.BilledTo, &s.ReminderCount, &s.Rincian,
 	)
 	if err != nil {

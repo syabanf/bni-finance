@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"net/http"
 	"strings"
 	"time"
@@ -325,7 +326,7 @@ func (s *Service) Send(ctx context.Context, invoiceID string, opts SendOptions) 
 	}
 
 	namaProduk, descProduk := s.produk(ctx, inv.Type)
-	catatan, syarat := s.catatan(ctx)
+	catatan, syarat := s.catatan(ctx, inv.PeriodStart)
 	res, err := s.gateway.CreateInvoice(ctx, CreateInput{
 		Number:        inv.Number,
 		InvoiceDate:   now,
@@ -584,20 +585,76 @@ func barisItem(inv *Sendable, deskripsi string) []ItemInput {
 	return items
 }
 
-// catatan membaca dua teks bebas yang dicetak Paper.id di invoice: catatan
-// (tempat detail rekening untuk member yang ingin transfer) serta syarat dan
-// ketentuan. Keduanya tidak punya bawaan: kosong berarti kolomnya tidak
-// dikirim, dan invoice tampil tanpa bagian itu.
+// Teks bawaan catatan serta syarat dan ketentuan, disalin dari invoice yang
+// klien terbitkan sendiri di dashboard Paper.id (masukan 11 Desember 2026).
+// Harus sama dengan TEKS_BAWAAN di src/features/invoices/lib/teksInvoice.ts.
+const (
+	catatanBawaan = "Bank Account :\n" +
+		"Account name : PT Inapola Tata Niaga Nusantara\n" +
+		"SWIFT code : CENAIDJA\n" +
+		"Bank name : BCA (Bank Central Asia)\n" +
+		"Account Number : 2880577886"
+	syaratBawaan = "Membership Due Date : {jatuh_tempo}.\n" +
+		"Denda akan dikenakan sebesar Rp 100,000/ hari bilamana pembayaran diterima setelah tanggal due date membership, maksimal 14 hari.\n" +
+		"Jika pembayaran diterima lebih dari 14 hari, maka akan dikenakan registration fee dan member tidak bisa mengakses BNIC s.d member melakukan pembayaran."
+	// tandaSembunyi di pengaturan menghilangkan bagiannya dari invoice.
+	tandaSembunyi = "-"
+)
+
+// catatan menyusun dua teks yang dicetak Paper.id di invoice: catatan
+// (detail rekening untuk member yang ingin transfer) serta syarat dan
+// ketentuan.
+//
+// Pengaturan kosong memakai teks bawaan, dan "-" menyembunyikan bagiannya.
+// {jatuh_tempo} diganti dengan jatuh tempo membership invoice ini, karena
+// tanggal itu berbeda untuk setiap member. Syarat ditulis satu butir per baris
+// dan dikirim sebagai daftar HTML: Paper.id mencetaknya sebagai butir
+// bertitik, sama dengan invoice yang dibuat dari dashboard mereka.
 //
 // Galat pembacaan diabaikan dengan alasan yang sama seperti produk().
-func (s *Service) catatan(ctx context.Context) (notes, terms string) {
-	if v, err := s.repo.GetSetting(ctx, "paper_catatan"); err == nil {
-		notes = strings.TrimSpace(v)
+func (s *Service) catatan(ctx context.Context, jatuhTempo time.Time) (notes, terms string) {
+	baca := func(kunci, bawaan string) string {
+		v, err := s.repo.GetSetting(ctx, kunci)
+		v = strings.TrimSpace(v)
+		switch {
+		case err != nil || v == "":
+			v = bawaan
+		case v == tandaSembunyi:
+			return ""
+		}
+		return strings.ReplaceAll(v, "{jatuh_tempo}", tanggalPanjang(jatuhTempo))
 	}
-	if v, err := s.repo.GetSetting(ctx, "paper_syarat"); err == nil {
-		terms = strings.TrimSpace(v)
+	return baca("paper_catatan", catatanBawaan), daftarHTML(baca("paper_syarat", syaratBawaan))
+}
+
+var namaBulan = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni",
+	"Juli", "Agustus", "September", "Oktober", "November", "Desember"}
+
+// tanggalPanjang menulis tanggal seperti di invoice klien: "1 Januari 2027".
+func tanggalPanjang(t time.Time) string {
+	if t.IsZero() {
+		return "-"
 	}
-	return notes, terms
+	return fmt.Sprintf("%d %s %d", t.Day(), namaBulan[t.Month()-1], t.Year())
+}
+
+// daftarHTML mengubah teks satu butir per baris menjadi <ul>. Isinya di-escape:
+// teks pengaturan adalah teks biasa, bukan markup.
+func daftarHTML(teks string) string {
+	var butir []string
+	for _, baris := range strings.Split(teks, "\n") {
+		baris = strings.TrimSpace(baris)
+		for _, tanda := range []string{"•", "- ", "* "} {
+			baris = strings.TrimSpace(strings.TrimPrefix(baris, tanda))
+		}
+		if baris != "" {
+			butir = append(butir, "<li>"+html.EscapeString(baris)+"</li>")
+		}
+	}
+	if len(butir) == 0 {
+		return ""
+	}
+	return "<ul>" + strings.Join(butir, "") + "</ul>"
 }
 
 // gatewayError maps an upstream failure to a status code, keeping Paper.id's
@@ -742,7 +799,7 @@ func (s *Service) Remind(ctx context.Context, invoiceID string, opts SendOptions
 	namaProduk, descProduk := s.produk(ctx, inv.Type)
 	// Pengingat membawa catatan dan syarat yang sama dengan invoicenya: member
 	// yang membayar dari pesan pengingat butuh detail rekening yang sama.
-	catatan, syarat := s.catatan(ctx)
+	catatan, syarat := s.catatan(ctx, inv.PeriodStart)
 	pengingat := "Pengingat pembayaran untuk invoice " + inv.Number
 	if catatan != "" {
 		pengingat += "\n\n" + catatan
