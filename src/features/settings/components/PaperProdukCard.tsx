@@ -17,10 +17,9 @@ import {
  * invoice yang mereka terima lewat email, dan mengubahnya seharusnya tidak
  * menuntut deploy.
  *
- * Nama dan deskripsi yang dikosongkan memakai teks bawaan, bukan mengirim
- * baris kosong: baris kosong di invoice orang lebih buruk daripada teks bawaan
- * yang masih masuk akal. Catatan dan syarat yang dikosongkan tidak dikirim
- * sama sekali, dan bagiannya hilang dari invoice.
+ * Kolom yang dikosongkan memakai teks bawaan, bukan mengirim baris kosong:
+ * baris kosong di invoice orang lebih buruk daripada teks bawaan yang masih
+ * masuk akal. Catatan dan syarat yang diisi "-" hilang dari invoice.
  */
 
 const NAMA = Object.keys(KUNCI_TEKS) as (keyof TeksInvoice)[]
@@ -122,21 +121,26 @@ export function PaperProdukCard() {
         <div className="space-y-3 border-t border-ink-100 pt-4">
           <h3 className="text-sm font-semibold text-ink-900">Catatan dan syarat</h3>
           <Field
-            label="Catatan invoice"
-            hint="Untuk detail rekening bila member ingin transfer langsung. Kosong = bagian ini tidak tampil."
+            label="Keterangan"
+            hint='Detail rekening bila member ingin transfer langsung. Kosong = rekening BCA PT Inapola seperti contoh; "-" = bagian ini tidak tampil.'
           >
             <Textarea
               value={nilai.catatan}
               onChange={(e) => ubah('catatan', e.target.value)}
-              placeholder={'Transfer ke Bank … nomor rekening … atas nama …'}
+              placeholder={TEKS_BAWAAN.catatan}
+              rows={5}
               disabled={memuat}
             />
           </Field>
-          <Field label="Syarat dan ketentuan" hint="Kosong = bagian ini tidak tampil di invoice Paper.id.">
+          <Field
+            label="Syarat & Ketentuan"
+            hint='Satu butir per baris, dicetak bertitik. {jatuh_tempo} diganti jatuh tempo membership member, misalnya "1 Januari 2027". Kosong = tiga butir seperti contoh; "-" = bagian ini tidak tampil.'
+          >
             <Textarea
               value={nilai.syarat}
               onChange={(e) => ubah('syarat', e.target.value)}
-              placeholder="Pembayaran paling lambat pada tanggal jatuh tempo. …"
+              placeholder={TEKS_BAWAAN.syarat}
+              rows={5}
               disabled={memuat}
             />
           </Field>
