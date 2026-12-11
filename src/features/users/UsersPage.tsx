@@ -497,6 +497,7 @@ function FormUbahPeran({
   const [role, setRole] = useState<UserRole>('user')
   const [chapterId, setChapterId] = useState('')
   const [email, setEmail] = useState('')
+  const [nama, setNama] = useState('')
   const [menyimpan, setMenyimpan] = useState(false)
 
   // Diisi ulang dari akun yang dipilih setiap kali formulir dibuka.
@@ -505,6 +506,7 @@ function FormUbahPeran({
     setRole(user.role)
     setChapterId(user.chapterId ?? '')
     setEmail(user.email)
+    setNama(user.name)
   }, [user])
 
   const simpan = async (e: FormEvent) => {
@@ -513,11 +515,16 @@ function FormUbahPeran({
     setMenyimpan(true)
     try {
       const emailBaru = email.trim().toLowerCase() !== user.email.toLowerCase() ? email : undefined
-      await userService.changeRole(user.id, role, bolehBerchapter(role) ? chapterId || null : null, emailBaru)
+      const namaBaru = nama.trim() !== user.name ? nama : undefined
+      await userService.changeRole(user.id, role, bolehBerchapter(role) ? chapterId || null : null, {
+        email: emailBaru,
+        name: namaBaru,
+      })
+      const namaTampil = namaBaru?.trim() || user.name
       toast(
         emailBaru
-          ? `Akun ${user.name} diperbarui; masuk berikutnya memakai ${emailBaru.trim().toLowerCase()}.`
-          : `Peran ${user.email} diperbarui. Berlaku saat ia masuk lagi.`,
+          ? `Akun ${namaTampil} diperbarui; masuk berikutnya memakai ${emailBaru.trim().toLowerCase()}.`
+          : `Akun ${namaTampil} diperbarui. Peran baru berlaku saat ia masuk lagi.`,
       )
       onSaved()
     } catch (err) {
@@ -530,6 +537,9 @@ function FormUbahPeran({
   return (
     <Modal open={!!user} onClose={onClose} title={user ? `Ubah Peran: ${user.name}` : 'Ubah Peran'}>
       <form onSubmit={simpan} className="space-y-4">
+        <Field label="Nama">
+          <Input value={nama} onChange={(e) => setNama(e.target.value)} required />
+        </Field>
         <Field label="Email" hint="Email untuk masuk. Kata sandi tidak berubah.">
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </Field>

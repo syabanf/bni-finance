@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Button, Field, Input, Modal, Select, useToast } from '@/components/ui'
-import { memberService } from '@/services'
+import { chapterService, memberService } from '@/services'
+import { useAsync } from '@/hooks/useAsync'
 import type { UpdateMemberInput } from '@/services/types'
-import type { Member, MemberStatus } from '@/types'
+import type { MemberStatus, MemberWithChapter } from '@/types'
 import { PilihBidangUsaha } from './PilihBidangUsaha'
 
 const LABEL_STATUS: Record<MemberStatus, string> = {
@@ -14,7 +15,7 @@ const LABEL_STATUS: Record<MemberStatus, string> = {
 }
 
 /**
- * Ubah kontak dan status satu member.
+ * Ubah chapter, kontak, dan status satu member.
  *
  * Nama tidak ikut: impor laporan BNI Connect mencocokkan member lewat nama, jadi
  * nama yang diubah di sini membuat impor berikutnya menambah member baru.
@@ -31,9 +32,11 @@ export function UbahMemberModal({
   open: boolean
   onClose: () => void
   onDisimpan: () => void
-  member: Member
+  member: MemberWithChapter
 }) {
   const { toast } = useToast()
+  const { data: chapters } = useAsync(() => chapterService.list(), [])
+  const [chapterId, setChapterId] = useState(member.chapterId)
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [company, setCompany] = useState('')
@@ -45,6 +48,7 @@ export function UbahMemberModal({
 
   useEffect(() => {
     if (!open) return
+    setChapterId(member.chapterId)
     setEmail(member.email ?? '')
     setPhone(member.phone ?? '')
     setCompany(member.company ?? '')
@@ -56,6 +60,7 @@ export function UbahMemberModal({
 
   const simpan = async () => {
     const ubah: UpdateMemberInput = {}
+    if (chapterId !== member.chapterId) ubah.chapterId = chapterId
     if (email.trim() !== (member.email ?? '')) ubah.email = email.trim()
     if (phone.trim() !== (member.phone ?? '')) ubah.phone = phone.trim()
     if (company.trim() !== (member.company ?? '')) ubah.company = company.trim()
@@ -98,6 +103,20 @@ export function UbahMemberModal({
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <Field label="Chapter" hint="Invoice yang sudah terbit tetap tercatat di chapter lamanya.">
+            <Select value={chapterId} onChange={(e) => setChapterId(e.target.value)}>
+              {(chapters ?? []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.displayName}
+                </option>
+              ))}
+              {!chapters?.some((c) => c.id === member.chapterId) && (
+                <option value={member.chapterId}>{member.chapter?.displayName ?? member.chapterId}</option>
+              )}
+            </Select>
+          </Field>
+        </div>
         <Field label="Email">
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>

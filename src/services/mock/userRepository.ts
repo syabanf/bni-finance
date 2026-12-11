@@ -48,11 +48,12 @@ export const mockUserRepository: UserRepository = {
     return delay(user, 250)
   },
 
-  async changeRole(id, role, chapterId, email) {
+  async changeRole(id, role, chapterId, ubah) {
     periksaLingkup(role, chapterId)
     const user = store.find((u) => u.id === id)
     if (!user) throw new Error('Pengguna tidak ditemukan.')
-    const emailBaru = email?.trim().toLowerCase()
+    const emailBaru = ubah?.email?.trim().toLowerCase()
+    const namaBaru = ubah?.name?.trim()
     if (emailBaru && !emailBaru.includes('@')) throw new Error('format email tidak valid')
     if (emailBaru && store.some((u) => u.id !== id && u.email.toLowerCase() === emailBaru)) {
       throw new Error('email tersebut sudah dipakai akun lain')
@@ -67,6 +68,7 @@ export const mockUserRepository: UserRepository = {
     user.role = role
     user.chapterId = chapterId || null
     if (emailBaru) user.email = emailBaru
+    if (namaBaru) user.name = namaBaru
     user.updatedAt = nowISO()
     return delay({ ...user }, 250)
   },

@@ -614,7 +614,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Ubah peran dan lingkup pengguna",
+        "summary": "Ubah peran, lingkup, email, dan nama pengguna",
         "description": "**Admin saja.** Peran dan lingkup disimpan bersama. `chapterId` null\natau kosong berarti nasional; ST, MC, dan User boleh nasional atau satu\nchapter, admin selalu nasional (admin dengan `chapterId` ditolak 400).\nPerubahan lingkup berlaku pada login berikutnya, karena lingkup dibawa\ndi dalam token. Menurunkan admin **terakhir** ditolak dengan 409.\n",
         "parameters": [
           {
@@ -646,6 +646,11 @@
                     "type": "string",
                     "format": "email",
                     "description": "Opsional. Kosong atau tidak dikirim = email tidak berubah. Diubah dalam transaksi yang sama dengan peran."
+                  },
+                  "name": {
+                    "title": "Nama baru",
+                    "type": "string",
+                    "description": "Opsional. Kosong atau tidak dikirim = nama tidak berubah. Diubah dalam transaksi yang sama dengan peran."
                   }
                 }
               }
