@@ -309,7 +309,7 @@ export const ALUR: AlurPanduan[] = [
     langkah: [
       { teks: 'Buka Pengaturan, tab Pengingat & Denda.', buka: '/settings?tab=pengingat', tunjuk: 'settings-tabs' },
       { teks: 'Nyalakan Pengingat otomatis dan isi jadwalnya, misalnya 7,3,1 untuk tujuh, tiga, dan satu hari sebelum jatuh tempo.' },
-      { teks: 'Atur Denda keterlambatan. Aturannya dipakai tombol Tambah denda di Ubah Draft dan tidak menagih otomatis. Tekan Simpan.' },
+      { teks: 'Nyalakan Denda keterlambatan dan isi aturannya, lalu tekan Simpan. Server mencatat dendanya; member baru ditagih setelah admin menekan Tagih Denda di detail invoice.' },
     ],
   },
 
@@ -570,7 +570,7 @@ export const FAQ: { kelompok: string; butir: FaqPanduan[] }[] = [
       },
       {
         tanya: 'Bagaimana menambahkan denda keterlambatan?',
-        jawab: 'Buka invoice draft, tekan Ubah Draft, lalu Tambah denda. Denda dihitung sejak awal masa berlaku, Rp 100.000 per hari dan maksimal 14 hari kecuali diatur lain di Pengaturan, dan angkanya bisa diubah. Bila invoicenya sudah dikirim, hapus dulu dan buat lagi sebagai draft.',
+        jawab: 'Nyalakan dulu Denda keterlambatan di Pengaturan, tab Pengingat & Denda. Denda invoice yang telat lalu tampil di daftar dan detail invoice; tekan Tagih Denda untuk mengirim tagihan baru yang memuat dendanya. Untuk invoice draft, tekan Ubah Draft lalu Tambah denda.',
         peran: ['admin'],
       },
     ],

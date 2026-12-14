@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import type { BarisBiaya } from '@/types'
 import { Button, Input, MoneyInput, useToast } from '@/components/ui'
-import { hitungDenda, muatAturanDenda } from '@/lib/denda'
+import { ATURAN_SYARAT, hitungDenda, muatAturanDenda } from '@/lib/denda'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { jumlahBaris } from '@/lib/rincianBiaya'
 
@@ -23,7 +23,7 @@ export function ItemInvoiceEditor({ items, onChange, jatuhTempo }: Props) {
   const tambahDenda = async () => {
     setMemuat(true)
     try {
-      const { hari, nominal } = hitungDenda(await muatAturanDenda(), jumlahBaris(items), jatuhTempo)
+      const { hari, nominal } = hitungDenda((await muatAturanDenda()) ?? ATURAN_SYARAT, jumlahBaris(items), jatuhTempo)
       onChange([
         ...items,
         { kode: 'late_fee', nama: hari > 0 ? `Denda keterlambatan (${hari} hari)` : 'Denda keterlambatan', jumlah: nominal },

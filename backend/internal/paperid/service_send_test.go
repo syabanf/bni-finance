@@ -254,3 +254,9 @@ func (s *sendStub) SimpanAtasNama(context.Context, string, string) error { retur
 func (s *sendStub) TandaiVoid(context.Context, string, string, string) (*domain.Invoice, error) {
 	return nil, nil
 }
+
+func (s *sendStub) SimpanTagihanDenda(context.Context, string, string, CreateResult, []domain.BarisBiaya, time.Time, string, string) (*domain.Invoice, error) {
+	return nil, nil
+}
+
+func (s *sendStub) CatatRiwayat(context.Context, string, string, string) error { return nil }

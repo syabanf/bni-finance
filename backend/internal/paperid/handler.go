@@ -1,10 +1,12 @@
 package paperid
 
 import (
+	"context"
 	"io"
 	"net/http"
 
 	"github.com/syabanf/bni-finance/backend/internal/auth"
+	"github.com/syabanf/bni-finance/backend/internal/domain"
 	"github.com/syabanf/bni-finance/backend/internal/httpx"
 )
 
@@ -25,6 +27,7 @@ func (h *Handler) RegisterProtected(mux *http.ServeMux) {
 	// di Paper.id. Hanya admin.
 	mux.HandleFunc("POST /api/v1/invoices/void", auth.RequireAdmin(h.voidBulk))
 	mux.HandleFunc("POST /api/v1/invoices/{id}/remind", auth.RequireAdmin(h.remind))
+	mux.HandleFunc("POST /api/v1/invoices/{id}/late-fee", auth.RequireAdmin(h.kirimDenda))
 	mux.HandleFunc("GET /api/v1/paperid/status", auth.RequireAdmin(h.status))
 	mux.HandleFunc("POST /api/v1/paperid/test-invoice", auth.RequireAdmin(h.testInvoice))
 	mux.HandleFunc("POST /api/v1/paperid/test-callback", auth.RequireAdmin(h.testCallback))
@@ -137,6 +140,15 @@ func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
 // remind mengirim ULANG invoice yang sudah diterbitkan. Bentuk permintaannya
 // sengaja sama dengan send, sehingga pemanggil tidak perlu belajar dua bentuk.
 func (h *Handler) remind(w http.ResponseWriter, r *http.Request) {
+	h.kirimUlang(w, r, h.svc.Remind)
+}
+
+func (h *Handler) kirimDenda(w http.ResponseWriter, r *http.Request) {
+	h.kirimUlang(w, r, h.svc.KirimDenda)
+}
+
+func (h *Handler) kirimUlang(w http.ResponseWriter, r *http.Request,
+	kirim func(context.Context, string, SendOptions) (*domain.Invoice, error)) {
 	var opts SendOptions
 	if r.ContentLength != 0 {
 		if err := httpx.Decode(r, &opts); err != nil {
@@ -144,7 +156,7 @@ func (h *Handler) remind(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	inv, err := h.svc.Remind(r.Context(), r.PathValue("id"), opts)
+	inv, err := kirim(r.Context(), r.PathValue("id"), opts)
 	if err != nil {
 		httpx.Fail(w, err)
 		return

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BellRing, Save } from 'lucide-react'
 import { Button, Card, CardBody, CardHeader, Field, Input, MoneyInput, Select, useToast } from '@/components/ui'
+import { ATURAN_SYARAT } from '@/lib/denda'
 import { getAppSetting, setAppSetting } from '@/services/appSettings'
 
 /**
@@ -81,6 +82,16 @@ export function ReminderCard() {
   const workerNyala = nilai.reminder_worker_enabled === 'true'
   const dendaNyala = nilai.denda_aktif === 'true'
 
+  /** Menyalakan denda yang belum pernah diatur mengisi aturan di syarat invoice. */
+  const nyalakanDenda = (v: boolean) =>
+    setNilai((s) => ({
+      ...s,
+      denda_aktif: String(v),
+      ...(v && !Number(s.denda_per_hari) && !Number(s.denda_persen)
+        ? { denda_per_hari: String(ATURAN_SYARAT.perSatuan), denda_maks_hari: String(ATURAN_SYARAT.maksHari) }
+        : {}),
+    }))
+
   /** Contoh perhitungan, memakai aturan yang sama dengan server. */
   const contohDenda = () => {
     const hariPerSatuan = nilai.denda_satuan === 'minggu' ? 7 : nilai.denda_satuan === 'bulan' ? 30 : 1
@@ -143,8 +154,8 @@ export function ReminderCard() {
           <Sakelar
             label="Denda keterlambatan"
             nyala={dendaNyala}
-            onChange={(v) => ubah('denda_aktif', String(v))}
-            deskripsi="Aturan untuk tombol Tambah denda di Ubah Draft. Bila mati, tombol itu memakai aturan di syarat invoice: Rp 100.000 per hari, maksimal 14 hari."
+            onChange={nyalakanDenda}
+            deskripsi="Server mencatat denda tiap invoice yang telat. Renewal dihitung sejak jatuh tempo membership, pendaftaran sejak jatuh tempo invoice."
           />
 
           {dendaNyala && (
@@ -218,9 +229,9 @@ export function ReminderCard() {
           )}
 
           <p className="mt-3 text-xs leading-relaxed text-ink-500">
-            Denda tidak ditagihkan otomatis. Admin menambahkannya sebagai item di invoice draft, dan
-            angkanya bisa diubah sebelum disimpan. Invoice yang sudah terkirim ke Paper.id tidak
-            ikut berubah.
+            Member tidak ditagih otomatis. Denda tampil di daftar dan detail invoice, lalu admin
+            menekan Tagih Denda untuk mengirim tagihan barunya lewat Paper.id. Perubahan di sini
+            berlaku dalam 15 menit.
           </p>
         </div>
       </CardBody>

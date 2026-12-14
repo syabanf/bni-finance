@@ -49,6 +49,7 @@ import { bolehDihapus } from '@/lib/status'
 import { hapusInvoice } from '@/features/invoices/lib/hapusInvoice'
 import { MANUAL_METHODS, paymentMethodLabel } from '@/lib/paymentMethod'
 import { addYear, todayISO } from '@/lib/date'
+import { dendaBelumDitagih } from '@/lib/denda'
 import { cn } from '@/lib/cn'
 import { ItemInvoiceEditor } from './components/ItemInvoiceEditor'
 import { InvoicePreview } from './components/InvoicePreview'
@@ -84,7 +85,7 @@ const AUDIT_LABEL: Record<AuditAction, string> = {
   renewal_submitted: 'Renewal diajukan ke BNI Global',
 }
 
-type DialogKind = 'send' | 'preview' | 'paid' | 'manual' | 'cancel' | 'terminate' | 'edit' | 'delete' | 'hapus' | null
+type DialogKind = 'send' | 'preview' | 'paid' | 'manual' | 'cancel' | 'terminate' | 'edit' | 'delete' | 'hapus' | 'denda' | null
 
 
 export function InvoiceDetailPage() {
@@ -231,6 +232,7 @@ export function InvoiceDetailPage() {
 
   const { status } = invoice
   const isPayable = status === 'sent' || status === 'overdue'
+  const dendaBaru = dendaBelumDitagih(invoice)
   // Aksi yang mengubah data juga butuh izin peran, bukan cuma status yang cocok.
   const canSend = canManage && status === 'draft'
   const canPay = canManage && isPayable
@@ -400,10 +402,32 @@ export function InvoiceDetailPage() {
                     ))}
                   </dl>
                 )}
+                {dendaBaru > 0 && (
+                  <div
+                    data-testid="denda-invoice"
+                    className="mt-4 flex max-w-md flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900"
+                  >
+                    <span>
+                      Denda {invoice.lateFee?.hariTelat} hari{' '}
+                      <strong className="whitespace-nowrap">{formatCurrency(invoice.lateFee?.nominal ?? 0)}</strong>
+                      <span className="block text-xs text-amber-800">
+                        {dendaBaru === invoice.lateFee?.nominal
+                          ? 'Belum ditagihkan ke member.'
+                          : `${formatCurrency(dendaBaru)} di antaranya belum ditagihkan.`}
+                      </span>
+                    </span>
+                    {canManage && (
+                      <Button onClick={() => setDialog('denda')}>
+                        <Send className="h-4 w-4" />
+                        Tagih Denda
+                      </Button>
+                    )}
+                  </div>
+                )}
                 {canManage && isPayable && (
                   <p className="mt-3 max-w-md text-xs leading-relaxed text-ink-500">
-                    Item invoice yang sudah dikirim tidak bisa diubah. Untuk menambah denda atau item lain: Hapus
-                    Invoice, buat lagi dengan Simpan sebagai Draft, lalu tekan Ubah Draft sebelum menerbitkannya.
+                    Item invoice yang sudah dikirim tidak bisa diubah. Untuk mengubahnya: Hapus Invoice, buat lagi
+                    dengan Simpan sebagai Draft, lalu tekan Ubah Draft sebelum menerbitkannya.
                   </p>
                 )}
               </div>
@@ -728,6 +752,32 @@ export function InvoiceDetailPage() {
           namaPribadi={invoice.member?.name}
           namaPerusahaan={invoice.member?.company ?? ''}
         />
+      </Modal>
+
+      <Modal
+        open={dialog === 'denda'}
+        onClose={() => setDialog(null)}
+        title="Kirim tagihan beserta denda?"
+        description={`Paper.id mengirim tagihan baru senilai ${formatCurrency(invoice.amount + dendaBaru)} ke member, dan tagihan lama senilai ${formatCurrency(invoice.amount)} dihapus.`}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDialog(null)} disabled={busy}>Batal</Button>
+            <Button
+              loading={busy}
+              onClick={() => runAction(() => invoiceService.sendLateFee(invoice.id), 'Tagihan beserta denda dikirim.')}
+            >
+              <Send className="h-4 w-4" />
+              Kirim Tagihan
+            </Button>
+          </>
+        }
+      >
+        {!!invoice.paperIdReminderCount && (
+          <p className="rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
+            Invoice ini sudah dikirim ulang {invoice.paperIdReminderCount} kali. Hanya dokumen terakhir yang dihapus
+            otomatis; hapus dokumen sebelumnya di dashboard Paper.id supaya member tidak membayar nominal lama.
+          </p>
+        )}
       </Modal>
 
       <Modal

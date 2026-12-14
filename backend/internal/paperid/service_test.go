@@ -463,3 +463,9 @@ func (s *stubStore) TandaiVoid(_ context.Context, id, _, _ string) (*domain.Invo
 	return &domain.Invoice{ID: id, Status: domain.StatusCancelled}, nil
 }
 func (g *stubGateway) DeleteInvoice(context.Context, string) error { return nil }
+
+func (s *stubStore) SimpanTagihanDenda(context.Context, string, string, CreateResult, []domain.BarisBiaya, time.Time, string, string) (*domain.Invoice, error) {
+	return nil, nil
+}
+
+func (s *stubStore) CatatRiwayat(context.Context, string, string, string) error { return nil }

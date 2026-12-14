@@ -3442,6 +3442,27 @@
       "admin": true
     },
     {
+      "id": "post:/api/v1/invoices/{id}/late-fee",
+      "method": "POST",
+      "path": "/api/v1/invoices/{id}/late-fee",
+      "tag": "Paper.id",
+      "summary": "Kirim tagihan beserta denda keterlambatan",
+      "description": "**Admin saja.** Menagih denda di `lateFee`, yang dicatat worker tiap 15\nmenit. Paper.id menerbitkan dokumen baru bernomor turunan (`-R1`) dengan\nitem denda, dan dokumen lamanya dihapus. `amount`, `rincian`, dan tautan\nbayar invoice ikut berganti; statusnya tetap.\n\nBila dokumen lama gagal dihapus, tagihan baru tetap berlaku dan riwayat\nmenyuruh menghapusnya manual. Dokumen pengingat yang lebih lama tidak\nikut dihapus karena id-nya tidak disimpan.\n",
+      "params": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "type": "string",
+          "description": "UUID invoice. Format yang salah dijawab 404, bukan 500."
+        }
+      ],
+      "bodyRequired": false,
+      "multipart": false,
+      "auth": true,
+      "admin": true
+    },
+    {
       "id": "post:/api/v1/invoices/{id}/remind",
       "method": "POST",
       "path": "/api/v1/invoices/{id}/remind",

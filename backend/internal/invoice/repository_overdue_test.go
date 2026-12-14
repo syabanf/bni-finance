@@ -105,3 +105,61 @@ func TestTandaiOverdueTidakMenyentuhStatusLain(t *testing.T) {
 		}
 	}
 }
+
+// Worker mencatat denda renewal sejak jatuh tempo membership tanpa mengubah
+// nominal, dan mengosongkannya bila denda dimatikan.
+func TestCatatDenda(t *testing.T) {
+	pool := livePool(t)
+	testdb.Serialize(t, pool)
+	repo := NewRepository(pool)
+	ctx := scope.WithoutLimit(context.Background())
+	atur := func(aktif string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, `INSERT INTO app_settings (key, value) VALUES
+			('denda_aktif', $1), ('denda_per_hari', '100000'), ('denda_maks_hari', '14')
+			ON CONFLICT (key) DO UPDATE SET value = excluded.value`, aktif); err != nil {
+			t.Fatalf("atur denda: %v", err)
+		}
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), `UPDATE app_settings SET value = CASE key
+			WHEN 'denda_aktif' THEN 'false' WHEN 'denda_per_hari' THEN '0' ELSE '90' END
+			WHERE key IN ('denda_aktif', 'denda_per_hari', 'denda_maks_hari')`)
+	})
+
+	chA, _, memA, _ := duaChapter(t, repo)
+	inv, err := repo.Create(ctx, contohInput(memA, chA, 1_000_000), "", "IDR")
+	if err != nil {
+		t.Fatalf("buat invoice: %v", err)
+	}
+	// Jatuh tempo invoicenya belum lewat; jatuh tempo membershipnya lewat 3 hari.
+	if _, err := pool.Exec(ctx, `UPDATE invoices SET status = 'sent', type = 'renewal',
+		period_start = current_date - 3, due_date = current_date + 1 WHERE id = $1`, inv.ID); err != nil {
+		t.Fatalf("atur invoice: %v", err)
+	}
+	catat := func() *domain.Invoice {
+		t.Helper()
+		if _, err := repo.CatatDenda(ctx); err != nil {
+			t.Fatalf("CatatDenda: %v", err)
+		}
+		got, err := repo.GetByID(ctx, inv.ID)
+		if err != nil {
+			t.Fatalf("GetByID: %v", err)
+		}
+		return got
+	}
+
+	atur("true")
+	got := catat()
+	if got.LateFee == nil || *got.LateFee != (domain.LateFee{HariTelat: 3, Nominal: 300_000}) || got.Amount != 1_000_000 {
+		t.Fatalf("denda %+v, nominal %d", got.LateFee, got.Amount)
+	}
+	if n, err := repo.CatatDenda(ctx); err != nil || n != 0 {
+		t.Errorf("putaran kedua menulis %d baris (galat %v), ingin 0", n, err)
+	}
+
+	atur("false")
+	if got := catat(); got.LateFee != nil {
+		t.Errorf("denda dimatikan, catatan masih %+v", got.LateFee)
+	}
+}

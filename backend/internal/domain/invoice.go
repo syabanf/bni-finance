@@ -135,12 +135,8 @@ type Invoice struct {
 	// perusahaan member ("company"). Bawaannya pribadi.
 	BilledTo string `json:"billedTo"`
 
-	// LateFee DIHITUNG saat dibaca, tidak pernah tersimpan. Nil bila fiturnya
-	// dimatikan atau tagihannya belum telat — lihat latefee.go.
-	//
-	// omitempty pada pointer: klien lama yang tidak mengenal field ini tidak
-	// melihat perubahan apa pun, dan klien baru bisa membedakan "belum telat"
-	// dari "fitur mati" lewat pengaturannya, bukan lewat nilai nol yang ambigu.
+	// LateFee dicatat worker invoice; belum tentu sudah ditagihkan. Nil bila
+	// fiturnya mati atau tagihannya belum telat. Lihat latefee.go.
 	LateFee *LateFee `json:"lateFee,omitempty"`
 }
 

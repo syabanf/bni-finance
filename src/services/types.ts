@@ -329,6 +329,11 @@ export interface InvoiceRepository {
   /** Re-send an already-sent/overdue invoice to Paper.id (refreshes payment link). */
   resend(id: string): Promise<Invoice>
   cancel(id: string, reason: string): Promise<Invoice>
+  /**
+   * Terbitkan tagihan baru yang memuat denda tercatat, menggantikan dokumen
+   * Paper.id yang lama.
+   */
+  sendLateFee(id: string): Promise<Invoice>
   /** Ubah item, masa berlaku, atau catatan invoice draft. */
   updateDraft(id: string, input: UpdateDraftInput): Promise<Invoice>
   /** Hapus invoice draft. Invoice yang sudah dikirim dibatalkan, bukan dihapus. */

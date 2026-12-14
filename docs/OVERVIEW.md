@@ -471,6 +471,10 @@ Fee, Membership Fee, VAT, dan Online Training.
   komponen.
 - Selama invoice masih draft, admin bisa mengganti item lewat Ubah Draft (`rincian` pada
   `PATCH /api/v1/invoices/{id}`). Nominal invoice menjadi jumlah itemnya.
+- Bila `denda_aktif` menyala, worker invoice mencatat denda tiap 15 menit di
+  `invoices.late_fee` tanpa mengubah nominal. Admin menagihnya lewat
+  `POST /api/v1/invoices/{id}/late-fee`, yang menerbitkan dokumen Paper.id baru dan
+  menghapus yang lama.
 
 Hitungannya ada di `backend/internal/domain/rincian.go`, dengan cermin di
 `src/lib/rincianBiaya.ts` untuk pratinjau di halaman Pengaturan dan mode Data Contoh.
