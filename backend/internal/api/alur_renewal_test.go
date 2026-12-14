@@ -933,3 +933,58 @@ func TestHapusAkunMCYangPernahMenjawab(t *testing.T) {
 	}
 	s.req(t, http.MethodPost, "/api/v1/auth/login", `{"email":"mc.hapus@uji.test","password":"rahasia-uji-123"}`, http.StatusUnauthorized)
 }
+
+// Akun ST dan MC yang dipetakan ke satu chapter hanya melihat chapter itu
+// sesudah login, dan akun tanpa chapter (nasional) melihat semuanya (masukan
+// klien 14 Desember 2026). Lewat login sungguhan, supaya lingkup yang dibawa
+// token ikut teruji.
+func TestLoginTerfilterMenurutChapterAkun(t *testing.T) {
+	s := newLiveServer(t)
+	invoice := map[string]string{}
+	for _, ch := range []string{"ch-peta-a", "ch-peta-b"} {
+		s.req(t, http.MethodPost, "/api/v1/chapters", `{"id":"`+ch+`","name":"`+ch+`"}`, http.StatusCreated)
+		var m domain.Member
+		mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members",
+			`{"chapterId":"`+ch+`","name":"Petaan `+ch+`","status":"pending"}`, http.StatusCreated), &m)
+		var inv domain.Invoice
+		mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices",
+			`{"memberId":"`+m.ID+`","chapterId":"`+ch+`","type":"registration","amount":1000,`+
+				`"dueDate":"`+inDays(30)+`","periodStart":"`+inDays(0)+`","periodEnd":"`+inDays(365)+`"}`,
+			http.StatusCreated), &inv)
+		invoice[ch] = inv.ID
+	}
+
+	for _, k := range []struct {
+		nama, peran, chapter string
+		lihatB               bool
+	}{
+		{"st", "st", `"ch-peta-a"`, false},
+		{"mc", "mc", `"ch-peta-a"`, false},
+		{"st-nasional", "st", "null", true},
+		{"mc-nasional", "mc", "null", true},
+		{"user-nasional", "user", "null", true},
+	} {
+		t.Run(k.nama, func(t *testing.T) {
+			akun := `"email":"` + k.nama + `.peta@uji.test","password":"rahasia-uji-123"`
+			s.req(t, http.MethodPost, "/api/v1/users",
+				`{`+akun+`,"name":"`+k.nama+`","role":"`+k.peran+`","chapterId":`+k.chapter+`}`, http.StatusCreated)
+			var masuk struct{ Token string }
+			mustJSON(t, s.reqAs(t, "", http.MethodPost, "/api/v1/auth/login", `{`+akun+`}`, http.StatusOK), &masuk)
+
+			mau := 1
+			statusB := http.StatusNotFound
+			if k.lihatB {
+				mau, statusB = 2, http.StatusOK
+			}
+			var out struct{ Meta struct{ Total int } }
+			mustJSON(t, s.reqAs(t, masuk.Token, http.MethodGet, "/api/v1/members?q=Petaan", "", http.StatusOK), &out)
+			if out.Meta.Total != mau {
+				t.Errorf("melihat %d member, mau %d", out.Meta.Total, mau)
+			}
+			s.reqAs(t, masuk.Token, http.MethodGet, "/api/v1/invoices/"+invoice["ch-peta-a"]+"/audit", "", http.StatusOK)
+			for _, jalur := range []string{"", "/audit"} {
+				s.reqAs(t, masuk.Token, http.MethodGet, "/api/v1/invoices/"+invoice["ch-peta-b"]+jalur, "", statusB)
+			}
+		})
+	}
+}
