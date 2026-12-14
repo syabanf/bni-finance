@@ -1,6 +1,6 @@
 import type { CreateInvoiceInput, InvoiceRepository } from '@/services/types'
 import { alasanBelumKonfirmasi, bolehDihapus, bolehDitagih } from '@/lib/status'
-import { rincianInvoice } from '@/lib/rincianBiaya'
+import { jumlahBaris, rincianInvoice } from '@/lib/rincianBiaya'
 import { konfirmasiTerakhir } from './renewalRepository'
 import type {
   AuditLogEntry,
@@ -360,11 +360,20 @@ export const mockInvoiceRepository: InvoiceRepository = {
     const invoice = store.invoices.find((i) => i.id === id)
     if (!invoice) throw new Error('Invoice tidak ditemukan.')
     if (invoice.status !== 'draft') throw new Error('Hanya invoice draft yang bisa diubah di sini.')
-    const berubah = (Object.keys(input) as (keyof typeof input)[]).some((k) => input[k] !== invoice[k])
+    const itemBerubah = !!input.rincian && JSON.stringify(input.rincian) !== JSON.stringify(invoice.rincian)
+    const { rincian, ...lain } = input
+    const berubah = itemBerubah || (Object.keys(lain) as (keyof typeof lain)[]).some((k) => lain[k] !== invoice[k])
     // Sama seperti server: patch yang tidak mengubah apa pun tidak menulis riwayat.
     if (!berubah) return delay(invoice, 200)
-    Object.assign(invoice, input, { updatedAt: nowISO() })
-    pushAudit({ invoiceId: id, action: 'updated', actorName: 'Admin' })
+    const totalLama = invoice.amount
+    Object.assign(invoice, lain, { updatedAt: nowISO() })
+    if (rincian) Object.assign(invoice, { rincian, amount: jumlahBaris(rincian) })
+    pushAudit({
+      invoiceId: id,
+      action: 'updated',
+      actorName: 'Admin',
+      notes: itemBerubah ? `Item diubah, total Rp ${totalLama} menjadi Rp ${invoice.amount}` : undefined,
+    })
     return delay(invoice, 250)
   },
 

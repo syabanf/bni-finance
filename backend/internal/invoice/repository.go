@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -510,6 +511,14 @@ func (r *Repository) Update(ctx context.Context, id string, in domain.UpdateInvo
 		sets = append(sets, fmt.Sprintf("%s = $%d", col, len(args)))
 	}
 
+	if in.Rincian != nil {
+		rincian, err := json.Marshal(in.Rincian)
+		if err != nil {
+			return nil, fmt.Errorf("susun item invoice: %w", err)
+		}
+		set("rincian", rincian)
+		set("amount", domain.JumlahBaris(in.Rincian))
+	}
 	if in.Amount != nil {
 		// Nominal baru, rincian baru: baris lama tidak lagi berjumlah sama.
 		rincian, err := rincianUntuk(ctx, tx, lama.Type, *in.Amount)
@@ -574,6 +583,10 @@ func (r *Repository) Update(ctx context.Context, id string, in domain.UpdateInvo
 		ActorID:   in.ActorID,
 		ActorName: in.ActorName,
 		Notes:     in.CancelReason,
+	}
+	if in.Rincian != nil && !slices.Equal(in.Rincian, lama.Rincian) {
+		catatan := fmt.Sprintf("Item diubah, total Rp %d menjadi Rp %d", lama.Amount, inv.Amount)
+		entry.Notes = &catatan
 	}
 	if in.Status != nil && *in.Status != oldStatus {
 		entry.Action = domain.ActionForStatus(*in.Status)
@@ -728,6 +741,7 @@ func berubah(lama *domain.Invoice, in domain.UpdateInvoiceInput) bool {
 		return baru != nil && baru.String() != sekarang.String()
 	}
 	return (in.Amount != nil && *in.Amount != lama.Amount) ||
+		(in.Rincian != nil && !slices.Equal(in.Rincian, lama.Rincian)) ||
 		tanggal(in.DueDate, lama.DueDate) || tanggal(in.PeriodStart, lama.PeriodStart) || tanggal(in.PeriodEnd, lama.PeriodEnd) ||
 		(in.Status != nil && *in.Status != lama.Status) ||
 		beda(in.Notes, lama.Notes) || beda(in.CancelReason, lama.CancelReason) || beda(in.CancelledBy, lama.CancelledBy) ||

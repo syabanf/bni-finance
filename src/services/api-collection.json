@@ -874,6 +874,14 @@
           "complex": false
         },
         {
+          "name": "rincian",
+          "label": "Item Invoice",
+          "type": "array",
+          "required": false,
+          "description": "Mengganti seluruh item, hanya untuk invoice draft (selain itu 409). amount dihitung dari jumlahnya, jadi mengirim keduanya ditolak 400. Tiap jumlah harus positif. VAT tidak dihitung ulang.",
+          "complex": true
+        },
+        {
           "name": "dueDate",
           "label": "Jatuh Tempo",
           "type": "string",

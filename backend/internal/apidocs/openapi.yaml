@@ -3929,8 +3929,9 @@ components:
           title: Rincian Harga
           description: >
             Komponen harga yang berlaku saat invoice dibuat. Jumlahnya selalu
-            sama dengan `amount`. Tidak ada bila invoice satu baris: dibuat
-            sebelum rincian aktif, atau nominalnya diketik sendiri.
+            sama dengan `amount`. Pada invoice draft, admin bisa menggantinya
+            lewat PATCH. Tidak ada bila invoice satu baris: dibuat sebelum
+            rincian aktif, atau nominalnya diketik sendiri.
           type: array
           items: { $ref: "#/components/schemas/BarisBiaya" }
         paymentProvider: { type: string, example: paper_id }
@@ -3974,6 +3975,16 @@ components:
       description: Hanya field yang dikirim yang ditulis.
       properties:
         amount: { title: Nominal (Rp), type: integer, minimum: 1 }
+        rincian:
+          title: Item Invoice
+          description: >
+            Mengganti seluruh item, hanya untuk invoice `draft` (selain itu 409).
+            `amount` dihitung dari jumlahnya, jadi mengirim keduanya ditolak 400.
+            Tiap `jumlah` harus positif. VAT tidak dihitung ulang.
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: "#/components/schemas/BarisBiaya" }
         dueDate: { title: Jatuh Tempo, type: string, format: date }
         periodStart: { title: Periode Mulai, type: string, format: date }
         periodEnd: { title: Periode Selesai, type: string, format: date }
@@ -4281,7 +4292,7 @@ components:
     BarisBiaya:
       type: object
       properties:
-        kode: { title: Kode Komponen, type: string, enum: [registration, membership, vat, training] }
+        kode: { title: Kode Komponen, type: string, enum: [registration, membership, vat, training, late_fee, other] }
         nama: { title: Nama Baris, type: string, example: Membership Fee }
         jumlah: { title: Jumlah (Rupiah), type: integer, example: 10381280 }
     FeeSettings:

@@ -6621,7 +6621,7 @@
           },
           "rincian": {
             "title": "Rincian Harga",
-            "description": "Komponen harga yang berlaku saat invoice dibuat. Jumlahnya selalu sama dengan `amount`. Tidak ada bila invoice satu baris: dibuat sebelum rincian aktif, atau nominalnya diketik sendiri.\n",
+            "description": "Komponen harga yang berlaku saat invoice dibuat. Jumlahnya selalu sama dengan `amount`. Pada invoice draft, admin bisa menggantinya lewat PATCH. Tidak ada bila invoice satu baris: dibuat sebelum rincian aktif, atau nominalnya diketik sendiri.\n",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BarisBiaya"
@@ -6742,6 +6742,16 @@
             "title": "Nominal (Rp)",
             "type": "integer",
             "minimum": 1
+          },
+          "rincian": {
+            "title": "Item Invoice",
+            "description": "Mengganti seluruh item, hanya untuk invoice `draft` (selain itu 409). `amount` dihitung dari jumlahnya, jadi mengirim keduanya ditolak 400. Tiap `jumlah` harus positif. VAT tidak dihitung ulang.\n",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/BarisBiaya"
+            }
           },
           "dueDate": {
             "title": "Jatuh Tempo",
@@ -7555,7 +7565,9 @@
               "registration",
               "membership",
               "vat",
-              "training"
+              "training",
+              "late_fee",
+              "other"
             ]
           },
           "nama": {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 )
 
 // Kode komponen biaya. Kodenya stabil; nama yang tercetak di invoice boleh
@@ -13,6 +14,9 @@ const (
 	BiayaKeanggotaan = "membership"
 	BiayaPPN         = "vat"
 	BiayaTraining    = "training"
+	// Baris yang ditulis admin sendiri lewat Ubah Draft.
+	BiayaDenda = "late_fee"
+	BiayaLain  = "other"
 )
 
 // BarisBiaya adalah satu komponen harga dalam Rupiah, seperti yang tercetak
@@ -103,6 +107,42 @@ func (r RincianBiaya) Baris(t InvoiceType, kurs int64) []BarisBiaya {
 		tambah(BiayaTraining, "Online Training Investment Bundling", r.Training)
 	}
 	return out
+}
+
+const (
+	maksBaris     = 20
+	maksNamaBaris = 150
+)
+
+// ValidasiBaris memeriksa item invoice yang ditulis admin. Tiap nominal harus
+// positif: Paper.id menagih per baris, jadi potongan ditulis dengan mengurangi
+// baris yang bersangkutan.
+func ValidasiBaris(baris []BarisBiaya) error {
+	if len(baris) == 0 {
+		return fmt.Errorf("invoice harus punya minimal satu item")
+	}
+	if len(baris) > maksBaris {
+		return fmt.Errorf("item terlalu banyak (maksimal %d)", maksBaris)
+	}
+	for i, b := range baris {
+		switch b.Kode {
+		case BiayaPendaftaran, BiayaKeanggotaan, BiayaPPN, BiayaTraining, BiayaDenda, BiayaLain:
+		default:
+			return fmt.Errorf("kode item %d tidak dikenal: %q", i+1, b.Kode)
+		}
+		switch {
+		case strings.TrimSpace(b.Nama) == "":
+			return fmt.Errorf("nama item %d wajib diisi", i+1)
+		case len([]rune(b.Nama)) > maksNamaBaris:
+			return fmt.Errorf("nama item %d terlalu panjang (maksimal %d karakter)", i+1, maksNamaBaris)
+		case b.Jumlah <= 0 || b.Jumlah > MaxInvoiceAmount:
+			return fmt.Errorf("nominal item %d harus di antara 1 dan %d", i+1, MaxInvoiceAmount)
+		}
+	}
+	if total := JumlahBaris(baris); total > MaxInvoiceAmount {
+		return fmt.Errorf("total item %d melampaui batas wajar (%d)", total, MaxInvoiceAmount)
+	}
+	return nil
 }
 
 // JumlahBaris menjumlahkan baris-baris biaya.

@@ -469,6 +469,8 @@ Fee, Membership Fee, VAT, dan Online Training.
 - Tiap invoice menyimpan rinciannya di kolom `invoices.rincian` saat dibuat, dan hanya bila
   nominalnya sama dengan harga berlaku. Invoice itu dikirim ke Paper.id satu baris per
   komponen.
+- Selama invoice masih draft, admin bisa mengganti item lewat Ubah Draft (`rincian` pada
+  `PATCH /api/v1/invoices/{id}`). Nominal invoice menjadi jumlah itemnya.
 
 Hitungannya ada di `backend/internal/domain/rincian.go`, dengan cermin di
 `src/lib/rincianBiaya.ts` untuk pratinjau di halaman Pengaturan dan mode Data Contoh.

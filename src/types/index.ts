@@ -68,7 +68,7 @@ export interface MemberWithChapter extends Member {
 
 /** Satu komponen harga dalam Rupiah, satu baris di invoice. */
 export interface BarisBiaya {
-  /** `registration`, `membership`, `vat`, atau `training`. */
+  /** `registration`, `membership`, `vat`, `training`, `late_fee`, atau `other`. */
   kode: string
   nama: string
   jumlah: number

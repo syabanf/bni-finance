@@ -21,7 +21,7 @@ import { BellRing,
   UserMinus,
   Globe2,
 } from 'lucide-react'
-import type { AuditAction, AuditLogEntry, InvoiceWithRelations, PaymentWithInvoice } from '@/types'
+import type { AuditAction, AuditLogEntry, BarisBiaya, InvoiceWithRelations, PaymentWithInvoice } from '@/types'
 import {
   Avatar,
   Badge,
@@ -50,11 +50,13 @@ import { hapusInvoice } from '@/features/invoices/lib/hapusInvoice'
 import { MANUAL_METHODS, paymentMethodLabel } from '@/lib/paymentMethod'
 import { addYear, todayISO } from '@/lib/date'
 import { cn } from '@/lib/cn'
+import { ItemInvoiceEditor } from './components/ItemInvoiceEditor'
 import { InvoicePreview } from './components/InvoicePreview'
 import { PilihAtasNama } from './components/PilihAtasNama'
 import { useAtasNamaBawaan } from './components/useAtasNamaBawaan'
 import { BuktiBayarCard } from '@/features/payments/components/BuktiBayarCard'
 import { downloadInvoice } from './lib/invoiceDocument'
+import { useTeksInvoice } from './lib/teksInvoice'
 
 const AUDIT_META: Record<AuditAction, { icon: typeof FilePlus2; tone: string }> = {
   created: { icon: FilePlus2, tone: 'bg-ink-100 text-ink-500' },
@@ -118,9 +120,10 @@ export function InvoiceDetailPage() {
   const [mpNote, setMpNote] = useState('')
   const [mpFile, setMpFile] = useState<File | null>(null)
   // Formulir ubah draft.
-  const [edAmount, setEdAmount] = useState(0)
+  const [edItems, setEdItems] = useState<BarisBiaya[]>([])
   const [edStart, setEdStart] = useState('')
   const [edNotes, setEdNotes] = useState('')
+  const teks = useTeksInvoice()
 
   if (loading) return <LoadingState label="Memuat invoice…" />
   if (!invoice)
@@ -256,8 +259,17 @@ export function InvoiceDetailPage() {
     }
   }
 
+  // Invoice tanpa rincian dikirim ke Paper.id sebagai satu baris bernama produk.
+  const itemAwal: BarisBiaya[] = invoice.rincian?.length
+    ? invoice.rincian
+    : [
+        invoice.type === 'registration'
+          ? { kode: 'registration', nama: teks.produkPendaftaran, jumlah: invoice.amount }
+          : { kode: 'membership', nama: teks.produkRenewal, jumlah: invoice.amount },
+      ]
+
   const openEdit = () => {
-    setEdAmount(invoice.amount)
+    setEdItems(itemAwal)
     setEdStart(invoice.periodStart.slice(0, 10))
     setEdNotes(invoice.notes ?? '')
     setDialog('edit')
@@ -380,13 +392,19 @@ export function InvoiceDetailPage() {
                     baris yang tercetak di invoice Paper.id. */}
                 {invoice.rincian && invoice.rincian.length > 0 && (
                   <dl data-testid="rincian-invoice" className="mt-3 space-y-0.5 text-sm">
-                    {invoice.rincian.map((b) => (
-                      <div key={b.kode} className="flex justify-between gap-8">
+                    {invoice.rincian.map((b, i) => (
+                      <div key={i} className="flex justify-between gap-8">
                         <dt className="text-ink-500">{b.nama}</dt>
                         <dd className="whitespace-nowrap text-ink-800">{formatCurrency(b.jumlah)}</dd>
                       </div>
                     ))}
                   </dl>
+                )}
+                {canManage && isPayable && (
+                  <p className="mt-3 max-w-md text-xs leading-relaxed text-ink-500">
+                    Item invoice yang sudah dikirim tidak bisa diubah. Untuk menambah denda atau item lain: Hapus
+                    Invoice, buat lagi dengan Simpan sebagai Draft, lalu tekan Ubah Draft sebelum menerbitkannya.
+                  </p>
                 )}
               </div>
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-500">
@@ -794,6 +812,7 @@ export function InvoiceDetailPage() {
       <Modal
         open={dialog === 'edit'}
         onClose={() => setDialog(null)}
+        size="lg"
         title={`Ubah draft ${invoice.number}`}
         description="Masa berlaku dihitung satu tahun dari tanggal mulai."
         footer={
@@ -801,12 +820,15 @@ export function InvoiceDetailPage() {
             <Button variant="outline" onClick={() => setDialog(null)} disabled={busy}>Batal</Button>
             <Button
               loading={busy}
-              disabled={edAmount <= 0 || !edStart}
+              disabled={!edStart || edItems.some((b) => !b.nama.trim() || b.jumlah <= 0)}
               onClick={() =>
                 runAction(
                   () =>
                     invoiceService.updateDraft(invoice.id, {
-                      amount: edAmount,
+                      rincian:
+                        JSON.stringify(edItems) === JSON.stringify(itemAwal)
+                          ? undefined
+                          : edItems.map((b) => ({ ...b, nama: b.nama.trim() })),
                       periodStart: edStart,
                       periodEnd: addYear(edStart),
                       notes: edNotes.trim(),
@@ -821,9 +843,7 @@ export function InvoiceDetailPage() {
         }
       >
         <div className="space-y-4">
-          <Field label="Nominal (Rp)" required>
-            <MoneyInput value={edAmount} onChange={setEdAmount} />
-          </Field>
+          <ItemInvoiceEditor items={edItems} onChange={setEdItems} jatuhTempo={edStart} />
           <Field label="Mulai masa berlaku" required hint={edStart ? `Berakhir ${formatDate(addYear(edStart))}` : undefined}>
             <Input type="date" value={edStart} onChange={(e) => setEdStart(e.target.value)} />
           </Field>

@@ -106,7 +106,7 @@ export function ReminderCard() {
             Pengingat & Denda
           </span>
         }
-        subtitle="Kapan pengingat dikirim, dan bagaimana denda keterlambatan ditampilkan."
+        subtitle="Kapan pengingat dikirim, dan bagaimana denda keterlambatan dihitung."
         action={
           <Button onClick={simpan} loading={menyimpan} disabled={memuat}>
             <Save className="h-4 w-4" />
@@ -144,7 +144,7 @@ export function ReminderCard() {
             label="Denda keterlambatan"
             nyala={dendaNyala}
             onChange={(v) => ubah('denda_aktif', String(v))}
-            deskripsi="Hanya ditampilkan sebagai informasi. Denda tidak ditagihkan otomatis dan tidak mengubah nominal invoice."
+            deskripsi="Aturan untuk tombol Tambah denda di Ubah Draft. Bila mati, tombol itu memakai aturan di syarat invoice: Rp 100.000 per hari, maksimal 14 hari."
           />
 
           {dendaNyala && (
@@ -218,9 +218,9 @@ export function ReminderCard() {
           )}
 
           <p className="mt-3 text-xs leading-relaxed text-ink-500">
-            Angka dendanya dihitung ulang tiap kali invoice dibuka, jadi selalu mengikuti
-            keterlambatan hari ini. Nominal invoice yang sudah terkirim ke Paper.id tidak ikut
-            berubah — tagihan yang diterima member harus tetap sama dengan yang tercatat di sini.
+            Denda tidak ditagihkan otomatis. Admin menambahkannya sebagai item di invoice draft, dan
+            angkanya bisa diubah sebelum disimpan. Invoice yang sudah terkirim ke Paper.id tidak
+            ikut berubah.
           </p>
         </div>
       </CardBody>

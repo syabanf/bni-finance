@@ -130,3 +130,42 @@ func TestRincianMatiInvoiceSatuBaris(t *testing.T) {
 		t.Errorf("rincian mati tetapi invoice membawa %+v", inv.Rincian)
 	}
 }
+
+// Item draft bisa diganti admin, misalnya menambah denda (masukan klien 14
+// Desember 2026). Nominalnya mengikuti jumlah item dan riwayat mencatatnya.
+func TestItemDraftDiganti(t *testing.T) {
+	pool := livePool(t)
+	testdb.Serialize(t, pool)
+	repo := NewRepository(pool)
+	aturRincian(t, pool, true)
+
+	chA, _, memA, _ := duaChapter(t, repo)
+	ctx := scope.WithoutLimit(context.Background())
+	inv, err := repo.Create(ctx, contohInput(memA, chA, renewalBerincian), "", "IDR")
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	baru := append(inv.Rincian, domain.BarisBiaya{Kode: domain.BiayaDenda, Nama: "Denda keterlambatan (3 hari)", Jumlah: 300_000})
+	for range 2 { // pengiriman kedua tidak mengubah apa pun
+		if inv, err = repo.Update(ctx, inv.ID, domain.UpdateInvoiceInput{Rincian: baru}); err != nil {
+			t.Fatalf("ganti item: %v", err)
+		}
+	}
+	if inv.Amount != renewalBerincian+300_000 || len(inv.Rincian) != 3 || inv.Rincian[2] != baru[2] {
+		t.Errorf("sesudah ganti item: nominal %d, rincian %+v", inv.Amount, inv.Rincian)
+	}
+	var riwayat int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM invoice_audit_log
+		WHERE invoice_id = $1 AND notes = 'Item diubah, total Rp 11523200 menjadi Rp 11823200'`, inv.ID).Scan(&riwayat); err != nil || riwayat != 1 {
+		t.Errorf("riwayat ubah item = %d (galat %v), ingin 1", riwayat, err)
+	}
+
+	terkirim := domain.StatusSent
+	if _, err := repo.Update(ctx, inv.ID, domain.UpdateInvoiceInput{Status: &terkirim}); err != nil {
+		t.Fatalf("kirim: %v", err)
+	}
+	if _, err := repo.Update(ctx, inv.ID, domain.UpdateInvoiceInput{Rincian: baru[:1]}); err == nil {
+		t.Error("item invoice terkirim bisa diubah, padahal dokumen Paper.id tidak ikut berubah")
+	}
+}

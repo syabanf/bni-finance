@@ -198,6 +198,9 @@ func (in CreateInvoiceInput) Validate() error {
 // UpdateInvoiceInput is a PATCH body — every field is optional; only the ones
 // present are written.
 type UpdateInvoiceInput struct {
+	// Rincian mengganti seluruh item invoice draft. Nominal invoice dihitung
+	// dari jumlahnya, jadi tidak boleh dikirim bersama Amount.
+	Rincian      []BarisBiaya   `json:"rincian"`
 	Amount       *int64         `json:"amount"`
 	DueDate      *Date          `json:"dueDate"`
 	PeriodStart  *Date          `json:"periodStart"`
@@ -220,6 +223,14 @@ type UpdateInvoiceInput struct {
 }
 
 func (in UpdateInvoiceInput) Validate() error {
+	if in.Rincian != nil {
+		if in.Amount != nil {
+			return fmt.Errorf("kirim rincian atau amount, jangan keduanya: nominal dihitung dari jumlah item")
+		}
+		if err := ValidasiBaris(in.Rincian); err != nil {
+			return err
+		}
+	}
 	if in.Amount != nil && *in.Amount <= 0 {
 		return fmt.Errorf("amount harus lebih besar dari 0")
 	}
@@ -321,6 +332,11 @@ type InvoiceBucket struct {
 func (s InvoiceStatus) ValidateUpdateFrom(in UpdateInvoiceInput) error {
 	if in.Status != nil && !s.CanTransitionTo(*in.Status) {
 		return fmt.Errorf("transisi status tidak diizinkan: %s → %s", s, *in.Status)
+	}
+	// Item yang sudah dikirim tercetak di dokumen Paper.id, dan dokumen itu
+	// tidak bisa diubah. Mengubahnya di sini saja membuat kedua tagihan berbeda.
+	if in.Rincian != nil && s != StatusDraft {
+		return fmt.Errorf("item hanya bisa diubah selama invoice masih draft")
 	}
 	// Invoice lunas atau batal adalah catatan tertutup — nominal dan periodenya
 	// tidak boleh ditulis ulang setelah fakta.

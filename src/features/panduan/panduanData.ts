@@ -309,7 +309,7 @@ export const ALUR: AlurPanduan[] = [
     langkah: [
       { teks: 'Buka Pengaturan, tab Pengingat & Denda.', buka: '/settings?tab=pengingat', tunjuk: 'settings-tabs' },
       { teks: 'Nyalakan Pengingat otomatis dan isi jadwalnya, misalnya 7,3,1 untuk tujuh, tiga, dan satu hari sebelum jatuh tempo.' },
-      { teks: 'Denda keterlambatan hanya ditampilkan sebagai informasi dan tidak mengubah nominal invoice. Tekan Simpan.' },
+      { teks: 'Atur Denda keterlambatan. Aturannya dipakai tombol Tambah denda di Ubah Draft dan tidak menagih otomatis. Tekan Simpan.' },
     ],
   },
 
@@ -565,7 +565,12 @@ export const FAQ: { kelompok: string; butir: FaqPanduan[] }[] = [
       },
       {
         tanya: 'Bagaimana mengubah atau menghapus invoice?',
-        jawab: 'Invoice draft bisa diubah nominal, masa berlaku, dan catatannya lewat Ubah Draft, atau dihapus lewat Hapus Draft. Invoice yang sudah dikirim tidak bisa dihapus; void saja supaya riwayatnya utuh.',
+        jawab: 'Invoice draft bisa diubah item, masa berlaku, dan catatannya lewat Ubah Draft, atau dihapus lewat Hapus Draft. Item invoice yang sudah dikirim tidak bisa diubah: tekan Hapus Invoice, buat lagi dengan Simpan sebagai Draft, ubah itemnya, lalu terbitkan.',
+        peran: ['admin'],
+      },
+      {
+        tanya: 'Bagaimana menambahkan denda keterlambatan?',
+        jawab: 'Buka invoice draft, tekan Ubah Draft, lalu Tambah denda. Denda dihitung sejak awal masa berlaku, Rp 100.000 per hari dan maksimal 14 hari kecuali diatur lain di Pengaturan, dan angkanya bisa diubah. Bila invoicenya sudah dikirim, hapus dulu dan buat lagi sebagai draft.',
         peran: ['admin'],
       },
     ],

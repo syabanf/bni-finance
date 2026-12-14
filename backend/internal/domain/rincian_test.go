@@ -108,3 +108,28 @@ func TestValidasiRincian(t *testing.T) {
 		t.Errorf("rincian klien ditolak: %v", err)
 	}
 }
+
+func TestValidasiBaris(t *testing.T) {
+	sah := BarisBiaya{Kode: BiayaLain, Nama: "Seragam", Jumlah: 250_000}
+	if err := ValidasiBaris([]BarisBiaya{sah, {Kode: BiayaDenda, Nama: "Denda", Jumlah: 1}}); err != nil {
+		t.Errorf("item sah ditolak: %v", err)
+	}
+	salah := map[string][]BarisBiaya{
+		"kosong":         {},
+		"tanpa nama":     {{Kode: BiayaLain, Nama: " ", Jumlah: 1}},
+		"nominal nol":    {{Kode: BiayaLain, Nama: "A"}},
+		"negatif":        {sah, {Kode: BiayaLain, Nama: "Potongan", Jumlah: -1}},
+		"kode asing":     {{Kode: "x", Nama: "A", Jumlah: 1}},
+		"total kelewat":  {{Kode: BiayaLain, Nama: "A", Jumlah: MaxInvoiceAmount}, sah},
+		"terlalu banyak": make([]BarisBiaya, maksBaris+1),
+	}
+	for nama, baris := range salah {
+		if ValidasiBaris(baris) == nil {
+			t.Errorf("%s seharusnya ditolak", nama)
+		}
+	}
+	amount := int64(1)
+	if (UpdateInvoiceInput{Amount: &amount, Rincian: []BarisBiaya{sah}}).Validate() == nil {
+		t.Error("amount dan rincian bersamaan seharusnya ditolak")
+	}
+}
