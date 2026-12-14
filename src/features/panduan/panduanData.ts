@@ -278,13 +278,13 @@ export const ALUR: AlurPanduan[] = [
   },
   {
     id: 'pengguna',
-    judul: 'Buat akun ST dan MC',
+    judul: 'Kelola akun pengguna',
     ringkas: 'Setiap akun punya peran dan, untuk ST dan MC, satu chapter.',
     peran: ['admin'],
     langkah: [
       { teks: 'Buka Pengaturan, Pengguna, lalu tekan Tambah Pengguna.', buka: '/settings/users', tunjuk: 'users-list' },
       { teks: 'Isi nama dan email, pilih peran ST atau MC, lalu pilih chapternya. Admin tidak berchapter dan melihat semua.' },
-      { teks: 'Akun ST dan MC hanya melihat data chapternya sendiri. Peran dan chapter bisa diubah dari daftar ini.' },
+      { teks: 'Akun ST dan MC hanya melihat data chapternya sendiri. Tekan Ubah untuk mengganti nama, email, peran, atau chapter, dan Hapus untuk menghapus akunnya.' },
     ],
   },
   {

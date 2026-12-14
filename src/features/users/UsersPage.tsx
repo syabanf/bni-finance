@@ -157,7 +157,7 @@ export function UsersPage() {
                           className="-my-1 inline-flex items-center gap-1 py-1 text-sm text-ink-500 hover:text-ink-900"
                         >
                           <Pencil className="h-4 w-4" />
-                          Ubah Peran
+                          Ubah
                         </button>
                         <button
                           onClick={() => kirimReset(u)}
@@ -195,7 +195,7 @@ export function UsersPage() {
         }}
       />
 
-      <FormUbahPeran
+      <FormUbah
         user={diubah}
         chapters={daftarChapter}
         onClose={() => setDiubah(null)}
@@ -482,7 +482,7 @@ function PilihPeranLingkup({
   )
 }
 
-function FormUbahPeran({
+function FormUbah({
   user,
   chapters,
   onClose,
@@ -535,7 +535,7 @@ function FormUbahPeran({
   }
 
   return (
-    <Modal open={!!user} onClose={onClose} title={user ? `Ubah Peran: ${user.name}` : 'Ubah Peran'}>
+    <Modal open={!!user} onClose={onClose} title={user ? `Ubah Pengguna: ${user.name}` : 'Ubah Pengguna'}>
       <form onSubmit={simpan} className="space-y-4">
         <Field label="Nama">
           <Input value={nama} onChange={(e) => setNama(e.target.value)} required />

@@ -752,7 +752,7 @@
           "Auth"
         ],
         "summary": "Hapus pengguna",
-        "description": "**Admin saja.** Menghapus diri sendiri atau admin terakhir ditolak\ndengan 409.\n",
+        "description": "**Admin saja.** Menghapus diri sendiri atau admin terakhir ditolak\ndengan 409. Permintaan renewal yang pernah ditugaskan ke akun ini atau\ndijawab olehnya tetap ada, tanpa rujukan ke akunnya.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/UserId"

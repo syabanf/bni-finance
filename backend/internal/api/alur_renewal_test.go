@@ -895,3 +895,41 @@ func TestKirimLaporanRenewalST(t *testing.T) {
 	}
 	s.req(t, http.MethodPost, "/api/v1/reports/renewal/email", `{"period":"tidak-ada"}`, http.StatusBadRequest)
 }
+
+// Akun MC yang pernah ditugaskan atau menjawab konfirmasi renewal bisa dihapus.
+// Permintaan dan jawabannya tetap ada, dan yang belum dijawab kembali terbuka
+// untuk seluruh MC chapter itu.
+func TestHapusAkunMCYangPernahMenjawab(t *testing.T) {
+	s := newLiveServer(t)
+	s.req(t, http.MethodPost, "/api/v1/chapters", `{"id":"ch-hapus-mc","name":"Hapus MC"}`, http.StatusCreated)
+	var mc domain.AuthUser
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/users",
+		`{"email":"mc.hapus@uji.test","password":"rahasia-uji-123","name":"MC Hapus","role":"mc","chapterId":"ch-hapus-mc"}`,
+		http.StatusCreated), &mc)
+	var m domain.Member
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members",
+		`{"chapterId":"ch-hapus-mc","name":"Anggota MC","renewalDate":"`+inDays(20)+`"}`, http.StatusCreated), &m)
+	testdb.Periode(t, s.pool, "uji-hapus-mc")
+	s.req(t, http.MethodPost, "/api/v1/renewal-requests",
+		`{"memberIds":["`+m.ID+`"],"period":"uji-hapus-mc","assignedMc":"`+mc.ID+`"}`, http.StatusCreated)
+
+	baca := func() domain.RenewalRequest {
+		t.Helper()
+		var out struct{ Data []domain.RenewalRequest }
+		mustJSON(t, s.req(t, http.MethodGet, "/api/v1/renewal-requests?period=uji-hapus-mc", "", http.StatusOK), &out)
+		if len(out.Data) != 1 {
+			t.Fatalf("dapat %d permintaan, mau 1", len(out.Data))
+		}
+		return out.Data[0]
+	}
+	if _, err := s.pool.Exec(context.Background(),
+		"UPDATE renewal_requests SET answer = 'will_not', answered_by = $1, answered_at = now() WHERE id = $2", mc.ID, baca().ID); err != nil {
+		t.Fatalf("siapkan jawaban: %v", err)
+	}
+
+	s.req(t, http.MethodDelete, "/api/v1/users/"+mc.ID, "", http.StatusNoContent)
+	if r := baca(); r.AssignedMC != nil || r.AnsweredBy != nil || r.Answer != domain.RenewalWillNot {
+		t.Errorf("permintaan sesudah akun MC dihapus: %+v", r)
+	}
+	s.req(t, http.MethodPost, "/api/v1/auth/login", `{"email":"mc.hapus@uji.test","password":"rahasia-uji-123"}`, http.StatusUnauthorized)
+}

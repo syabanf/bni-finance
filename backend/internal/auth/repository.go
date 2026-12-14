@@ -180,6 +180,16 @@ func (r *Repository) DeleteGuarded(ctx context.Context, id string) error {
 		}
 	}
 
+	// Permintaan renewal merujuk MC yang ditugaskan dan yang menjawab. Rujukannya
+	// dilepas, jawabannya tetap; yang belum dijawab terbuka lagi untuk seluruh MC
+	// chapter itu. Tanpa ini penghapusan akun MC ditolak foreign key.
+	if _, err := tx.Exec(ctx, `
+		UPDATE renewal_requests
+		   SET assigned_mc = nullif(assigned_mc, $1), answered_by = nullif(answered_by, $1)
+		 WHERE assigned_mc = $1 OR answered_by = $1`, id); err != nil {
+		return fmt.Errorf("lepas rujukan permintaan renewal: %w", err)
+	}
+
 	tag, err := tx.Exec(ctx, "DELETE FROM users WHERE id = $1", id)
 	if err != nil {
 		return fmt.Errorf("hapus user: %w", err)

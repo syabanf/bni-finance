@@ -503,7 +503,8 @@ paths:
       summary: Hapus pengguna
       description: |
         **Admin saja.** Menghapus diri sendiri atau admin terakhir ditolak
-        dengan 409.
+        dengan 409. Permintaan renewal yang pernah ditugaskan ke akun ini atau
+        dijawab olehnya tetap ada, tanpa rujukan ke akunnya.
       parameters:
         - $ref: "#/components/parameters/UserId"
       responses:
