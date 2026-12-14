@@ -11,6 +11,7 @@ import (
 
 	"github.com/syabanf/bni-finance/backend/internal/domain"
 	"github.com/syabanf/bni-finance/backend/internal/httpx"
+	"github.com/syabanf/bni-finance/backend/internal/scope"
 )
 
 const columns = `id, invoice_id, action, old_status, new_status, actor_id, actor_name, notes, created_at`
@@ -64,11 +65,18 @@ func (r *Repository) Create(ctx context.Context, invoiceID string, in domain.Cre
 	return &e, nil
 }
 
-// InvoiceExists guards the write path so a note can't be attached to a missing
-// invoice (the FK would reject it with a far less helpful message).
+// InvoiceExists menjaga baca dan tulis riwayat. Invoice di luar lingkup chapter
+// pemanggil dianggap tidak ada, sama seperti GET /invoices/{id}.
 func (r *Repository) InvoiceExists(ctx context.Context, invoiceID string) error {
+	where, args := "id = $1", []any{invoiceID}
+	if klausa, arg, pakai := scope.Chapter(ctx).SQL("chapter_id", 2); klausa != "" {
+		where += " AND " + klausa
+		if pakai {
+			args = append(args, arg)
+		}
+	}
 	var exists bool
-	err := r.db.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM invoices WHERE id = $1)", invoiceID).Scan(&exists)
+	err := r.db.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM invoices WHERE "+where+")", args...).Scan(&exists)
 	if err != nil {
 		return fmt.Errorf("cek invoice: %w", err)
 	}

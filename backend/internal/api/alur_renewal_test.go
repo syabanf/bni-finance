@@ -754,8 +754,15 @@ func TestUbahEmailPengguna(t *testing.T) {
 	// Tanpa email: email tetap.
 	mustJSON(t, s.req(t, http.MethodPatch, "/api/v1/users/"+a.ID+"/role",
 		`{"role":"st","chapterId":"ch-akun"}`, http.StatusOK), &ubah)
-	if ubah.Email != "st.baru@uji.test" {
-		t.Errorf("tanpa email, email tidak boleh berubah: %q", ubah.Email)
+	if ubah.Email != "st.baru@uji.test" || ubah.Name != "ST Uji" {
+		t.Errorf("tanpa email dan nama, keduanya tidak boleh berubah: %+v", ubah)
+	}
+
+	// Nama ikut diubah dari dialog yang sama (masukan klien 11 Desember 2026).
+	mustJSON(t, s.req(t, http.MethodPatch, "/api/v1/users/"+a.ID+"/role",
+		`{"role":"st","chapterId":"ch-akun","name":"  ST Rise  "}`, http.StatusOK), &ubah)
+	if ubah.Name != "ST Rise" || ubah.Email != "st.baru@uji.test" {
+		t.Errorf("nama harus berubah dan dirapikan, email tetap: %+v", ubah)
 	}
 	s.req(t, http.MethodPatch, "/api/v1/users/"+a.ID+"/role",
 		`{"role":"st","chapterId":"ch-akun","email":"mc.lain@uji.test"}`, http.StatusConflict)
@@ -887,4 +894,97 @@ func TestKirimLaporanRenewalST(t *testing.T) {
 		t.Error("tanpa email, hasil harus menyebut belumDikonfigurasi")
 	}
 	s.req(t, http.MethodPost, "/api/v1/reports/renewal/email", `{"period":"tidak-ada"}`, http.StatusBadRequest)
+}
+
+// Akun MC yang pernah ditugaskan atau menjawab konfirmasi renewal bisa dihapus.
+// Permintaan dan jawabannya tetap ada, dan yang belum dijawab kembali terbuka
+// untuk seluruh MC chapter itu.
+func TestHapusAkunMCYangPernahMenjawab(t *testing.T) {
+	s := newLiveServer(t)
+	s.req(t, http.MethodPost, "/api/v1/chapters", `{"id":"ch-hapus-mc","name":"Hapus MC"}`, http.StatusCreated)
+	var mc domain.AuthUser
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/users",
+		`{"email":"mc.hapus@uji.test","password":"rahasia-uji-123","name":"MC Hapus","role":"mc","chapterId":"ch-hapus-mc"}`,
+		http.StatusCreated), &mc)
+	var m domain.Member
+	mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members",
+		`{"chapterId":"ch-hapus-mc","name":"Anggota MC","renewalDate":"`+inDays(20)+`"}`, http.StatusCreated), &m)
+	testdb.Periode(t, s.pool, "uji-hapus-mc")
+	s.req(t, http.MethodPost, "/api/v1/renewal-requests",
+		`{"memberIds":["`+m.ID+`"],"period":"uji-hapus-mc","assignedMc":"`+mc.ID+`"}`, http.StatusCreated)
+
+	baca := func() domain.RenewalRequest {
+		t.Helper()
+		var out struct{ Data []domain.RenewalRequest }
+		mustJSON(t, s.req(t, http.MethodGet, "/api/v1/renewal-requests?period=uji-hapus-mc", "", http.StatusOK), &out)
+		if len(out.Data) != 1 {
+			t.Fatalf("dapat %d permintaan, mau 1", len(out.Data))
+		}
+		return out.Data[0]
+	}
+	if _, err := s.pool.Exec(context.Background(),
+		"UPDATE renewal_requests SET answer = 'will_not', answered_by = $1, answered_at = now() WHERE id = $2", mc.ID, baca().ID); err != nil {
+		t.Fatalf("siapkan jawaban: %v", err)
+	}
+
+	s.req(t, http.MethodDelete, "/api/v1/users/"+mc.ID, "", http.StatusNoContent)
+	if r := baca(); r.AssignedMC != nil || r.AnsweredBy != nil || r.Answer != domain.RenewalWillNot {
+		t.Errorf("permintaan sesudah akun MC dihapus: %+v", r)
+	}
+	s.req(t, http.MethodPost, "/api/v1/auth/login", `{"email":"mc.hapus@uji.test","password":"rahasia-uji-123"}`, http.StatusUnauthorized)
+}
+
+// Akun ST dan MC yang dipetakan ke satu chapter hanya melihat chapter itu
+// sesudah login, dan akun tanpa chapter (nasional) melihat semuanya (masukan
+// klien 14 Desember 2026). Lewat login sungguhan, supaya lingkup yang dibawa
+// token ikut teruji.
+func TestLoginTerfilterMenurutChapterAkun(t *testing.T) {
+	s := newLiveServer(t)
+	invoice := map[string]string{}
+	for _, ch := range []string{"ch-peta-a", "ch-peta-b"} {
+		s.req(t, http.MethodPost, "/api/v1/chapters", `{"id":"`+ch+`","name":"`+ch+`"}`, http.StatusCreated)
+		var m domain.Member
+		mustJSON(t, s.req(t, http.MethodPost, "/api/v1/members",
+			`{"chapterId":"`+ch+`","name":"Petaan `+ch+`","status":"pending"}`, http.StatusCreated), &m)
+		var inv domain.Invoice
+		mustJSON(t, s.req(t, http.MethodPost, "/api/v1/invoices",
+			`{"memberId":"`+m.ID+`","chapterId":"`+ch+`","type":"registration","amount":1000,`+
+				`"dueDate":"`+inDays(30)+`","periodStart":"`+inDays(0)+`","periodEnd":"`+inDays(365)+`"}`,
+			http.StatusCreated), &inv)
+		invoice[ch] = inv.ID
+	}
+
+	for _, k := range []struct {
+		nama, peran, chapter string
+		lihatB               bool
+	}{
+		{"st", "st", `"ch-peta-a"`, false},
+		{"mc", "mc", `"ch-peta-a"`, false},
+		{"st-nasional", "st", "null", true},
+		{"mc-nasional", "mc", "null", true},
+		{"user-nasional", "user", "null", true},
+	} {
+		t.Run(k.nama, func(t *testing.T) {
+			akun := `"email":"` + k.nama + `.peta@uji.test","password":"rahasia-uji-123"`
+			s.req(t, http.MethodPost, "/api/v1/users",
+				`{`+akun+`,"name":"`+k.nama+`","role":"`+k.peran+`","chapterId":`+k.chapter+`}`, http.StatusCreated)
+			var masuk struct{ Token string }
+			mustJSON(t, s.reqAs(t, "", http.MethodPost, "/api/v1/auth/login", `{`+akun+`}`, http.StatusOK), &masuk)
+
+			mau := 1
+			statusB := http.StatusNotFound
+			if k.lihatB {
+				mau, statusB = 2, http.StatusOK
+			}
+			var out struct{ Meta struct{ Total int } }
+			mustJSON(t, s.reqAs(t, masuk.Token, http.MethodGet, "/api/v1/members?q=Petaan", "", http.StatusOK), &out)
+			if out.Meta.Total != mau {
+				t.Errorf("melihat %d member, mau %d", out.Meta.Total, mau)
+			}
+			s.reqAs(t, masuk.Token, http.MethodGet, "/api/v1/invoices/"+invoice["ch-peta-a"]+"/audit", "", http.StatusOK)
+			for _, jalur := range []string{"", "/audit"} {
+				s.reqAs(t, masuk.Token, http.MethodGet, "/api/v1/invoices/"+invoice["ch-peta-b"]+jalur, "", statusB)
+			}
+		})
+	}
 }

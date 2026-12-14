@@ -155,6 +155,9 @@ export const mockMemberRepository: MemberRepository = {
   async update(id, input) {
     const member = store.members.find((m) => m.id === id)
     if (!member) throw new Error('Member tidak ditemukan.')
+    if (input.chapterId && !store.chapters.some((c) => c.id === input.chapterId)) {
+      throw new Error('chapterId tidak ditemukan')
+    }
     Object.assign(member, input)
     return delay(member, 250)
   },

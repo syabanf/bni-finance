@@ -119,7 +119,7 @@ var ErrLastAdmin = errors.New("admin terakhir tidak boleh diturunkan atau dihapu
 
 // UpdateRoleGuarded menurunkan peran dengan penjaga admin terakhir DI DALAM
 // transaksi yang sama, sehingga pemeriksaan dan penulisannya tak terpisahkan.
-func (r *Repository) UpdateRoleGuarded(ctx context.Context, id string, role domain.UserRole, chapterID *string, email string) (*domain.User, error) {
+func (r *Repository) UpdateRoleGuarded(ctx context.Context, id string, role domain.UserRole, chapterID *string, email, name string) (*domain.User, error) {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("mulai transaksi: %w", err)
@@ -141,10 +141,10 @@ func (r *Repository) UpdateRoleGuarded(ctx context.Context, id string, role doma
 	}
 
 	user, err := scan(tx.QueryRow(ctx,
-		// Email kosong berarti tidak diubah. Diubah di transaksi yang sama
-		// dengan peran, jadi tidak ada perubahan setengah jadi.
-		"UPDATE users SET role = $2, chapter_id = $3, email = coalesce(nullif($4, ''), email), updated_at = now() WHERE id = $1 RETURNING "+columns,
-		id, role, chapterID, domain.NormalizeEmail(email)))
+		// Email atau nama kosong berarti tidak diubah. Diubah di transaksi yang
+		// sama dengan peran, jadi tidak ada perubahan setengah jadi.
+		"UPDATE users SET role = $2, chapter_id = $3, email = coalesce(nullif($4, ''), email), name = coalesce(nullif($5, ''), name), updated_at = now() WHERE id = $1 RETURNING "+columns,
+		id, role, chapterID, domain.NormalizeEmail(email), name))
 	if err != nil {
 		switch {
 		case strings.Contains(err.Error(), "23503"):
@@ -178,6 +178,16 @@ func (r *Repository) DeleteGuarded(ctx context.Context, id string) error {
 		if n <= 1 {
 			return ErrLastAdmin
 		}
+	}
+
+	// Permintaan renewal merujuk MC yang ditugaskan dan yang menjawab. Rujukannya
+	// dilepas, jawabannya tetap; yang belum dijawab terbuka lagi untuk seluruh MC
+	// chapter itu. Tanpa ini penghapusan akun MC ditolak foreign key.
+	if _, err := tx.Exec(ctx, `
+		UPDATE renewal_requests
+		   SET assigned_mc = nullif(assigned_mc, $1), answered_by = nullif(answered_by, $1)
+		 WHERE assigned_mc = $1 OR answered_by = $1`, id); err != nil {
+		return fmt.Errorf("lepas rujukan permintaan renewal: %w", err)
 	}
 
 	tag, err := tx.Exec(ctx, "DELETE FROM users WHERE id = $1", id)

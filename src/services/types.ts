@@ -87,9 +87,13 @@ export interface AuthRepository {
 export interface UserRepository {
   list(): Promise<ManagedUser[]>
   create(input: CreateUserInput): Promise<ManagedUser>
-  /** Ganti peran (dan chapter-nya bila peran itu berlingkup chapter). */
-  /** Mengubah peran, lingkup, dan bila diisi juga email login (admin). */
-  changeRole(id: string, role: UserRole, chapterId: string | null, email?: string): Promise<ManagedUser>
+  /** Mengubah peran dan lingkup; email login dan nama ikut diubah bila diisi (admin). */
+  changeRole(
+    id: string,
+    role: UserRole,
+    chapterId: string | null,
+    ubah?: { email?: string; name?: string },
+  ): Promise<ManagedUser>
   remove(id: string): Promise<void>
 }
 
@@ -284,7 +288,7 @@ export interface MemberRepository {
 
 export type UpdateChapterInput = Partial<Pick<Chapter, 'displayName' | 'areaName' | 'cityName'>>
 
-export type UpdateMemberInput = Partial<Pick<Member, 'status'>> & {
+export type UpdateMemberInput = Partial<Pick<Member, 'status' | 'chapterId'>> & {
   renewalDate?: string
   joinedDate?: string
   email?: string
