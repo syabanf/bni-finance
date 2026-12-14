@@ -352,3 +352,50 @@ func TestLiveReserveReminderMengikatMeskiGagalSesudahnya(t *testing.T) {
 			n2, n1+1)
 	}
 }
+
+// Tagihan berdenda mengganti item, nominal, dan tautan. Kiriman kedua yang
+// masih memegang dokumen lama, atau invoice yang keburu lunas, ditolak 409.
+func TestLiveSimpanTagihanDenda(t *testing.T) {
+	pool := livePool(t)
+	repo := NewRepository(pool)
+	ctx := context.Background()
+	id := seedDraft(t, pool)
+	if _, err := pool.Exec(ctx, `UPDATE invoices SET status = 'overdue', paper_id_invoice_id = 'pp-lama',
+		late_fee = '{"hariTelat":5,"nominal":500000}' WHERE id = $1`, id); err != nil {
+		t.Fatalf("siapkan invoice: %v", err)
+	}
+	inv, err := repo.GetSendable(ctx, id)
+	if err != nil || inv.LateFee == nil || inv.LateFee.Nominal != 500_000 {
+		t.Fatalf("denda tercatat tidak terbaca: %+v, %v", inv, err)
+	}
+
+	baris := domain.DenganDenda([]domain.BarisBiaya{{Kode: domain.BiayaLain, Nama: "Iuran", Jumlah: 1_500_000}}, *inv.LateFee)
+	simpan := func(lama string) (*domain.Invoice, error) {
+		return repo.SimpanTagihanDenda(ctx, id, lama, CreateResult{PaperInvoiceID: "pp-baru", PaymentURL: "https://bayar/baru"},
+			baris, time.Now(), "Admin", "Tagihan berdenda dikirim")
+	}
+	out, err := simpan("pp-lama")
+	if err != nil {
+		t.Fatalf("SimpanTagihanDenda: %v", err)
+	}
+	if out.Amount != 2_000_000 || len(out.Rincian) != 2 || out.Status != domain.StatusOverdue || *out.PaperIDInvoiceID != "pp-baru" {
+		t.Errorf("sesudah ditagih: %+v", out)
+	}
+	if err := repo.CatatRiwayat(ctx, id, "Admin", "gagal dihapus"); err != nil {
+		t.Fatalf("CatatRiwayat: %v", err)
+	}
+	var riwayat int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM invoice_audit_log
+		WHERE invoice_id = $1 AND action = 'updated' AND new_status = 'overdue'`, id).Scan(&riwayat); err != nil || riwayat != 2 {
+		t.Errorf("riwayat %d baris (galat %v), mau 2", riwayat, err)
+	}
+	if _, err := simpan("pp-lama"); statusOf(err) != 409 {
+		t.Errorf("kiriman kedua: %v, mau 409", err)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE invoices SET status = 'paid' WHERE id = $1", id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := simpan("pp-baru"); statusOf(err) != 409 {
+		t.Errorf("invoice lunas: %v, mau 409", err)
+	}
+}

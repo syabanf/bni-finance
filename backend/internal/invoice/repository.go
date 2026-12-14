@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,7 +25,7 @@ const columns = `
 	paper_id_reminder_count, tax_invoice_url, tax_invoice_at,
 	payment_provider,
 	paid_at, paid_amount, notes, created_by, cancelled_by, cancelled_at, cancel_reason,
-	created_at, updated_at, rincian, renewal_submitted_at, renewal_submitted_by, billed_to`
+	created_at, updated_at, rincian, renewal_submitted_at, renewal_submitted_by, billed_to, late_fee`
 
 type Repository struct {
 	db *pgxpool.Pool
@@ -83,7 +84,7 @@ func scan(row scannable) (*domain.Invoice, error) {
 		&inv.PaperIDReminderCount, &inv.TaxInvoiceURL, &inv.TaxInvoiceAt,
 		&inv.PaymentProvider,
 		&inv.PaidAt, &inv.PaidAmount, &inv.Notes, &inv.CreatedBy, &inv.CancelledBy, &inv.CancelledAt, &inv.CancelReason,
-		&inv.CreatedAt, &inv.UpdatedAt, &inv.Rincian, &inv.RenewalSubmittedAt, &inv.RenewalSubmittedBy, &inv.BilledTo,
+		&inv.CreatedAt, &inv.UpdatedAt, &inv.Rincian, &inv.RenewalSubmittedAt, &inv.RenewalSubmittedBy, &inv.BilledTo, &inv.LateFee,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -246,6 +247,52 @@ func (r *Repository) TandaiOverdue(ctx context.Context) (int, error) {
 		return 0, fmt.Errorf("tandai overdue: %w", err)
 	}
 	return int(tag.RowsAffected()), nil
+}
+
+// CatatDenda menghitung ulang denda seluruh invoice yang belum dibayar dan
+// menyimpan yang berubah. Nominal tagihan tidak disentuh. Bila dendanya
+// dimatikan di Pengaturan, catatan pada invoice yang belum dibayar dikosongkan.
+func (r *Repository) CatatDenda(ctx context.Context) (int, error) {
+	rule, err := r.LateFeeRule(ctx)
+	if err != nil {
+		return 0, err
+	}
+	rows, err := r.db.Query(ctx, "SELECT "+columns+` FROM invoices
+		WHERE status IN ('sent', 'overdue')
+		  AND (late_fee IS NOT NULL OR least(period_start, due_date) < current_date)`)
+	if err != nil {
+		return 0, fmt.Errorf("ambil invoice untuk denda: %w", err)
+	}
+	defer rows.Close()
+
+	now := time.Now()
+	var tulis pgx.Batch
+	for rows.Next() {
+		inv, err := scan(rows)
+		if err != nil {
+			return 0, err
+		}
+		var baru *domain.LateFee
+		if f := rule.Hitung(*inv, now); f.Nominal > 0 {
+			baru = &f
+		}
+		if (baru == nil) == (inv.LateFee == nil) && (baru == nil || *baru == *inv.LateFee) {
+			continue
+		}
+		// Status diperiksa lagi: invoice bisa lunas sejak dibaca, dan denda pada
+		// invoice lunas tidak boleh berubah.
+		tulis.Queue("UPDATE invoices SET late_fee = $2 WHERE id = $1 AND status IN ('sent', 'overdue')", inv.ID, baru)
+	}
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("baca invoice untuk denda: %w", err)
+	}
+	if tulis.Len() == 0 {
+		return 0, nil
+	}
+	if err := r.db.SendBatch(ctx, &tulis).Close(); err != nil {
+		return 0, fmt.Errorf("simpan denda: %w", err)
+	}
+	return tulis.Len(), nil
 }
 
 // rincianUntuk mengembalikan rincian harga yang disimpan bersama invoice,
@@ -510,6 +557,14 @@ func (r *Repository) Update(ctx context.Context, id string, in domain.UpdateInvo
 		sets = append(sets, fmt.Sprintf("%s = $%d", col, len(args)))
 	}
 
+	if in.Rincian != nil {
+		rincian, err := json.Marshal(in.Rincian)
+		if err != nil {
+			return nil, fmt.Errorf("susun item invoice: %w", err)
+		}
+		set("rincian", rincian)
+		set("amount", domain.JumlahBaris(in.Rincian))
+	}
 	if in.Amount != nil {
 		// Nominal baru, rincian baru: baris lama tidak lagi berjumlah sama.
 		rincian, err := rincianUntuk(ctx, tx, lama.Type, *in.Amount)
@@ -574,6 +629,10 @@ func (r *Repository) Update(ctx context.Context, id string, in domain.UpdateInvo
 		ActorID:   in.ActorID,
 		ActorName: in.ActorName,
 		Notes:     in.CancelReason,
+	}
+	if in.Rincian != nil && !slices.Equal(in.Rincian, lama.Rincian) {
+		catatan := fmt.Sprintf("Item diubah, total Rp %d menjadi Rp %d", lama.Amount, inv.Amount)
+		entry.Notes = &catatan
 	}
 	if in.Status != nil && *in.Status != oldStatus {
 		entry.Action = domain.ActionForStatus(*in.Status)
@@ -728,6 +787,7 @@ func berubah(lama *domain.Invoice, in domain.UpdateInvoiceInput) bool {
 		return baru != nil && baru.String() != sekarang.String()
 	}
 	return (in.Amount != nil && *in.Amount != lama.Amount) ||
+		(in.Rincian != nil && !slices.Equal(in.Rincian, lama.Rincian)) ||
 		tanggal(in.DueDate, lama.DueDate) || tanggal(in.PeriodStart, lama.PeriodStart) || tanggal(in.PeriodEnd, lama.PeriodEnd) ||
 		(in.Status != nil && *in.Status != lama.Status) ||
 		beda(in.Notes, lama.Notes) || beda(in.CancelReason, lama.CancelReason) || beda(in.CancelledBy, lama.CancelledBy) ||

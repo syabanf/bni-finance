@@ -32,6 +32,8 @@ type Store interface {
 	PaperInvoiceID(ctx context.Context, invoiceID string) (string, error)
 	SimpanAtasNama(ctx context.Context, invoiceID, atasNama string) error
 	TandaiVoid(ctx context.Context, invoiceID, actor, catatan string) (*domain.Invoice, error)
+	SimpanTagihanDenda(ctx context.Context, invoiceID, dokumenLama string, res CreateResult, rincian []domain.BarisBiaya, at time.Time, actor, catatan string) (*domain.Invoice, error)
+	CatatRiwayat(ctx context.Context, invoiceID, actor, catatan string) error
 }
 
 var _ Store = (*Repository)(nil)
@@ -746,8 +748,21 @@ func customerRef(inv *Sendable) string {
 // disembunyikan di sisi kita.
 func (s *Service) Remind(ctx context.Context, invoiceID string, opts SendOptions) (_ *domain.Invoice, err error) {
 	started := s.now()
-	defer func() { s.recordRemind(invoiceID, opts, started, err) }()
+	defer func() { s.recordRemind("remind", invoiceID, opts, started, err) }()
 
+	inv, err := s.muatTertagih(ctx, invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	res, kanal, err := s.terbitkanUlang(ctx, inv, opts, "Pengingat pembayaran untuk invoice "+inv.Number)
+	if err != nil {
+		return nil, err
+	}
+	return s.repo.MarkReminded(ctx, invoiceID, *res, s.now(), "sistem", kanal)
+}
+
+// muatTertagih mengambil invoice yang sudah dikirim dan belum dibayar.
+func (s *Service) muatTertagih(ctx context.Context, invoiceID string) (*Sendable, error) {
 	if s.gateway == nil {
 		return nil, httpx.NewError(http.StatusServiceUnavailable,
 			"Paper.id belum dikonfigurasi — isi PAPER_ID_CLIENT_ID & PAPER_ID_CLIENT_SECRET", nil)
@@ -770,16 +785,20 @@ func (s *Service) Remind(ctx context.Context, invoiceID string, opts SendOptions
 		return nil, httpx.Conflict(
 			"invoice berstatus " + string(inv.Status) + " tidak bisa diingatkan")
 	}
+	return inv, nil
+}
 
+// terbitkanUlang menerbitkan dokumen Paper.id baru untuk invoice yang sudah
+// dikirim, bernomor turunan, dan mengembalikan keterangan kanal kirimnya.
+func (s *Service) terbitkanUlang(ctx context.Context, inv *Sendable, opts SendOptions, pembuka string) (_ *CreateResult, kanal string, err error) {
 	if strings.TrimSpace(inv.Phone) == "" {
-		return nil, httpx.BadRequest("member belum punya nomor telepon — Paper.id mewajibkannya")
+		return nil, "", httpx.BadRequest("member belum punya nomor telepon — Paper.id mewajibkannya")
 	}
 	// Pengingat memakai nama yang sama dengan invoicenya.
 	if inv.Name, err = namaTagihan(inv, inv.BilledTo); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
-	now := s.now()
 	sendEmail, sendWhatsApp := s.resolve(ctx, opts)
 	if strings.TrimSpace(inv.Email) == "" {
 		sendEmail = false
@@ -788,9 +807,9 @@ func (s *Service) Remind(ctx context.Context, invoiceID string, opts SendOptions
 	// Nomor urut DIPESAN dan diikat sebelum Paper.id dihubungi. Lihat
 	// ReserveReminder: menaikkannya sesudah membuat setiap kegagalan meracuni
 	// sufiksnya secara permanen.
-	seq, err := s.repo.ReserveReminder(ctx, invoiceID)
+	seq, err := s.repo.ReserveReminder(ctx, inv.ID)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
 	// Jatuh tempo TIDAK dihitung ulang dari hari ini. Pengingat atas tagihan
@@ -800,13 +819,12 @@ func (s *Service) Remind(ctx context.Context, invoiceID string, opts SendOptions
 	// Pengingat membawa catatan dan syarat yang sama dengan invoicenya: member
 	// yang membayar dari pesan pengingat butuh detail rekening yang sama.
 	catatan, syarat := s.catatan(ctx, inv.PeriodStart)
-	pengingat := "Pengingat pembayaran untuk invoice " + inv.Number
 	if catatan != "" {
-		pengingat += "\n\n" + catatan
+		pembuka += "\n\n" + catatan
 	}
 	res, err := s.gateway.CreateInvoice(ctx, CreateInput{
 		Number:        reminderNumber(inv.Number, seq),
-		InvoiceDate:   now,
+		InvoiceDate:   s.now(),
 		DueDate:       inv.DueDate,
 		Amount:        inv.Amount,
 		ItemName:      namaProduk,
@@ -818,14 +836,13 @@ func (s *Service) Remind(ctx context.Context, invoiceID string, opts SendOptions
 		CustomerPhone: normalizePhone(inv.Phone),
 		SendEmail:     sendEmail,
 		SendWhatsApp:  sendWhatsApp,
-		Notes:         pengingat,
+		Notes:         pembuka,
 		Terms:         syarat,
 	})
 	if err != nil {
-		return nil, gatewayError(err)
+		return nil, "", gatewayError(err)
 	}
-	return s.repo.MarkReminded(ctx, invoiceID, *res, now, "sistem",
-		kanalKirim(sendEmail, sendWhatsApp, inv.Email, inv.Phone))
+	return res, kanalKirim(sendEmail, sendWhatsApp, inv.Email, inv.Phone), nil
 }
 
 // kanalKirim menyusun keterangan ke mana Paper.id diminta mengirim invoice,
@@ -882,7 +899,7 @@ func nomorKanonik(number string) string {
 
 // recordRemind mencerminkan recordSend: setiap hasil, berhasil maupun gagal,
 // meninggalkan satu entri di blackbox lengkap dengan request dan response.
-func (s *Service) recordRemind(invoiceID string, opts SendOptions, started time.Time, err error) {
+func (s *Service) recordRemind(aksi, invoiceID string, opts SendOptions, started time.Time, err error) {
 	if s.rec == nil {
 		return
 	}
@@ -900,12 +917,12 @@ func (s *Service) recordRemind(invoiceID string, opts SendOptions, started time.
 	} else {
 		resp, _ = json.Marshal(struct {
 			Status string `json:"status"`
-		}{"pengingat dikirim ulang ke Paper.id"})
+		}{"dikirim ulang ke Paper.id"})
 	}
 
 	s.rec.Record(blackbox.Call{
 		Integration: "paper_id", Direction: blackbox.Outbound,
-		Method: http.MethodPost, URL: "/api/v1/invoices/" + invoiceID + "/remind",
+		Method: http.MethodPost, URL: "/api/v1/invoices/" + invoiceID + "/" + aksi,
 		Request: req, Response: resp, Status: httpx.StatusOf(err), Success: err == nil,
 		Duration: time.Since(started), Err: err,
 	})

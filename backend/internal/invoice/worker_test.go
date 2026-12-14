@@ -15,6 +15,8 @@ type penyapuPalsu struct {
 
 func (p penyapuPalsu) TandaiOverdue(context.Context) (int, error) { return p.hasil, p.galat }
 
+func (p penyapuPalsu) CatatDenda(context.Context) (int, error) { return 5, nil }
+
 // Cache angka hanya digugurkan bila memang ada invoice yang berubah. Kalau
 // setiap putaran menggugurkannya, cache dashboard tidak pernah bertahan lebih
 // dari satu interval dan setiap replika mengulanginya.

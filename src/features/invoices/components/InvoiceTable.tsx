@@ -17,9 +17,17 @@ import {
 } from '@/components/ui'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { daysUntil } from '@/lib/date'
+import { dendaBelumDitagih } from '@/lib/denda'
 import { cn } from '@/lib/cn'
 import { invoiceService } from '@/services'
 import type { Tampilan } from '@/hooks/useTampilan'
+
+/** Denda yang dicatat worker dan belum ditagihkan. */
+function DendaHint({ invoice }: { invoice: InvoiceWithRelations }) {
+  const denda = dendaBelumDitagih(invoice)
+  if (denda === 0) return null
+  return <div className="whitespace-nowrap text-xs font-normal text-amber-700">+ denda {formatCurrency(denda)}</div>
+}
 
 /** Relative due-date hint, e.g. "3 hari lagi" / "terlambat 5 hari". Only for unpaid issued invoices. */
 function DueHint({ dueDate, status }: { dueDate: string; status: InvoiceWithRelations['status'] }) {
@@ -219,6 +227,7 @@ export function InvoiceTable({ invoices, compact = false, selected, onSelectChan
                   </div>
                   <div className="shrink-0 text-right">
                     <div className="font-semibold text-ink-900 text-sm">{formatCurrency(inv.amount)}</div>
+                    <DendaHint invoice={inv} />
                     <div className="text-xs text-ink-400 mt-0.5">{formatDate(inv.dueDate)}</div>
                     <DueHint dueDate={inv.dueDate} status={inv.status} />
                   </div>
@@ -307,7 +316,10 @@ export function InvoiceTable({ invoices, compact = false, selected, onSelectChan
                   <Td>
                     <InvoiceTypeBadge type={inv.type} />
                   </Td>
-                  <Td className="font-medium text-ink-900">{formatCurrency(inv.amount)}</Td>
+                  <Td className="font-medium text-ink-900">
+                    {formatCurrency(inv.amount)}
+                    <DendaHint invoice={inv} />
+                  </Td>
                   <Td>
                     <InvoiceStatusBadge status={inv.status} cancelReason={inv.cancelReason} />
                   </Td>

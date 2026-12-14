@@ -715,15 +715,13 @@ update fee_settings
 -- ---------------------------------------------------------------------------
 -- Pengaturan denda keterlambatan
 --
--- HANYA DITAMPILKAN, tidak pernah ditagih otomatis, dan itu keputusan yang
--- membuat fiturnya kecil. Denda yang menempel dan tumbuh di invoice memaksa
--- nominalnya berubah seiring waktu — dan setiap perubahan nominal pada invoice
--- yang sudah terkirim ke Paper.id menghasilkan tagihan yang tidak lagi cocok
--- dengan yang diterima member.
---
--- Nilainya dihitung saat dibaca: hari telat x denda_per_hari, dibatasi
--- denda_maks_hari supaya tagihan lama tidak menumbuhkan angka tak berhingga.
+-- Worker invoice mencatat dendanya di invoices.late_fee sebagai
+-- {hariTelat, nominal, batasTercapai}, terpisah dari nominal tagihan. Nominal
+-- baru berubah saat admin mengirim tagihan berdenda, yang menerbitkan dokumen
+-- Paper.id baru.
 -- ---------------------------------------------------------------------------
+alter table invoices add column if not exists late_fee jsonb;
+
 insert into app_settings (key, value) values
   ('denda_aktif',       'false'),
   ('denda_per_hari',    '0'),

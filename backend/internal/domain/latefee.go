@@ -1,18 +1,14 @@
 package domain
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
 
-// Denda keterlambatan — DIHITUNG SAAT DIBACA, tidak pernah disimpan dan tidak
-// pernah ditagih otomatis.
-//
-// Keputusan itu yang membuat fiturnya kecil, dan alasannya bukan kemalasan:
-// denda yang menempel dan tumbuh di invoice memaksa nominalnya berubah seiring
-// waktu. Setiap perubahan nominal pada invoice yang SUDAH terkirim ke Paper.id
-// menghasilkan tagihan yang tidak lagi cocok dengan yang diterima member — dan
-// nomor invoice Paper.id tidak bisa diterbitkan ulang.
-//
-// Karena tidak disimpan, tidak ada pekerjaan berkala, tidak ada baris yang bisa
-// basi, dan mematikan fiturnya cukup dengan satu sakelar.
+// Denda keterlambatan. Worker invoice menghitungnya berkala dan mencatatnya di
+// invoices.late_fee, terpisah dari nominal tagihan. Member baru ditagih setelah
+// admin mengirim tagihan berdenda (keputusan klien 14 Desember 2026), karena
+// dokumen Paper.id yang sudah terkirim tidak bisa diubah nominalnya.
 
 // Satuan waktu penghitungan denda.
 type SatuanDenda string
@@ -100,12 +96,20 @@ func (r LateFeeRule) Hitung(inv Invoice, now time.Time) LateFee {
 		return LateFee{}
 	}
 
+	// Renewal telat sejak jatuh tempo membership, seperti bunyi syarat di
+	// invoicenya. Pendaftaran belum punya membership yang jatuh tempo, jadi
+	// dihitung sejak jatuh tempo invoicenya.
+	sejak := inv.DueDate
+	if inv.Type == TypeRenewal {
+		sejak = inv.PeriodStart
+	}
+
 	// Dibandingkan per HARI KALENDER, bukan per selisih jam. Invoice yang jatuh
 	// tempo pukul 00:00 dan dilihat pukul 23:00 di hari yang sama belum telat
 	// satu hari pun; membandingkan durasi mentah akan membulatkannya menjadi
 	// nol juga, tapi pada zona waktu yang berbeda hasilnya bisa meleset satu
 	// hari — dan denda yang meleset satu hari adalah denda yang salah.
-	jatuh := time.Date(inv.DueDate.Year(), inv.DueDate.Month(), inv.DueDate.Day(), 0, 0, 0, 0, time.UTC)
+	jatuh := time.Date(sejak.Year(), sejak.Month(), sejak.Day(), 0, 0, 0, 0, time.UTC)
 	kini := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 
 	hari := int(kini.Sub(jatuh).Hours() / 24)
@@ -135,9 +139,33 @@ func (r LateFeeRule) Hitung(inv Invoice, now time.Time) LateFee {
 		// Dibulatkan ke bawah ke rupiah penuh. Denda berkoma tidak bisa
 		// ditransfer, dan membulatkan ke atas berarti menagih lebih dari
 		// aturannya sendiri.
-		nominal = int64(float64(inv.Amount) * r.PersenPerSatuan / 100 * float64(satuan))
+		nominal = int64(float64(inv.Amount-DendaTertagih(inv.Rincian)) * r.PersenPerSatuan / 100 * float64(satuan))
 	} else {
 		nominal = satuan * r.PerSatuan
 	}
 	return LateFee{HariTelat: hari, Nominal: nominal, Tercapaikan: batas}
+}
+
+// DendaTertagih adalah denda yang sudah menjadi item tagihan.
+func DendaTertagih(baris []BarisBiaya) int64 {
+	var total int64
+	for _, b := range baris {
+		if b.Kode == BiayaDenda {
+			total += b.Jumlah
+		}
+	}
+	return total
+}
+
+// DenganDenda mengganti item denda dengan f; item lain tetap.
+func DenganDenda(baris []BarisBiaya, f LateFee) []BarisBiaya {
+	out := make([]BarisBiaya, 0, len(baris)+1)
+	for _, b := range baris {
+		if b.Kode != BiayaDenda {
+			out = append(out, b)
+		}
+	}
+	return append(out, BarisBiaya{
+		Kode: BiayaDenda, Nama: fmt.Sprintf("Denda keterlambatan (%d hari)", f.HariTelat), Jumlah: f.Nominal,
+	})
 }

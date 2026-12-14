@@ -2950,6 +2950,48 @@
         }
       }
     },
+    "/api/v1/invoices/{id}/late-fee": {
+      "post": {
+        "tags": [
+          "Paper.id"
+        ],
+        "summary": "Kirim tagihan beserta denda keterlambatan",
+        "description": "**Admin saja.** Menagih denda di `lateFee`, yang dicatat worker tiap 15\nmenit. Paper.id menerbitkan dokumen baru bernomor turunan (`-R1`) dengan\nitem denda, dan dokumen lamanya dihapus. `amount`, `rincian`, dan tautan\nbayar invoice ikut berganti; statusnya tetap.\n\nBila dokumen lama gagal dihapus, tagihan baru tetap berlaku dan riwayat\nmenyuruh menghapusnya manual. Dokumen pengingat yang lebih lama tidak\nikut dihapus karena id-nya tidak disimpan.\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/InvoiceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Invoice dengan nominal baru",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Tidak ada denda baru, invoice masih draft, atau sudah lunas/batal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/invoices/{id}/remind": {
       "post": {
         "tags": [
@@ -6626,10 +6668,29 @@
           },
           "rincian": {
             "title": "Rincian Harga",
-            "description": "Komponen harga yang berlaku saat invoice dibuat. Jumlahnya selalu sama dengan `amount`. Tidak ada bila invoice satu baris: dibuat sebelum rincian aktif, atau nominalnya diketik sendiri.\n",
+            "description": "Komponen harga yang berlaku saat invoice dibuat. Jumlahnya selalu sama dengan `amount`. Pada invoice draft, admin bisa menggantinya lewat PATCH. Tidak ada bila invoice satu baris: dibuat sebelum rincian aktif, atau nominalnya diketik sendiri.\n",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BarisBiaya"
+            }
+          },
+          "lateFee": {
+            "title": "Denda Keterlambatan",
+            "description": "Denda yang dicatat worker, belum tentu sudah ditagihkan. Yang sudah ditagihkan ada di `rincian` berkode `late_fee`. Tidak ada bila denda dimatikan di Pengaturan atau invoice belum telat.\n",
+            "type": "object",
+            "properties": {
+              "hariTelat": {
+                "type": "integer",
+                "example": 5
+              },
+              "nominal": {
+                "type": "integer",
+                "example": 500000
+              },
+              "batasTercapai": {
+                "type": "boolean",
+                "description": "Sudah di batas hari maksimum"
+              }
             }
           },
           "paymentProvider": {
@@ -6747,6 +6808,16 @@
             "title": "Nominal (Rp)",
             "type": "integer",
             "minimum": 1
+          },
+          "rincian": {
+            "title": "Item Invoice",
+            "description": "Mengganti seluruh item, hanya untuk invoice `draft` (selain itu 409). `amount` dihitung dari jumlahnya, jadi mengirim keduanya ditolak 400. Tiap `jumlah` harus positif. VAT tidak dihitung ulang.\n",
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/BarisBiaya"
+            }
           },
           "dueDate": {
             "title": "Jatuh Tempo",
@@ -7560,7 +7631,9 @@
               "registration",
               "membership",
               "vat",
-              "training"
+              "training",
+              "late_fee",
+              "other"
             ]
           },
           "nama": {

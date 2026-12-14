@@ -9,12 +9,13 @@ import (
 // Penyapu adalah bagian Repository yang dipakai Worker.
 type Penyapu interface {
 	TandaiOverdue(ctx context.Context) (int, error)
+	CatatDenda(ctx context.Context) (int, error)
 }
 
 var _ Penyapu = (*Repository)(nil)
 
 // Worker menandai invoice terkirim yang sudah lewat jatuh tempo sebagai
-// overdue.
+// overdue, lalu mencatat denda keterlambatannya.
 //
 // Sebelumnya status itu hanya ditulis oleh browser, saat invoicenya kebetulan
 // tampil di daftar seseorang. Invoice yang tidak pernah dibuka tetap berstatus
@@ -61,6 +62,15 @@ func (w *Worker) Jalankan(ctx context.Context) {
 
 // Putaran menjalankan satu sapuan. Diekspor supaya bisa diuji tanpa ticker.
 func (w *Worker) Putaran(ctx context.Context) {
+	w.tandaiOverdue(ctx)
+	if n, err := w.repo.CatatDenda(ctx); err != nil {
+		w.log.Warn("gagal mencatat denda keterlambatan", "error", err)
+	} else if n > 0 {
+		w.log.Info("denda keterlambatan dicatat", "jumlah", n)
+	}
+}
+
+func (w *Worker) tandaiOverdue(ctx context.Context) {
 	n, err := w.repo.TandaiOverdue(ctx)
 	if err != nil {
 		// Putaran berikutnya mencoba lagi; status yang tertinggal 15 menit

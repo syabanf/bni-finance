@@ -1,6 +1,7 @@
 import type { CreateInvoiceInput, InvoiceRepository } from '@/services/types'
 import { alasanBelumKonfirmasi, bolehDihapus, bolehDitagih } from '@/lib/status'
-import { rincianInvoice } from '@/lib/rincianBiaya'
+import { jumlahBaris, rincianInvoice } from '@/lib/rincianBiaya'
+import { dendaBelumDitagih, hitungDenda, muatAturanDenda } from '@/lib/denda'
 import { konfirmasiTerakhir } from './renewalRepository'
 import type {
   AuditLogEntry,
@@ -31,6 +32,19 @@ function syncOverdueStatus() {
         notes: 'Jatuh tempo terlewati — status otomatis diubah ke overdue',
       })
     }
+  }
+}
+
+/** Meniru worker server: denda dicatat terpisah dari nominal tagihan. */
+async function catatDenda() {
+  const aturan = await muatAturanDenda()
+  for (const inv of store.invoices) {
+    if (inv.status !== 'sent' && inv.status !== 'overdue') continue
+    const dasar = inv.rincian ? jumlahBaris(inv.rincian.filter((b) => b.kode !== 'late_fee')) : inv.amount
+    const { hari, nominal } = aturan
+      ? hitungDenda(aturan, dasar, inv.type === 'renewal' ? inv.periodStart : inv.dueDate)
+      : { hari: 0, nominal: 0 }
+    inv.lateFee = nominal > 0 ? { hariTelat: hari, nominal, batasTercapai: hari === aturan?.maksHari } : undefined
   }
 }
 
@@ -165,11 +179,13 @@ function kanalKirim(memberId: string): string {
 export const mockInvoiceRepository: InvoiceRepository = {
   async list(filters) {
     syncOverdueStatus()
+    await catatDenda()
     return delay(saring(store.invoices.map(relations), filters))
   },
 
   async listPaged(filters) {
     syncOverdueStatus()
+    await catatDenda()
     // Ringkasan dihitung dari SELURUH hasil filter — tanpa status, karena kartu
     // dan tab harus tetap menampilkan angka status lain saat satu tab dipilih.
     const semua = saring(store.invoices.map(relations), { ...filters, status: 'all' })
@@ -210,6 +226,7 @@ export const mockInvoiceRepository: InvoiceRepository = {
   },
 
   async getById(id) {
+    await catatDenda()
     const invoice = store.invoices.find((i) => i.id === id)
     return delay(invoice ? relations(invoice) : null)
   },
@@ -356,15 +373,50 @@ export const mockInvoiceRepository: InvoiceRepository = {
     return delay(invoice, 600)
   },
 
+  async sendLateFee(id) {
+    const invoice = store.invoices.find((i) => i.id === id)
+    if (!invoice) throw new Error('Invoice tidak ditemukan.')
+    const denda = invoice.lateFee
+    if (!denda || dendaBelumDitagih(invoice) === 0) throw new Error('tidak ada denda baru untuk ditagihkan pada invoice ini')
+    const totalLama = invoice.amount
+    const lama = invoice.rincian ?? [{ kode: 'other', nama: 'Iuran keanggotaan', jumlah: invoice.amount }]
+    invoice.rincian = [
+      ...lama.filter((b) => b.kode !== 'late_fee'),
+      { kode: 'late_fee', nama: `Denda keterlambatan (${denda.hariTelat} hari)`, jumlah: denda.nominal },
+    ]
+    invoice.amount = jumlahBaris(invoice.rincian)
+    invoice.paperIdReminderCount = (invoice.paperIdReminderCount ?? 0) + 1
+    invoice.updatedAt = nowISO()
+    pushAudit({
+      invoiceId: id,
+      action: 'updated',
+      oldStatus: invoice.status,
+      newStatus: invoice.status,
+      actorId: 'admin-national',
+      actorName: 'Admin Nasional',
+      notes: `Tagihan berdenda dikirim sebagai ${invoice.number}-R${invoice.paperIdReminderCount} ${kanalKirim(invoice.memberId)}, total Rp ${totalLama} menjadi Rp ${invoice.amount}`,
+    })
+    return delay(invoice, 600)
+  },
+
   async updateDraft(id, input) {
     const invoice = store.invoices.find((i) => i.id === id)
     if (!invoice) throw new Error('Invoice tidak ditemukan.')
     if (invoice.status !== 'draft') throw new Error('Hanya invoice draft yang bisa diubah di sini.')
-    const berubah = (Object.keys(input) as (keyof typeof input)[]).some((k) => input[k] !== invoice[k])
+    const itemBerubah = !!input.rincian && JSON.stringify(input.rincian) !== JSON.stringify(invoice.rincian)
+    const { rincian, ...lain } = input
+    const berubah = itemBerubah || (Object.keys(lain) as (keyof typeof lain)[]).some((k) => lain[k] !== invoice[k])
     // Sama seperti server: patch yang tidak mengubah apa pun tidak menulis riwayat.
     if (!berubah) return delay(invoice, 200)
-    Object.assign(invoice, input, { updatedAt: nowISO() })
-    pushAudit({ invoiceId: id, action: 'updated', actorName: 'Admin' })
+    const totalLama = invoice.amount
+    Object.assign(invoice, lain, { updatedAt: nowISO() })
+    if (rincian) Object.assign(invoice, { rincian, amount: jumlahBaris(rincian) })
+    pushAudit({
+      invoiceId: id,
+      action: 'updated',
+      actorName: 'Admin',
+      notes: itemBerubah ? `Item diubah, total Rp ${totalLama} menjadi Rp ${invoice.amount}` : undefined,
+    })
     return delay(invoice, 250)
   },
 

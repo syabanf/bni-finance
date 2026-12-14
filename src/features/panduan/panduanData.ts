@@ -309,7 +309,7 @@ export const ALUR: AlurPanduan[] = [
     langkah: [
       { teks: 'Buka Pengaturan, tab Pengingat & Denda.', buka: '/settings?tab=pengingat', tunjuk: 'settings-tabs' },
       { teks: 'Nyalakan Pengingat otomatis dan isi jadwalnya, misalnya 7,3,1 untuk tujuh, tiga, dan satu hari sebelum jatuh tempo.' },
-      { teks: 'Denda keterlambatan hanya ditampilkan sebagai informasi dan tidak mengubah nominal invoice. Tekan Simpan.' },
+      { teks: 'Nyalakan Denda keterlambatan dan isi aturannya, lalu tekan Simpan. Server mencatat dendanya; member baru ditagih setelah admin menekan Tagih Denda di detail invoice.' },
     ],
   },
 
@@ -565,7 +565,12 @@ export const FAQ: { kelompok: string; butir: FaqPanduan[] }[] = [
       },
       {
         tanya: 'Bagaimana mengubah atau menghapus invoice?',
-        jawab: 'Invoice draft bisa diubah nominal, masa berlaku, dan catatannya lewat Ubah Draft, atau dihapus lewat Hapus Draft. Invoice yang sudah dikirim tidak bisa dihapus; void saja supaya riwayatnya utuh.',
+        jawab: 'Invoice draft bisa diubah item, masa berlaku, dan catatannya lewat Ubah Draft, atau dihapus lewat Hapus Draft. Item invoice yang sudah dikirim tidak bisa diubah: tekan Hapus Invoice, buat lagi dengan Simpan sebagai Draft, ubah itemnya, lalu terbitkan.',
+        peran: ['admin'],
+      },
+      {
+        tanya: 'Bagaimana menambahkan denda keterlambatan?',
+        jawab: 'Nyalakan dulu Denda keterlambatan di Pengaturan, tab Pengingat & Denda. Denda invoice yang telat lalu tampil di daftar dan detail invoice; tekan Tagih Denda untuk mengirim tagihan baru yang memuat dendanya. Untuk invoice draft, tekan Ubah Draft lalu Tambah denda.',
         peran: ['admin'],
       },
     ],

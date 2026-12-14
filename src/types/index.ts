@@ -68,7 +68,7 @@ export interface MemberWithChapter extends Member {
 
 /** Satu komponen harga dalam Rupiah, satu baris di invoice. */
 export interface BarisBiaya {
-  /** `registration`, `membership`, `vat`, atau `training`. */
+  /** `registration`, `membership`, `vat`, `training`, `late_fee`, atau `other`. */
   kode: string
   nama: string
   jumlah: number
@@ -113,6 +113,13 @@ export interface FeeSettings {
 
 export type BilledTo = 'personal' | 'company'
 
+/** Denda yang dicatat worker server, belum tentu sudah ditagihkan. */
+export interface LateFee {
+  hariTelat: number
+  nominal: number
+  batasTercapai: boolean
+}
+
 export interface Invoice {
   id: string
   /** Human-friendly number, e.g. INV-2026-001 */
@@ -148,6 +155,7 @@ export interface Invoice {
   renewalSubmittedBy?: string
   /** Invoice ditagihkan atas nama pribadi member atau perusahaannya. */
   billedTo?: BilledTo
+  lateFee?: LateFee
   /**
    * Komponen harga yang berlaku saat invoice dibuat; jumlahnya sama dengan
    * `amount`. Tidak ada bila invoice satu baris.

@@ -2,6 +2,7 @@ package paperid
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -47,6 +48,8 @@ type Sendable struct {
 	// Rincian adalah komponen harga yang tersimpan bersama invoice. Kosong
 	// berarti invoice dikirim sebagai satu baris.
 	Rincian []domain.BarisBiaya
+	// LateFee adalah denda yang dicatat worker, nil bila tidak ada.
+	LateFee *domain.LateFee
 }
 
 // GetSendable loads the invoice + member for the send path.
@@ -54,14 +57,14 @@ func (r *Repository) GetSendable(ctx context.Context, invoiceID string) (*Sendab
 	const q = `
 		SELECT i.id, i.number, i.amount, i.type, i.status, i.due_date, i.period_start,
 		       m.id, m.name, coalesce(m.email,''), coalesce(m.phone,''), coalesce(m.company,''),
-		       i.billed_to, i.paper_id_reminder_count, i.rincian
+		       i.billed_to, i.paper_id_reminder_count, i.rincian, i.late_fee
 		FROM invoices i JOIN members m ON m.id = i.member_id
 		WHERE i.id = $1`
 
 	var s Sendable
 	err := r.db.QueryRow(ctx, q, invoiceID).Scan(
 		&s.ID, &s.Number, &s.Amount, &s.Type, &s.Status, &s.DueDate, &s.PeriodStart,
-		&s.MemberID, &s.Name, &s.Email, &s.Phone, &s.Company, &s.BilledTo, &s.ReminderCount, &s.Rincian,
+		&s.MemberID, &s.Name, &s.Email, &s.Phone, &s.Company, &s.BilledTo, &s.ReminderCount, &s.Rincian, &s.LateFee,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -319,6 +322,57 @@ func (r *Repository) MarkReminded(ctx context.Context, invoiceID string,
 		return nil, fmt.Errorf("commit pengingat: %w", err)
 	}
 	return inv, nil
+}
+
+// SimpanTagihanDenda mengganti item, nominal, dan tautan Paper.id invoice
+// dengan tagihan berdenda yang baru terbit, beserta riwayatnya. Ditolak bila
+// invoicenya sudah tidak menunjuk dokumenLama: ada kiriman lain yang mendahului.
+func (r *Repository) SimpanTagihanDenda(ctx context.Context, invoiceID, dokumenLama string, res CreateResult,
+	rincian []domain.BarisBiaya, at time.Time, actor, catatan string) (*domain.Invoice, error) {
+
+	item, err := json.Marshal(rincian)
+	if err != nil {
+		return nil, fmt.Errorf("susun item denda: %w", err)
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("mulai transaksi: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	inv, err := scanInvoice(tx.QueryRow(ctx, `
+		UPDATE invoices SET rincian = $2, amount = $3,
+		       paper_id_invoice_id = $4, paper_id_invoice_url = $5, paper_id_payment_url = $6,
+		       paper_id_sent_at = $7, updated_at = now()
+		WHERE id = $1 AND status IN ('sent', 'overdue') AND coalesce(paper_id_invoice_id, '') = $8
+		RETURNING `+invoiceColumns,
+		invoiceID, item, domain.JumlahBaris(rincian), res.PaperInvoiceID, res.InvoicePDFURL, res.PaymentURL, at, dokumenLama))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, httpx.Conflict("invoice sudah berubah (dibayar, dibatalkan, atau dikirim ulang); muat ulang halamannya")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO invoice_audit_log (invoice_id, action, old_status, new_status, actor_name, notes)
+		VALUES ($1, 'updated', $2, $2, $3, $4)`, invoiceID, inv.Status, actor, catatan); err != nil {
+		return nil, fmt.Errorf("catat audit denda: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("simpan tagihan berdenda: %w", err)
+	}
+	return inv, nil
+}
+
+// CatatRiwayat menambah satu baris riwayat tanpa mengubah invoicenya.
+func (r *Repository) CatatRiwayat(ctx context.Context, invoiceID, actor, catatan string) error {
+	if _, err := r.db.Exec(ctx, `
+		INSERT INTO invoice_audit_log (invoice_id, action, old_status, new_status, actor_name, notes)
+		SELECT id, 'updated', status, status, $2, $3 FROM invoices WHERE id = $1`,
+		invoiceID, actor, catatan); err != nil {
+		return fmt.Errorf("catat riwayat: %w", err)
+	}
+	return nil
 }
 
 // ReserveReminder menaikkan penghitung pengingat dan MENGIKATNYA, lalu

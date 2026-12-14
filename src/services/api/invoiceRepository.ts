@@ -128,6 +128,23 @@ async function reconcileNetworkFailure(
   throw err
 }
 
+/** Menerbitkan ulang dokumen Paper.id sebuah invoice, sebagai pengingat atau dengan denda. */
+async function kirimUlang(id: string, aksi: 'remind' | 'late-fee'): Promise<Invoice> {
+  // Penghitung dibaca lebih dulu supaya kenaikannya bisa dipakai sebagai
+  // bukti bahwa dokumennya benar-benar terkirim, seandainya koneksi putus.
+  let sebelum = 0
+  try {
+    sebelum = (await api.get<Invoice>(`/invoices/${encodeURIComponent(id)}`)).paperIdReminderCount ?? 0
+  } catch {
+    // Gagal membaca keadaan awal bukan alasan membatalkan pengiriman.
+  }
+  try {
+    return await api.post<Invoice>(`/invoices/${encodeURIComponent(id)}/${aksi}`, {})
+  } catch (err) {
+    return reconcileNetworkFailure(err, id, (after) => (after.paperIdReminderCount ?? 0) > sebelum)
+  }
+}
+
 /** Menyusun query dari filter UI; "all" berarti tidak menyaring. */
 function paramFilter(f: InvoiceFilters | undefined) {
   const nilai = (v?: string) => (v && v !== 'all' ? v : undefined)
@@ -251,21 +268,9 @@ export const apiInvoiceRepository: InvoiceRepository = {
    * dengan nomor turunan (-R1, -R2) karena Paper.id membakar nomor secara
    * permanen dan tidak punya endpoint pengingat. Status invoice tidak berubah.
    */
-  async resend(id) {
-    // Penghitung dibaca lebih dulu supaya kenaikannya bisa dipakai sebagai
-    // bukti bahwa pengingat benar-benar terkirim, seandainya koneksi putus.
-    let sebelum = 0
-    try {
-      sebelum = (await api.get<Invoice>(`/invoices/${encodeURIComponent(id)}`)).paperIdReminderCount ?? 0
-    } catch {
-      // Gagal membaca keadaan awal bukan alasan membatalkan pengiriman.
-    }
-    try {
-      return await api.post<Invoice>(`/invoices/${encodeURIComponent(id)}/remind`, {})
-    } catch (err) {
-      return reconcileNetworkFailure(err, id, (after) => (after.paperIdReminderCount ?? 0) > sebelum)
-    }
-  },
+  resend: (id) => kirimUlang(id, 'remind'),
+
+  sendLateFee: (id) => kirimUlang(id, 'late-fee'),
 
   async updateDraft(id, input) {
     return api.patch<Invoice>(`/invoices/${encodeURIComponent(id)}`, input)
