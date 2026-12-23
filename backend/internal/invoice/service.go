@@ -21,7 +21,6 @@ type Store interface {
 	Update(ctx context.Context, id string, in domain.UpdateInvoiceInput) (*domain.Invoice, error)
 	Delete(ctx context.Context, id string) error
 	CountPayments(ctx context.Context, invoiceID string) (int, error)
-	NextNumber(ctx context.Context, year int) (string, error)
 	Summary(ctx context.Context, f domain.InvoiceFilter) (*domain.InvoiceSummary, error)
 	AttachTaxInvoice(ctx context.Context, id, url string, actorID, actorName *string) (*domain.Invoice, error)
 	AjukanRenewal(ctx context.Context, ids []string, tanggal time.Time, actorID, actorName *string) (int, error)
@@ -145,12 +144,6 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 	err = s.repo.Delete(ctx, id)
 	s.kabari(ctx, err)
 	return err
-}
-
-// MarkOverdue is a helper the caller can schedule: any sent invoice past its
-// due date becomes overdue.
-func (s *Service) NextNumberFor(ctx context.Context, t time.Time) (string, error) {
-	return s.repo.NextNumber(ctx, t.Year())
 }
 
 // AttachTaxInvoice menerima path berkas hasil POST /api/v1/uploads saja.

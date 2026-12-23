@@ -270,6 +270,13 @@ on conflict (key) do nothing;
 update app_settings set value = '3'
  where key = 'invoice_due_days_after' and value = '30';
 
+-- Nomor urut invoice per hari (DD-MM-YYYY-NNN). Jangan dikosongkan bersama
+-- invoices: Paper.id tidak pernah melepas nomor yang sudah dipakai.
+create table if not exists invoice_counters (
+  tanggal   date primary key,
+  terakhir  integer not null
+);
+
 -- ---------------------------------------------------------------------------
 -- invoices
 -- ---------------------------------------------------------------------------

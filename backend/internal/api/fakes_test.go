@@ -78,7 +78,7 @@ func (s *fakeInvoiceStore) Create(_ context.Context, in domain.CreateInvoiceInpu
 	// Kontraknya sama dengan repository sungguhan: kosong = bangkitkan, dan
 	// pembangkitannya terjadi di bawah lock yang sama dengan penyisipan.
 	if number == "" {
-		number = fmt.Sprintf("INV-%d-%03d", in.DueDate.Time.Year(), len(s.items)+1)
+		number = fmt.Sprintf("%s-%03d", time.Now().Format("02-01-2006"), len(s.items)+1)
 	}
 	now := time.Now().UTC()
 	inv := domain.Invoice{
@@ -201,12 +201,6 @@ func (s *fakeInvoiceStore) Summary(context.Context, domain.InvoiceFilter) (*doma
 		}
 	}
 	return out, nil
-}
-
-func (s *fakeInvoiceStore) NextNumber(_ context.Context, year int) (string, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return fmt.Sprintf("INV-%d-%03d", year, len(s.items)+1), nil
 }
 
 func (s *fakeInvoiceStore) count() int {

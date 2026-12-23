@@ -669,8 +669,9 @@ paths:
       description: |
         **Admin saja.** Status awal selalu `draft`.
 
-        `number` dibuat otomatis (`INV-2026-013`) bila tidak dikirim, sehingga
-        pemanggil tidak bisa membuat duplikat tanpa sengaja.
+        `number` dibuat otomatis dengan format `DD-MM-YYYY-NNN` (`23-12-2026-001`)
+        bila tidak dikirim. Tanggalnya tanggal pembuatan (WIB), dan urutannya mulai
+        dari 001 setiap hari. Nomor invoice yang dihapus tidak dipakai lagi.
 
         Invoice dan entri audit pertamanya ditulis dalam **satu transaksi** —
         tidak ada invoice tanpa timeline.
@@ -1790,7 +1791,7 @@ paths:
 
         **Nomornya berbeda, tagihannya sama.** Paper.id membakar nomor secara
         permanen; mengirim ulang dengan nomor yang sama ditolak "nomor sudah
-        dipakai". Pengingat memakai nomor turunan `INV-2026-001-R1`, `-R2`, dan
+        dipakai". Pengingat memakai nomor turunan `23-12-2026-001-R1`, `-R2`, dan
         seterusnya, sementara nomor kanonik invoice tidak berubah sehingga
         rekonsiliasi tetap menunjuk satu tagihan.
 
@@ -3935,7 +3936,7 @@ components:
          dueDate, periodStart, periodEnd, status, createdAt, updatedAt]
       properties:
         id: { title: ID, type: string, format: uuid }
-        number: { title: Nomor Invoice, type: string, example: INV-2026-013 }
+        number: { title: Nomor Invoice, type: string, example: 23-12-2026-001 }
         memberId: { title: Member, type: string }
         chapterId: { title: Chapter, type: string }
         type: { title: Jenis Invoice, $ref: "#/components/schemas/InvoiceType" }

@@ -1014,7 +1014,7 @@
           "Invoice"
         ],
         "summary": "Buat invoice",
-        "description": "**Admin saja.** Status awal selalu `draft`.\n\n`number` dibuat otomatis (`INV-2026-013`) bila tidak dikirim, sehingga\npemanggil tidak bisa membuat duplikat tanpa sengaja.\n\nInvoice dan entri audit pertamanya ditulis dalam **satu transaksi** —\ntidak ada invoice tanpa timeline.\n",
+        "description": "**Admin saja.** Status awal selalu `draft`.\n\n`number` dibuat otomatis dengan format `DD-MM-YYYY-NNN` (`23-12-2026-001`)\nbila tidak dikirim. Tanggalnya tanggal pembuatan (WIB), dan urutannya mulai\ndari 001 setiap hari. Nomor invoice yang dihapus tidak dipakai lagi.\n\nInvoice dan entri audit pertamanya ditulis dalam **satu transaksi** —\ntidak ada invoice tanpa timeline.\n",
         "requestBody": {
           "required": true,
           "content": {
@@ -2998,7 +2998,7 @@
           "Paper.id"
         ],
         "summary": "Kirim ulang invoice sebagai pengingat",
-        "description": "**Admin saja.** Mengirim ULANG invoice yang sudah diterbitkan, sehingga\nPaper.id mengantar pesan lagi ke member.\n\n**Kenapa menerbitkan dokumen baru.** Paper.id tidak punya endpoint\npengingat. Diperiksa langsung terhadap API staging dengan probe yang\ndikalibrasi lebih dulu (`store-invoice` menjawab 400 karena validasi,\npath ngawur menjawab 404): kedelapan kandidat nama endpoint pengingat\nmenjawab 404. Satu-satunya cara membuat Paper.id mengantar pesan lagi\nadalah menerbitkan dokumen lain.\n\n**Nomornya berbeda, tagihannya sama.** Paper.id membakar nomor secara\npermanen; mengirim ulang dengan nomor yang sama ditolak \"nomor sudah\ndipakai\". Pengingat memakai nomor turunan `INV-2026-001-R1`, `-R2`, dan\nseterusnya, sementara nomor kanonik invoice tidak berubah sehingga\nrekonsiliasi tetap menunjuk satu tagihan.\n\n**Konsekuensi yang harus disadari:** setiap pengingat membuat dokumen\nbaru di Paper.id untuk tagihan yang sama, jadi member melihat beberapa\ninvoice bernominal identik di riwayat Paper.id mereka.\n\n**Jatuh tempo tidak dihitung ulang** — pengingat atas tunggakan harus\ntetap menampilkan tanggal aslinya, karena memundurkannya membuat\ntunggakan tampak belum jatuh tempo.\n\nStatus invoice TIDAK berubah: yang `overdue` tetap `overdue`. Setiap\npengingat menambah baris audit `reminded` beserta nomor dokumennya.\n",
+        "description": "**Admin saja.** Mengirim ULANG invoice yang sudah diterbitkan, sehingga\nPaper.id mengantar pesan lagi ke member.\n\n**Kenapa menerbitkan dokumen baru.** Paper.id tidak punya endpoint\npengingat. Diperiksa langsung terhadap API staging dengan probe yang\ndikalibrasi lebih dulu (`store-invoice` menjawab 400 karena validasi,\npath ngawur menjawab 404): kedelapan kandidat nama endpoint pengingat\nmenjawab 404. Satu-satunya cara membuat Paper.id mengantar pesan lagi\nadalah menerbitkan dokumen lain.\n\n**Nomornya berbeda, tagihannya sama.** Paper.id membakar nomor secara\npermanen; mengirim ulang dengan nomor yang sama ditolak \"nomor sudah\ndipakai\". Pengingat memakai nomor turunan `23-12-2026-001-R1`, `-R2`, dan\nseterusnya, sementara nomor kanonik invoice tidak berubah sehingga\nrekonsiliasi tetap menunjuk satu tagihan.\n\n**Konsekuensi yang harus disadari:** setiap pengingat membuat dokumen\nbaru di Paper.id untuk tagihan yang sama, jadi member melihat beberapa\ninvoice bernominal identik di riwayat Paper.id mereka.\n\n**Jatuh tempo tidak dihitung ulang** — pengingat atas tunggakan harus\ntetap menampilkan tanggal aslinya, karena memundurkannya membuat\ntunggakan tampak belum jatuh tempo.\n\nStatus invoice TIDAK berubah: yang `overdue` tetap `overdue`. Setiap\npengingat menambah baris audit `reminded` beserta nomor dokumennya.\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/InvoiceId"
@@ -6576,7 +6576,7 @@
           "number": {
             "title": "Nomor Invoice",
             "type": "string",
-            "example": "INV-2026-013"
+            "example": "23-12-2026-001"
           },
           "memberId": {
             "title": "Member",

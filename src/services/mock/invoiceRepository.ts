@@ -13,7 +13,7 @@ import type {
 } from '@/types'
 import { addDays, daysUntil, todayISO } from '@/lib/date'
 import { getMockAppSetting } from './appSettings'
-import { delay, diKota, nextId, nowISO, store } from './store'
+import { nextInvoiceNumber, delay, diKota, nextId, nowISO, store } from './store'
 
 /** Mark sent invoices past their due date as overdue. Called lazily before reads. */
 function syncOverdueStatus() {
@@ -62,12 +62,6 @@ function pushAudit(entry: Omit<AuditLogEntry, 'id' | 'createdAt'>) {
     id: nextId('aud'),
     createdAt: nowISO(),
   })
-}
-
-function nextInvoiceNumber(): string {
-  const year = new Date().getFullYear()
-  const seq = store.invoices.length + 1
-  return `INV-${year}-${String(seq).padStart(3, '0')}`
 }
 
 /** Hari antara dua tanggal ISO, positif bila `sampai` lebih baru. */

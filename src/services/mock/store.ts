@@ -40,6 +40,17 @@ export const store: MockStore = createStore()
 
 // --- small helpers shared by the mock repositories ---------------------------
 
+const nomorTerakhir = new Map<string, number>()
+
+/** Nomor DD-MM-YYYY-NNN, sama dengan nomorBerikutnya di server. */
+export function nextInvoiceNumber(): string {
+  const [y, m, d] = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }).split('-')
+  const hari = `${d}-${m}-${y}`
+  const urut = (nomorTerakhir.get(hari) ?? 0) + 1
+  nomorTerakhir.set(hari, urut)
+  return `${hari}-${String(urut).padStart(3, '0')}`
+}
+
 let idCounter = 1000
 
 /** Monotonic id generator (no Math.random — keeps things predictable). */
