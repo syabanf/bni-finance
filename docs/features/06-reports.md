@@ -52,8 +52,9 @@
 > Sebagai admin atau ST nasional, saya ingin mencari di antara ribuan invoice tanpa menggulir seluruh halaman.
 
 **Acceptance Criteria:**
-- [ ] Detail Invoice, Konfirmasi MC, dan Pengiriman tampil bergantian dalam satu kartu bertab
-- [ ] Pencarian nomor invoice atau nama member berlaku untuk ketiga tab
+- [ ] Lima tab di bawah kartu angka: Ringkasan, Per Chapter, Detail Invoice, Konfirmasi MC, Pengiriman
+- [ ] Tab yang terbuka tersimpan di alamat halaman (`?bagian=`)
+- [ ] Pencarian nomor invoice atau nama member berlaku untuk Detail Invoice, Konfirmasi MC, dan Pengiriman
 - [ ] Saringan chapter, kota, dan periode renewal berlaku untuk semua bagian
 - [ ] Tanggal dan tipe berlaku untuk semua bagian selain Konfirmasi MC
 
