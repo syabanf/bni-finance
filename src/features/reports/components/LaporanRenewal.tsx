@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Download, Mail } from 'lucide-react'
 import type { RenewalRequest, RingkasanRenewal } from '@/types'
 import {
@@ -78,7 +78,16 @@ const KOLOM_ST: Kolom[] = [
   { label: 'Nominal belum', ambil: (r) => r.unpaidAmount, uang: true },
 ]
 
-export function LaporanRenewal({ chapterId, city }: { chapterId: string; city: string }) {
+export function LaporanRenewal({
+  chapterId,
+  city,
+  pilihChapter,
+}: {
+  chapterId: string
+  city: string
+  /** Pilihan chapter halaman Laporan, ditampilkan lagi di saringan per member. */
+  pilihChapter: ReactNode
+}) {
   const { user } = useAuth()
   const kolom = useMemo(
     () => (user?.role === 'mc' ? KOLOM_MC : user?.role === 'st' ? KOLOM_ST : [...KOLOM_MC, ...KOLOM_ST]),
@@ -156,7 +165,7 @@ export function LaporanRenewal({ chapterId, city }: { chapterId: string; city: s
                   : 'Semua periode'}
           </p>
           {tab === 'member' ? (
-            <PerMember period={period ?? ''} chapterId={chapterId} city={city} />
+            <PerMember period={period ?? ''} chapterId={chapterId} city={city} pilihChapter={pilihChapter} />
           ) : tab === 'periode' ? (
             <>
               <div className="px-5 py-3">
@@ -242,7 +251,17 @@ function TabelRingkasan({ baris, kolom, judul }: { baris: RingkasanRenewal[]; ko
 const SUDAH_BAYAR = ['paid', 'submitted']
 const BELUM_BAYAR = ['invoice_draft', 'invoiced', 'proof_pending']
 
-function PerMember({ period, chapterId, city }: { period: string; chapterId: string; city: string }) {
+function PerMember({
+  period,
+  chapterId,
+  city,
+  pilihChapter,
+}: {
+  period: string
+  chapterId: string
+  city: string
+  pilihChapter: ReactNode
+}) {
   // Saringan khusus tab ini (masukan klien 7 Desember 2026), di atas periode,
   // kota, dan chapter yang berlaku untuk seluruh halaman Laporan.
   const [cari, setCari] = useState('')
@@ -284,6 +303,7 @@ function PerMember({ period, chapterId, city }: { period: string; chapterId: str
         className="w-full sm:w-56"
         aria-label="Cari nama member"
       />
+      {pilihChapter}
       <Select
         value={jawaban}
         onChange={(e) => setJawaban(e.target.value)}
@@ -323,7 +343,7 @@ function PerMember({ period, chapterId, city }: { period: string; chapterId: str
           title={data.data?.[0].length ? 'Tidak ada yang cocok' : 'Belum ada konfirmasi renewal'}
           description={
             data.data?.[0].length
-              ? 'Ubah saringan nama, jawaban, atau status bayar.'
+              ? 'Ubah saringan nama, chapter, jawaban, atau status bayar.'
               : 'Daftar per member muncul setelah konfirmasi diminta.'
           }
         />

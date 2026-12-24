@@ -48,6 +48,7 @@ Masukan setelah Paper.id tersambung.
 | F-44 | Invoice yang dihapus tidak usah tampil di daftar (8 Desember) | Invoice yang dihapus pindah ke tab Dihapus di Semua Invoice | Invoice yang dihapus hilang dari semua daftar invoice, ringkasan, laporan, dan riwayat invoice member; tab Dihapus ditiadakan. Barisnya tetap di basis data untuk jejak audit. Hapus dari detail invoice kembali ke Semua Invoice |
 | F-45 | Hapus invoice gagal: Paper.id menolak (Internal Server Error), pesannya menyebut id panjang (8 Desember) | Paper.id menjawab 500 saat diminta menghapus dokumen satu invoice; baris yang gagal tidak membawa nomor invoice | Pesan gagal menyebut nomor invoice. Bila Paper.id menolak, aplikasi menawarkan Hapus di sistem saja; riwayat mencatat bahwa dokumen Paper.id perlu dihapus manual dari dashboard Paper.id |
 | F-46 | Cara menambah denda keterlambatan, dan menu edit item pada invoice (14 Desember) | Ubah Draft hanya menyunting total; pengaturan denda ada tetapi hasilnya tidak pernah masuk ke invoice | Ubah Draft menyunting item: ubah nama dan nominal, tambah, hapus. Bila denda menyala di Pengaturan, worker mencatat denda invoice yang telat; admin menekan Tagih Denda untuk mengirim tagihan baru beserta dendanya |
+| F-47 | Laporan Renewal, tab Per member: tambah saringan chapter (24 Desember) | Saringan chapter hanya ada di baris Saring paling atas | Saringan chapter tampil juga di baris saringan Per member. Keduanya satu pilihan: mengubah yang satu mengubah yang lain |
 
 ## Putaran 30 November 2026
 
