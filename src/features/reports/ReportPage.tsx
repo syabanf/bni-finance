@@ -124,6 +124,21 @@ export function ReportPage() {
       { replace: true },
     )
   const pilihTab = (t: Tab) => ubahParam({ tab: t === 'keuangan' ? '' : t })
+  const pilihChapter = (chapters.data?.length ?? 0) > 1 && (
+    <Select
+      value={chapterId}
+      onChange={(e) => ubahParam({ chapter: e.target.value })}
+      className="w-full sm:w-56"
+      aria-label="Chapter"
+    >
+      <option value="">Semua chapter</option>
+      {kota.saringChapter(chapters.data ?? []).map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.displayName}
+        </option>
+      ))}
+    </Select>
+  )
 
   return (
     <div>
@@ -141,21 +156,7 @@ export function ReportPage() {
               ubahParam({ kota: k, chapter: '' })
             }}
           />
-          {(chapters.data?.length ?? 0) > 1 && (
-            <Select
-              value={chapterId}
-              onChange={(e) => ubahParam({ chapter: e.target.value })}
-              className="w-full sm:w-56"
-              aria-label="Chapter"
-            >
-              <option value="">Semua chapter</option>
-              {kota.saringChapter(chapters.data ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.displayName}
-                </option>
-              ))}
-            </Select>
-          )}
+          {pilihChapter}
           <span className="text-xs text-ink-400">
             {periode.terpilih
               ? `Invoice dengan masa keanggotaan mulai di ${periode.terpilih.name}.`
@@ -164,7 +165,7 @@ export function ReportPage() {
         </div>
       </Card>
       {tab === 'renewal' ? (
-        <LaporanRenewal chapterId={chapterId} city={kota.kota} />
+        <LaporanRenewal chapterId={chapterId} city={kota.kota} pilihChapter={pilihChapter} />
       ) : tab === 'operasional' ? (
         <LaporanOperasional chapterId={chapterId} city={kota.kota} />
       ) : (
