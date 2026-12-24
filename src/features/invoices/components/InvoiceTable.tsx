@@ -38,6 +38,9 @@ function DueHint({ dueDate, status }: { dueDate: string; status: InvoiceWithRela
   return <div className={cn('text-xs', tone)}>{text}</div>
 }
 
+/** DD-MM-YYYY-NNN dibalik jadi YYYY-MM-DD-NNN supaya urutannya mengikuti tanggal. */
+const kunciNomor = (nomor: string) => nomor.replace(/^(\d{2})-(\d{2})-(\d{4})/, '$3-$2-$1')
+
 type SortKey = 'number' | 'member' | 'amount' | 'dueDate' | 'status'
 
 interface InvoiceTableProps {
@@ -122,7 +125,7 @@ export function InvoiceTable({ invoices, compact = false, selected, onSelectChan
       let cmp = 0
       switch (sortKey) {
         case 'number':
-          cmp = a.number.localeCompare(b.number)
+          cmp = kunciNomor(a.number).localeCompare(kunciNomor(b.number))
           break
         case 'member':
           cmp = (a.member?.name ?? '').localeCompare(b.member?.name ?? '')

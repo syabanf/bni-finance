@@ -10,7 +10,7 @@
  * would drift and quietly lie.
  */
 
-import { store, nowISO } from './store'
+import { nextInvoiceNumber, store, nowISO } from './store'
 import { turunkanBiaya } from '@/lib/rincianBiaya'
 import { getMockAppSetting, setMockAppSetting } from './appSettings'
 import { clearMockCalls, listMockCalls, recordMockCall } from './blackboxService'
@@ -188,7 +188,7 @@ export async function mockApiFetch(
       const now = nowISO()
       const invoice: Invoice = {
         id: `mock-inv-${store.invoices.length + 1}`,
-        number: b.number ?? `INV-2026-${String(store.invoices.length + 1).padStart(3, '0')}`,
+        number: b.number ?? nextInvoiceNumber(),
         memberId: b.memberId,
         chapterId: b.chapterId,
         type: b.type ?? 'renewal',

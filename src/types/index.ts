@@ -122,7 +122,7 @@ export interface LateFee {
 
 export interface Invoice {
   id: string
-  /** Human-friendly number, e.g. INV-2026-001 */
+  /** Human-friendly number, e.g. 23-12-2026-001 */
   number: string
 
   memberId: string

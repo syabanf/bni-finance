@@ -399,3 +399,48 @@ func TestLiveSimpanTagihanDenda(t *testing.T) {
 		t.Errorf("invoice lunas: %v, mau 409", err)
 	}
 }
+
+func TestLiveMulaiKirimDanGantiNomor(t *testing.T) {
+	pool := livePool(t)
+	repo := NewRepository(pool)
+	ctx := context.Background()
+	id := seedDraft(t, pool)
+
+	if belumPasti, err := repo.MulaiKirim(ctx, id); err != nil || belumPasti {
+		t.Fatalf("kirim pertama: %v, %v", belumPasti, err)
+	}
+	if _, err := repo.MulaiKirim(ctx, id); statusOf(err) != 409 {
+		t.Fatalf("kirim bersamaan harus 409, dapat %v", err)
+	}
+
+	nomor, err := repo.GantiNomor(ctx, id, "INV-2026-001")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tersimpan string
+	var riwayat int
+	if err := pool.QueryRow(ctx, `
+		SELECT number, (SELECT count(*) FROM invoice_audit_log WHERE invoice_id = $1 AND notes LIKE '%diganti menjadi ' || number)
+		FROM invoices WHERE id = $1`, id).Scan(&tersimpan, &riwayat); err != nil {
+		t.Fatal(err)
+	}
+	if tersimpan != nomor || nomor == "INV-2026-001" || riwayat != 1 {
+		t.Fatalf("nomor %q, tersimpan %q, riwayat %d", nomor, tersimpan, riwayat)
+	}
+	if _, err := repo.GantiNomor(ctx, id, "INV-2026-001"); statusOf(err) != 409 {
+		t.Fatalf("nomor lama yang sudah berganti harus 409, dapat %v", err)
+	}
+
+	if _, err := pool.Exec(ctx, "UPDATE invoices SET paper_id_attempt_at = now() - interval '3 minutes' WHERE id = $1", id); err != nil {
+		t.Fatal(err)
+	}
+	if belumPasti, err := repo.MulaiKirim(ctx, id); err != nil || !belumPasti {
+		t.Fatalf("setelah timeout harus belum pasti: %v, %v", belumPasti, err)
+	}
+	if err := repo.KirimDitolak(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if belumPasti, err := repo.MulaiKirim(ctx, id); err != nil || belumPasti {
+		t.Fatalf("setelah ditolak: %v, %v", belumPasti, err)
+	}
+}

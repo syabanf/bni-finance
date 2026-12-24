@@ -270,6 +270,13 @@ on conflict (key) do nothing;
 update app_settings set value = '3'
  where key = 'invoice_due_days_after' and value = '30';
 
+-- Nomor urut invoice per hari (DD-MM-YYYY-NNN). Jangan dikosongkan bersama
+-- invoices: Paper.id tidak pernah melepas nomor yang sudah dipakai.
+create table if not exists invoice_counters (
+  tanggal   date primary key,
+  terakhir  integer not null
+);
+
 -- ---------------------------------------------------------------------------
 -- invoices
 -- ---------------------------------------------------------------------------
@@ -720,6 +727,10 @@ update fee_settings
 -- baru berubah saat admin mengirim tagihan berdenda, yang menerbitkan dokumen
 -- Paper.id baru.
 -- ---------------------------------------------------------------------------
+-- Terisi selama hasil kirim ke Paper.id belum pasti: sedang berjalan, atau
+-- berakhir timeout. Dikosongkan saat Paper.id jelas menolak.
+alter table invoices add column if not exists paper_id_attempt_at timestamptz;
+
 alter table invoices add column if not exists late_fee jsonb;
 
 insert into app_settings (key, value) values

@@ -390,18 +390,8 @@ func (r *Repository) GetByID(ctx context.Context, id string) (*domain.Invoice, e
 // no invoice can exist without a timeline.
 // Create menulis invoice beserta baris audit pertamanya dalam satu transaksi.
 //
-// Bila number kosong, nomornya dibangkitkan DI DALAM transaksi ini, setelah
-// mengambil advisory lock per tahun. Itu bukan kehati-hatian berlebihan:
-// penomoran menghitung baris yang sudah ada, jadi dua pemanggil yang membaca
-// sebelum salah satunya menulis akan menghitung nomor yang sama. Indeks unik
-// menolak yang kedua, dan pemanggil menerima 500 tanpa penjelasan.
-//
-// Terukur sebelum diperbaiki: 24 pembuatan serentak → 20 gagal. Aksi massal
-// "buat invoice renewal" menembakkan satu batch dari satu klik, jadi ini bukan
-// kasus teoretis.
-//
-// Lock-nya per tahun dan dilepas saat transaksi selesai, jadi yang terserialkan
-// hanya penomoran — bukan seluruh penulisan invoice.
+// Bila number kosong, nomornya dipesan di dalam transaksi ini lewat
+// NomorBerikutnya. Transaksi yang batal tidak membuang nomor.
 func (r *Repository) Create(ctx context.Context, in domain.CreateInvoiceInput, number, currency string) (*domain.Invoice, error) {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
@@ -410,14 +400,7 @@ func (r *Repository) Create(ctx context.Context, in domain.CreateInvoiceInput, n
 	defer tx.Rollback(ctx)
 
 	if number == "" {
-		year := in.DueDate.Time.Year()
-		// hashtext memetakan prefix ke satu int64; lock-nya transaction-scoped.
-		if _, err := tx.Exec(ctx,
-			"SELECT pg_advisory_xact_lock(hashtext($1))", numberPrefix(year)); err != nil {
-			return nil, fmt.Errorf("kunci penomoran: %w", err)
-		}
-		number, err = nextNumberTx(ctx, tx, year)
-		if err != nil {
+		if number, err = NomorBerikutnya(ctx, tx, time.Now()); err != nil {
 			return nil, err
 		}
 	}
@@ -804,32 +787,38 @@ func (r *Repository) CountPayments(ctx context.Context, invoiceID string) (int, 
 	return n, err
 }
 
-func numberPrefix(year int) string { return fmt.Sprintf("INV-%d-", year) }
+// wib dipakai untuk tanggal di nomor invoice. Server berjalan dalam UTC, dan
+// tanpa ini invoice yang dibuat sebelum pukul 07.00 memakai tanggal kemarin.
+var wib = time.FixedZone("WIB", 7*60*60)
 
-// NextNumber memperkirakan nomor berikutnya untuk ditampilkan di form.
+// NomorBerikutnya memesan nomor DD-MM-YYYY-NNN dari penghitung harian.
 //
-// HANYA untuk pratinjau. Nomor yang benar-benar dipakai dibangkitkan ulang di
-// dalam transaksi Create, di bawah advisory lock — nilai dari sini bisa basi
-// begitu invoice lain dibuat, dan memakainya sebagai nomor final adalah balapan
-// yang sudah pernah menjatuhkan 20 dari 24 permintaan serentak.
-func (r *Repository) NextNumber(ctx context.Context, year int) (string, error) {
-	return nextNumberTx(ctx, r.db, year)
-}
-
-// querier mencakup pool maupun transaksi, supaya penomoran bisa dipanggil dari
-// dalam Create tanpa menyalin SQL-nya.
-type querier interface {
-	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
-}
-
-func nextNumberTx(ctx context.Context, q querier, year int) (string, error) {
-	prefix := numberPrefix(year)
-	var count int
-	if err := q.QueryRow(ctx,
-		"SELECT COUNT(*) FROM invoices WHERE number LIKE $1", prefix+"%").Scan(&count); err != nil {
-		return "", fmt.Errorf("hitung nomor invoice: %w", err)
+// Penghitungnya disimpan di invoice_counters, bukan dihitung dari baris
+// invoices. Jumlah baris turun saat draft dihapus, dan nomor yang keluar
+// sesudahnya pernah dipakai: ditolak indeks unik, atau ditolak Paper.id yang
+// tidak pernah melepas nomor.
+//
+// Upsert mengunci baris hari itu sampai transaksi selesai, jadi pembuatan
+// serentak mengantre. Nomor yang sudah diisi manual oleh klien dilewati.
+func NomorBerikutnya(ctx context.Context, tx pgx.Tx, t time.Time) (string, error) {
+	hari := t.In(wib)
+	for {
+		var n int
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO invoice_counters (tanggal, terakhir) VALUES ($1, 1)
+			ON CONFLICT (tanggal) DO UPDATE SET terakhir = invoice_counters.terakhir + 1
+			RETURNING terakhir`, hari.Format(time.DateOnly)).Scan(&n); err != nil {
+			return "", fmt.Errorf("pesan nomor invoice: %w", err)
+		}
+		nomor := fmt.Sprintf("%s-%03d", hari.Format("02-01-2006"), n)
+		var ada bool
+		if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM invoices WHERE number = $1)", nomor).Scan(&ada); err != nil {
+			return "", fmt.Errorf("periksa nomor invoice: %w", err)
+		}
+		if !ada {
+			return nomor, nil
+		}
 	}
-	return fmt.Sprintf("%s%03d", prefix, count+1), nil
 }
 
 // LateFeeRule membaca pengaturan denda dari app_settings.

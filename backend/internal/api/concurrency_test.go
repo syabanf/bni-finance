@@ -127,11 +127,9 @@ func (s *e2eStack) post(path, token, body string) (int, string) {
 // once — and the app does exactly that: "bulk-generate invoice renewal" fires a
 // batch from one click.
 //
-// NextNumber does `SELECT COUNT(*)` and then INSERTs, with no transaction and
-// no lock between the two. Two callers that read the same count both compute
-// the same number; the unique index then rejects one of them. Nothing is
-// corrupted — the constraint holds — but the request fails, and a bulk run
-// loses invoices for reasons the operator cannot see.
+// Numbers come from the invoice_counters row for the day, which serialises
+// concurrent creates. Without that lock two callers compute the same number, the
+// unique index rejects one, and a bulk run loses invoices.
 func TestConcurrentInvoiceCreationProducesUniqueNumbers(t *testing.T) {
 	s := concurrentStack(t)
 

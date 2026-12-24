@@ -511,7 +511,7 @@ SUPABASE_SERVICE_ROLE_KEY=...
 |---|---|---|
 | 1 | Akses API Paper.id (API key, docs endpoint, format webhook) | ⏳ Menunggu |
 | 2 | Nominal default biaya registration & renewal | ❓ Perlu input |
-| 3 | Format nomor invoice (contoh: INV-2026-001) | ❓ Perlu input |
+| 3 | Format nomor invoice | ✅ `DD-MM-YYYY-NNN`, contoh 23-12-2026-001 |
 | 4 | Apakah perlu notif WA otomatis di masa depan? | ❓ TBD |
 | 5 | Apakah data member di-sync realtime atau manual trigger? | ✅ Manual trigger |
 | 6 | Akses siapa saja ke Finance System? | ✅ National admin saja |
