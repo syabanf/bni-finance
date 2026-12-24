@@ -1,3 +1,4 @@
+import { intiChapter } from '@/lib/chapter'
 import { useEffect, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { Button, Field, Input, Modal, useToast } from '@/components/ui'
@@ -38,7 +39,7 @@ export function TambahChapterModal({
   // AwalanChapter): nama organisasi dibuang dari depan, lalu nama tampilnya
   // selalu ditulis lengkap. "Supreme", "BNI Supreme", dan nama lengkapnya
   // menghasilkan chapter yang sama.
-  const bersih = nama.trim().replace(/^(bni|business network international)\s+/i, '').trim()
+  const bersih = intiChapter(nama)
   const id = `ch-${bersih.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}`
   const tampil = `Business Network International ${bersih}`
 

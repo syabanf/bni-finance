@@ -556,7 +556,7 @@ export const FAQ: { kelompok: string; butir: FaqPanduan[] }[] = [
       },
       {
         tanya: 'Apakah bisa melihat invoice sudah diterima member?',
-        jawab: 'Tab Operasional di Laporan dan kartu Laporan Pengiriman menampilkan tanggal kirim, jumlah pengingat, dan status bayar tiap invoice. Paper.id hanya memberi kabar ke sistem saat invoice lunas, jadi sistem tidak tahu kapan invoice dibuka member.',
+        jawab: 'Tab Operasional di Laporan dan tab Pengiriman di Laporan Keuangan menampilkan tanggal kirim, jumlah pengingat, dan status bayar tiap invoice. Paper.id hanya memberi kabar ke sistem saat invoice lunas, jadi sistem tidak tahu kapan invoice dibuka member.',
       },
       {
         tanya: 'Bagaimana bila invoice yang sudah dikirim perlu dibatalkan?',

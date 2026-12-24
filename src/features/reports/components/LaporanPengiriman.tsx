@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Send } from 'lucide-react'
-import type { InvoiceFilters, InvoiceType } from '@/types'
-import { Card, CardHeader, EmptyState, ExportMenu, InvoiceStatusBadge, TableSkeleton, Pagination, useToast } from '@/components/ui'
+import type { InvoiceFilters, ReportFilters } from '@/types'
+import { EmptyState, ErrorState, ExportMenu, InvoiceStatusBadge, TableSkeleton, Pagination, useToast } from '@/components/ui'
 import { formatCurrency, formatDate } from '@/lib/format'
+import { intiChapter } from '@/lib/chapter'
 import { INVOICE_STATUS_LABEL } from '@/lib/status'
 import { downloadXlsx } from '@/lib/xlsx'
 import { useHalamanServer } from '@/hooks/useHalamanServer'
@@ -17,16 +18,14 @@ const AWAL_WAKTU = '1970-01-01'
  * kirim. Paper.id hanya memberi kabar saat invoice lunas, jadi laporan ini
  * menyebut kapan invoice dikirim dan diingatkan, lalu apakah sudah dibayar.
  */
-export function LaporanPengirimanCard({
-  dari,
-  sampai,
-  tipe,
+export function LaporanPengiriman({
+  laporan,
+  cari,
   namaBerkas,
 }: {
-  /** Batas periode, YYYY-MM-DD. Kosong berarti tanpa batas di sisi itu. */
-  dari: string
-  sampai: string
-  tipe: InvoiceType | 'all'
+  /** Saringan halaman. Rentang tanggalnya dipakai sebagai tanggal kirim. */
+  laporan: ReportFilters
+  cari: string
   namaBerkas: string
 }) {
   const navigate = useNavigate()
@@ -35,10 +34,21 @@ export function LaporanPengirimanCard({
   // Batas awal selalu diisi: saringan tanggal kirim yang terisi membuang
   // invoice yang belum pernah dikirim, dan hanya yang terkirim yang dilaporkan.
   const filter = useMemo<InvoiceFilters>(
-    () => ({ type: tipe, sentFrom: dari || AWAL_WAKTU, sentTo: sampai, sort: 'sent', summary: true }),
-    [dari, sampai, tipe],
+    () => ({
+      type: laporan.type,
+      chapterId: laporan.chapterId,
+      city: laporan.city,
+      periodFrom: laporan.periodFrom,
+      periodTo: laporan.periodTo,
+      sentFrom: laporan.from || AWAL_WAKTU,
+      sentTo: laporan.to,
+      search: cari,
+      sort: 'sent',
+      summary: true,
+    }),
+    [laporan, cari],
   )
-  const { halaman, loading, paginasi } = useHalamanServer(
+  const { halaman, loading, error, reload, paginasi } = useHalamanServer(
     (f: InvoiceFilters) => invoiceService.listPaged(f),
     filter,
   )
@@ -72,16 +82,24 @@ export function LaporanPengirimanCard({
   }
 
   return (
-    <Card className="mt-5">
-      <CardHeader
-        title="Laporan Pengiriman"
-        subtitle={`Invoice yang dikirim ke Paper.id pada periode ini · ${lunas} dari ${total.toLocaleString('id-ID')} sudah dibayar.`}
-        action={<ExportMenu onExcel={() => void ekspor()} disabled={total === 0} />}
-      />
-      {loading && !halaman ? (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+        <p className="text-[13px] text-ink-500">
+          Invoice yang dikirim ke Paper.id pada periode ini · {lunas.toLocaleString('id-ID')} dari{' '}
+          {total.toLocaleString('id-ID')} sudah dibayar.
+        </p>
+        <ExportMenu onExcel={() => void ekspor()} disabled={total === 0} />
+      </div>
+      {error ? (
+        <ErrorState message={error} onRetry={reload} />
+      ) : loading && !halaman ? (
         <TableSkeleton rows={4} cols={6} />
       ) : total === 0 ? (
-        <EmptyState icon={Send} title="Belum ada pengiriman" description="Tidak ada invoice yang dikirim pada periode ini." />
+        <EmptyState
+          icon={Send}
+          title={cari ? 'Tidak ada yang cocok' : 'Belum ada pengiriman'}
+          description={cari ? 'Ubah kata pencarian atau saringan di atas.' : 'Tidak ada invoice yang dikirim pada periode ini.'}
+        />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -102,7 +120,7 @@ export function LaporanPengirimanCard({
                   <td className="whitespace-nowrap px-5 py-3 font-medium text-ink-900">{i.number}</td>
                   <td className="px-3 py-3 text-ink-700">
                     {i.member?.name ?? '—'}
-                    <div className="text-xs text-ink-400">{i.chapter?.displayName ?? ''}</div>
+                    <div className="text-xs text-ink-400">{intiChapter(i.chapter?.displayName ?? '')}</div>
                   </td>
                   <td className="whitespace-nowrap px-3 py-3 text-ink-600">{formatDate(i.paperIdSentAt)}</td>
                   <td className="px-3 py-3 text-right text-ink-600">{i.paperIdReminderCount ?? 0}</td>
@@ -118,6 +136,6 @@ export function LaporanPengirimanCard({
         </div>
       )}
       <Pagination {...paginasi} satuan="invoice" />
-    </Card>
+    </>
   )
 }

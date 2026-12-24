@@ -2550,7 +2550,7 @@
           "Laporan"
         ],
         "summary": "Angka laporan per periode",
-        "description": "Seluruh angka halaman Laporan selain tabel detail, dihitung dari view\n`v_laporan_invoice` dan `v_laporan_pembayaran`.\n\nDua dasar waktu dipakai sekaligus dan tidak dicampur:\n\n- **ditagih**: invoice yang terbit pada periode (`created_at`), kecuali\n  draft dan batal.\n- **diterima**: pembayaran yang masuk pada periode (`paid_at`), apa pun\n  status invoicenya sekarang.\n\n`chapters` memuat setiap chapter, termasuk yang tanpa invoice. Total di\ntingkat atas adalah jumlah baris-baris itu, jadi kartu ringkasan tidak\nbisa berbeda dari tabelnya.\n\n**Dibatasi per chapter** untuk pengguna berlingkup (ST dan MC).\n",
+        "description": "Seluruh angka halaman Laporan selain tabel detail, dihitung dari view\n`v_laporan_invoice` dan `v_laporan_pembayaran`.\n\nDua dasar waktu dipakai sekaligus dan tidak dicampur:\n\n- **ditagih**: invoice yang terbit pada periode (`created_at`), kecuali\n  draft dan batal.\n- **diterima**: pembayaran yang masuk pada periode (`paid_at`), apa pun\n  status invoicenya sekarang.\n\n`chapters` memuat setiap chapter, termasuk yang tanpa invoice. Total di\ntingkat atas adalah jumlah baris-baris itu, jadi kartu ringkasan tidak\nbisa berbeda dari tabelnya. `monthly` memuat setiap bulan yang punya\ndata, urut naik.\n\n**Dibatasi per chapter** untuk pengguna berlingkup (ST dan MC).\n",
         "parameters": [
           {
             "$ref": "#/components/parameters/LaporanFrom"
@@ -2595,6 +2595,14 @@
         "summary": "Detail invoice per periode",
         "description": "Invoice yang terbit pada periode, terbaru dulu, berhalaman. Kolom\n`diterima` menjumlahkan pembayaran invoice itu yang masuk pada periode,\ndasar yang sama dengan `chapters` di `/reports/summary`.\n",
         "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Pencarian pada nomor invoice atau nama member.",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "$ref": "#/components/parameters/LaporanFrom"
           },

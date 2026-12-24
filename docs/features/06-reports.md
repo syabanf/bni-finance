@@ -22,7 +22,7 @@
 
 **Acceptance Criteria:**
 - [ ] Bar chart: sumbu X = bulan, dua bar per bulan (Diterbitkan vs Diterima)
-- [ ] Data 12 bulan terakhir atau sesuai range
+- [ ] Semua bulan pada rentang; riwayat panjang bisa digeser dan dibuka pada bulan terbaru
 - [ ] Label nominal pada bar
 - [ ] Loading skeleton selama data dimuat
 
@@ -47,6 +47,15 @@
 **Acceptance Criteria:**
 - [ ] Export CSV: data per chapter (kolom lengkap)
 - [ ] Export PDF: dokumen laporan berlabel BNI dengan ringkasan KPI + tabel chapter
+
+### US-06 Membaca daftar panjang
+> Sebagai admin atau ST nasional, saya ingin mencari di antara ribuan invoice tanpa menggulir seluruh halaman.
+
+**Acceptance Criteria:**
+- [ ] Detail Invoice, Konfirmasi MC, dan Pengiriman tampil bergantian dalam satu kartu bertab
+- [ ] Pencarian nomor invoice atau nama member berlaku untuk ketiga tab
+- [ ] Saringan chapter, kota, dan periode renewal berlaku untuk semua bagian
+- [ ] Tanggal dan tipe berlaku untuk semua bagian selain Konfirmasi MC
 
 ---
 

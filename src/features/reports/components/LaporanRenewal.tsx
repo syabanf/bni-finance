@@ -25,6 +25,7 @@ import { useKirimKeST } from '@/features/renewal/useKirimKeST'
 import { chapterService, renewalService } from '@/services'
 import { usePeriode } from '@/features/periode/usePeriode'
 import { TahapBadge } from '@/features/renewal/components/TahapBadge'
+import { intiChapter } from '@/lib/chapter'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { downloadXlsx } from '@/lib/xlsx'
 
@@ -220,7 +221,7 @@ function TabelRingkasan({ baris, kolom, judul }: { baris: RingkasanRenewal[]; ko
       <TBody>
         {baris.map((r) => (
           <Tr key={r.key}>
-            <Td className="whitespace-nowrap font-medium text-ink-900">{r.name}</Td>
+            <Td className="whitespace-nowrap font-medium text-ink-900">{intiChapter(r.name)}</Td>
             {kolom.map((k) => (
               <Td key={k.label} className="whitespace-nowrap text-right tabular-nums text-ink-700">
                 {tampil(k, k.ambil(r))}
@@ -364,7 +365,7 @@ function PerMember({
               {potongan.map((r) => (
                 <Tr key={r.id}>
                   <Td className="font-medium text-ink-900">{r.memberName ?? r.memberId}</Td>
-                  <Td className="text-ink-600">{r.chapterName ?? r.chapterId}</Td>
+                  <Td className="text-ink-600">{intiChapter(r.chapterName ?? r.chapterId)}</Td>
                   <Td className="whitespace-nowrap text-ink-600">{r.renewalDate ? formatDate(r.renewalDate) : '—'}</Td>
                   <Td className="whitespace-nowrap text-ink-600">{LABEL_JAWABAN[r.answer] ?? r.answer}</Td>
                   <Td className="whitespace-nowrap">
