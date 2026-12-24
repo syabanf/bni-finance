@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, CreditCard, Percent, Wallet } from 'lucide-react'
 import type { InvoiceType, ReportDetailRow, ReportFilters, ReportSummary } from '@/types'
 import {
   Card,
-  CardHeader,
   DonutChart,
   EmptyState,
   ErrorState,
@@ -46,17 +45,20 @@ const KOSONG: ReportSummary = {
   chapters: [], types: { registration: 0, renewal: 0 }, monthly: [], methods: [], detailDiterima: 0,
 }
 
-type TabRincian = 'invoice' | 'konfirmasi' | 'pengiriman'
+type Bagian = 'ringkasan' | 'chapter' | 'invoice' | 'konfirmasi' | 'pengiriman'
 
-const TAB_RINCIAN: { value: TabRincian; label: string }[] = [
+const BAGIAN: { value: Bagian; label: string }[] = [
+  { value: 'ringkasan', label: 'Ringkasan' },
+  { value: 'chapter', label: 'Per Chapter' },
   { value: 'invoice', label: 'Detail Invoice' },
   { value: 'konfirmasi', label: 'Konfirmasi MC' },
   { value: 'pengiriman', label: 'Pengiriman' },
 ]
 
 /**
- * Tab Keuangan: ringkasan di atas, lalu satu kartu bertab untuk tabel yang
- * barisnya bisa ribuan. Hanya tabel di tab terbuka yang dimuat.
+ * Tab Keuangan: kartu angka di atas, lalu satu kartu bertab untuk tiap
+ * laporan. Bagian yang terbuka tersimpan di alamat (?bagian=), jadi kembali
+ * dari detail invoice membuka tab yang sama.
  */
 export function LaporanKeuangan({
   chapterId,
@@ -74,7 +76,18 @@ export function LaporanKeuangan({
   const { toast } = useToast()
   const { preset } = rentang
   const range = preset === 'custom' ? rentang : presetRange(preset)
-  const [tabRincian, setTabRincian] = useState<TabRincian>('invoice')
+  const [params, setParams] = useSearchParams()
+  const bagian = BAGIAN.find((b) => b.value === params.get('bagian'))?.value ?? 'ringkasan'
+  const pilihBagian = (b: Bagian) =>
+    setParams(
+      (lama) => {
+        const p = new URLSearchParams(lama)
+        if (b === 'ringkasan') p.delete('bagian')
+        else p.set('bagian', b)
+        return p
+      },
+      { replace: true },
+    )
   const [ketikan, setKetikan] = useState('')
   const cari = useTertunda(ketikan.trim())
 
@@ -319,137 +332,131 @@ export function LaporanKeuangan({
         </div>
       )}
 
-      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
-        {/* Monthly trend */}
-        <Card className="lg:col-span-2">
-          <CardHeader title="Tren Bulanan" subtitle="Nilai ditagih vs diterima per bulan." />
-          <div className="border-t border-ink-100 p-5">
-            {loading ? (
-              <TableSkeleton rows={4} cols={1} />
-            ) : (
-              <MonthlyBars data={report.monthly} />
-            )}
-          </div>
-        </Card>
-
-        {/* Type breakdown */}
-        <Card>
-          <CardHeader title="Per Tipe Invoice" />
-          <div className="px-5 pb-6 pt-2">
-            {loading ? (
-              <TableSkeleton rows={3} cols={1} />
-            ) : report.count === 0 ? (
-              <p className="py-6 text-center text-sm text-ink-400">Tidak ada data.</p>
-            ) : (
-              <DonutChart data={report.typeData} centerValue={report.count} centerLabel="Invoice" />
-            )}
-          </div>
-        </Card>
-      </div>
-
       <Card className="mt-5">
-        <CardHeader title="Rincian per Chapter" subtitle="Klik baris untuk membuka invoice chapter." />
-        {loading ? (
-          <TableSkeleton rows={6} cols={5} />
-        ) : report.chapterRows.length === 0 ? (
-          <EmptyState icon={CreditCard} title="Tidak ada data" description="Tidak ada invoice pada periode ini." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-y border-ink-100 text-left text-xs font-semibold uppercase tracking-wide text-ink-400">
-                  <th className="px-5 py-3">Chapter</th>
-                  <th className="px-2.5 py-3 text-center">Invoice</th>
-                  <th className="whitespace-nowrap px-2.5 py-3 text-right">Renewal</th>
-                  <th className="whitespace-nowrap px-2.5 py-3 text-right">Pendaftaran</th>
-                  <th className="whitespace-nowrap px-2.5 py-3 text-right">Ditagih</th>
-                  <th className="whitespace-nowrap px-2.5 py-3 text-right">Diterima</th>
-                  <th className="whitespace-nowrap px-2.5 py-3 text-right">Outstanding</th>
-                  <th className="whitespace-nowrap px-5 py-3 text-right">Rate</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ink-50">
-                {chapterHal.potongan.map((r) => (
-                  <tr
-                    key={r.id}
-                    onClick={() => navigate(`/invoices?chapter=${r.id}`)}
-                    className="cursor-pointer hover:bg-ink-50/50"
-                  >
-                    <td className="whitespace-nowrap px-5 py-3 font-medium text-ink-900">{intiChapter(r.name)}</td>
-                    <td className="px-2.5 py-3 text-center text-ink-600">{r.count}</td>
-                    <td className="whitespace-nowrap px-2.5 py-3 text-right text-ink-600">{formatCurrency(r.renewal)}</td>
-                    <td className="whitespace-nowrap px-2.5 py-3 text-right text-ink-600">{formatCurrency(r.pendaftaran)}</td>
-                    <td className="whitespace-nowrap px-2.5 py-3 text-right text-ink-700">{formatCurrency(r.ditagih)}</td>
-                    <td className="whitespace-nowrap px-2.5 py-3 text-right text-emerald-600">{formatCurrency(r.diterima)}</td>
-                    <td className="whitespace-nowrap px-2.5 py-3 text-right text-amber-600">{formatCurrency(r.outstanding)}</td>
-                    <td className="whitespace-nowrap px-5 py-3 text-right font-semibold text-ink-900">{r.rate}%</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t border-ink-100 bg-ink-50/50 text-sm font-semibold text-ink-900">
-                  <td className="px-5 py-3">Total</td>
-                  <td className="px-2.5 py-3 text-center">{report.count}</td>
-                  <td className="whitespace-nowrap px-2.5 py-3 text-right text-ink-600">
-                    {formatCurrency(report.chapterRows.reduce((a, r) => a + r.renewal, 0))}
-                  </td>
-                  <td className="whitespace-nowrap px-2.5 py-3 text-right text-ink-600">
-                    {formatCurrency(report.chapterRows.reduce((a, r) => a + r.pendaftaran, 0))}
-                  </td>
-                  <td className="whitespace-nowrap px-2.5 py-3 text-right">{formatCurrency(report.ditagih)}</td>
-                  <td className="whitespace-nowrap px-2.5 py-3 text-right text-emerald-600">{formatCurrency(report.diterima)}</td>
-                  <td className="whitespace-nowrap px-2.5 py-3 text-right text-amber-600">{formatCurrency(report.outstanding)}</td>
-                  <td className="whitespace-nowrap px-5 py-3 text-right">{report.rate}%</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        )}
-        {!loading && <Pagination {...chapterHal.paginasi} satuan="chapter" />}
-      </Card>
-
-      {/* Payment methods */}
-      <Card className="mt-5">
-        <CardHeader title="Metode Pembayaran" subtitle="Penerimaan pada periode." />
-        <div className="border-t border-ink-100 p-5">
-          {loading ? (
-            <TableSkeleton rows={3} cols={1} />
-          ) : report.methods.length === 0 ? (
-            <p className="py-4 text-center text-sm text-ink-400">Belum ada pembayaran.</p>
-          ) : (
-            <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
-              {report.methods.map((m) => (
-                <div key={m.method} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="text-ink-600">{paymentMethodLabel(m.method)}</span>
-                  <div className="text-right">
-                    <div className="font-semibold text-ink-900">{formatCurrency(m.amount)}</div>
-                    <div className="text-xs text-ink-400">{m.count}× transaksi</div>
-                  </div>
-                </div>
-              ))}
+        <TabBar tabs={BAGIAN} value={bagian} onChange={pilihBagian} />
+        {bagian === 'ringkasan' ? (
+          <>
+            <div className="grid grid-cols-1 lg:grid-cols-3">
+              <div className="min-w-0 p-5 lg:col-span-2">
+                <h3 className="mb-4 text-[15px] font-semibold text-ink-900">Tren Bulanan</h3>
+                {loading ? (
+                  <TableSkeleton rows={4} cols={1} />
+                ) : (
+                  <MonthlyBars data={report.monthly} />
+                )}
+              </div>
+              <div className="border-t border-ink-100 p-5 lg:border-l lg:border-t-0">
+                <h3 className="mb-4 text-[15px] font-semibold text-ink-900">Per Tipe Invoice</h3>
+                {loading ? (
+                  <TableSkeleton rows={3} cols={1} />
+                ) : report.count === 0 ? (
+                  <p className="py-6 text-center text-sm text-ink-400">Tidak ada data.</p>
+                ) : (
+                  <DonutChart data={report.typeData} centerValue={report.count} centerLabel="Invoice" />
+                )}
+              </div>
             </div>
-          )}
-        </div>
-      </Card>
-
-      {/* Tabel panjang, satu tab pada satu waktu */}
-      <Card className="mt-5">
-        <TabBar tabs={TAB_RINCIAN} value={tabRincian} onChange={setTabRincian} />
-        <div className="px-5 pt-4">
-          <Input
-            value={ketikan}
-            onChange={(e) => setKetikan(e.target.value)}
-            placeholder="Cari nomor invoice atau nama member…"
-            className="w-full sm:w-80"
-            aria-label="Cari nomor invoice atau nama member"
-          />
-        </div>
-        {tabRincian === 'invoice' ? (
-          <DetailInvoice filter={filter} cari={cari} ditagih={report.ditagih} diterima={report.detailDiterima} />
-        ) : tabRincian === 'konfirmasi' ? (
-          <KonfirmasiPembayaran periode={periode.id ?? ''} chapterId={chapterId} city={city} cari={cari} />
+            <div className="border-t border-ink-100 p-5">
+              <h3 className="mb-4 text-[15px] font-semibold text-ink-900">Metode Pembayaran</h3>
+              {loading ? (
+                <TableSkeleton rows={3} cols={1} />
+              ) : report.methods.length === 0 ? (
+                <p className="py-4 text-center text-sm text-ink-400">Belum ada pembayaran.</p>
+              ) : (
+                <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
+                  {report.methods.map((m) => (
+                    <div key={m.method} className="flex items-center justify-between gap-3 text-sm">
+                      <span className="text-ink-600">{paymentMethodLabel(m.method)}</span>
+                      <div className="text-right">
+                        <div className="font-semibold text-ink-900">{formatCurrency(m.amount)}</div>
+                        <div className="text-xs text-ink-400">{m.count}× transaksi</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </>
+        ) : bagian === 'chapter' ? (
+          <>
+            <p className="px-5 py-3 text-[13px] text-ink-500">Klik baris untuk membuka invoice chapter.</p>
+            {loading ? (
+              <TableSkeleton rows={6} cols={5} />
+            ) : report.chapterRows.length === 0 ? (
+              <EmptyState icon={CreditCard} title="Tidak ada data" description="Tidak ada invoice pada periode ini." />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-y border-ink-100 text-left text-xs font-semibold uppercase tracking-wide text-ink-400">
+                      <th className="px-5 py-3">Chapter</th>
+                      <th className="px-2.5 py-3 text-center">Invoice</th>
+                      <th className="whitespace-nowrap px-2.5 py-3 text-right">Renewal</th>
+                      <th className="whitespace-nowrap px-2.5 py-3 text-right">Pendaftaran</th>
+                      <th className="whitespace-nowrap px-2.5 py-3 text-right">Ditagih</th>
+                      <th className="whitespace-nowrap px-2.5 py-3 text-right">Diterima</th>
+                      <th className="whitespace-nowrap px-2.5 py-3 text-right">Outstanding</th>
+                      <th className="whitespace-nowrap px-5 py-3 text-right">Rate</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-ink-50">
+                    {chapterHal.potongan.map((r) => (
+                      <tr
+                        key={r.id}
+                        onClick={() => navigate(`/invoices?chapter=${r.id}`)}
+                        className="cursor-pointer hover:bg-ink-50/50"
+                      >
+                        <td className="whitespace-nowrap px-5 py-3 font-medium text-ink-900">{intiChapter(r.name)}</td>
+                        <td className="px-2.5 py-3 text-center text-ink-600">{r.count}</td>
+                        <td className="whitespace-nowrap px-2.5 py-3 text-right text-ink-600">{formatCurrency(r.renewal)}</td>
+                        <td className="whitespace-nowrap px-2.5 py-3 text-right text-ink-600">{formatCurrency(r.pendaftaran)}</td>
+                        <td className="whitespace-nowrap px-2.5 py-3 text-right text-ink-700">{formatCurrency(r.ditagih)}</td>
+                        <td className="whitespace-nowrap px-2.5 py-3 text-right text-emerald-600">{formatCurrency(r.diterima)}</td>
+                        <td className="whitespace-nowrap px-2.5 py-3 text-right text-amber-600">{formatCurrency(r.outstanding)}</td>
+                        <td className="whitespace-nowrap px-5 py-3 text-right font-semibold text-ink-900">{r.rate}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t border-ink-100 bg-ink-50/50 text-sm font-semibold text-ink-900">
+                      <td className="px-5 py-3">Total</td>
+                      <td className="px-2.5 py-3 text-center">{report.count}</td>
+                      <td className="whitespace-nowrap px-2.5 py-3 text-right text-ink-600">
+                        {formatCurrency(report.chapterRows.reduce((a, r) => a + r.renewal, 0))}
+                      </td>
+                      <td className="whitespace-nowrap px-2.5 py-3 text-right text-ink-600">
+                        {formatCurrency(report.chapterRows.reduce((a, r) => a + r.pendaftaran, 0))}
+                      </td>
+                      <td className="whitespace-nowrap px-2.5 py-3 text-right">{formatCurrency(report.ditagih)}</td>
+                      <td className="whitespace-nowrap px-2.5 py-3 text-right text-emerald-600">{formatCurrency(report.diterima)}</td>
+                      <td className="whitespace-nowrap px-2.5 py-3 text-right text-amber-600">{formatCurrency(report.outstanding)}</td>
+                      <td className="whitespace-nowrap px-5 py-3 text-right">{report.rate}%</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+            {!loading && <Pagination {...chapterHal.paginasi} satuan="chapter" />}
+          </>
         ) : (
-          <LaporanPengiriman laporan={filter} cari={cari} namaBerkas={exportBase} />
+          <>
+            <div className="px-5 pt-4">
+              <Input
+                value={ketikan}
+                onChange={(e) => setKetikan(e.target.value)}
+                placeholder="Cari nomor invoice atau nama member…"
+                className="w-full sm:w-80"
+                aria-label="Cari nomor invoice atau nama member"
+              />
+            </div>
+            {bagian === 'invoice' ? (
+              <DetailInvoice filter={filter} cari={cari} ditagih={report.ditagih} diterima={report.detailDiterima} />
+            ) : bagian === 'konfirmasi' ? (
+              <KonfirmasiPembayaran periode={periode.id ?? ''} chapterId={chapterId} city={city} cari={cari} />
+            ) : (
+              <LaporanPengiriman laporan={filter} cari={cari} namaBerkas={exportBase} />
+            )}
+          </>
         )}
       </Card>
     </div>
