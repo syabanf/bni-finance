@@ -1507,7 +1507,8 @@ paths:
 
         `chapters` memuat setiap chapter, termasuk yang tanpa invoice. Total di
         tingkat atas adalah jumlah baris-baris itu, jadi kartu ringkasan tidak
-        bisa berbeda dari tabelnya.
+        bisa berbeda dari tabelnya. `monthly` memuat setiap bulan yang punya
+        data, urut naik.
 
         **Dibatasi per chapter** untuk pengguna berlingkup (ST dan MC).
       parameters:
@@ -1534,6 +1535,10 @@ paths:
         `diterima` menjumlahkan pembayaran invoice itu yang masuk pada periode,
         dasar yang sama dengan `chapters` di `/reports/summary`.
       parameters:
+        - name: q
+          in: query
+          description: Pencarian pada nomor invoice atau nama member.
+          schema: { type: string }
         - $ref: "#/components/parameters/LaporanFrom"
         - $ref: "#/components/parameters/LaporanTo"
         - $ref: "#/components/parameters/LaporanType"

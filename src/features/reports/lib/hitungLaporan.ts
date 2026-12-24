@@ -146,7 +146,6 @@ export function hitungLaporan(
       },
       monthly: [...bulan.entries()]
         .sort((a, b) => a[0].localeCompare(b[0]))
-        .slice(-12)
         .map(([month, v]) => ({ month, ...v })),
       methods: [...metode.entries()].map(([method, v]) => ({ method, ...v })).sort((a, b) => b.amount - a.amount),
       detailDiterima: sum(detail.map((d) => d.diterima)),

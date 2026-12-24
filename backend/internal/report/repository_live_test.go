@@ -288,3 +288,49 @@ func TestLaporanTanpaLingkup(t *testing.T) {
 		t.Errorf("context tanpa lingkup melihat %d chapter, ditagih %d", len(s.Chapters), s.Ditagih)
 	}
 }
+
+// Pencarian menyaring detail menurut nomor atau nama member, tetap di dalam
+// lingkup chapter pemanggil, dan jumlah halamannya ikut tersaring.
+func TestLaporanDetailCari(t *testing.T) {
+	repo := siapkan(t)
+	ctx := scope.WithChapter(context.Background(), chA)
+	for cari, ingin := range map[string]int{"uji-lap-2": 1, "sinta ujilaporan": 3, "UJI-LAP-7": 0} {
+		f := januari
+		f.Search = cari
+		rows, total, err := repo.Detail(ctx, f, 50, 0)
+		if err != nil {
+			t.Fatalf("Detail %q: %v", cari, err)
+		}
+		if total != ingin || len(rows) != ingin {
+			t.Errorf("cari %q: %d baris, total %d; ingin %d", cari, len(rows), total, ingin)
+		}
+	}
+}
+
+// Tren memuat setiap bulan, juga saat riwayatnya lebih dari setahun, sehingga
+// jumlahnya kembali ke total ditagih.
+func TestLaporanBulananLebihDariSetahun(t *testing.T) {
+	repo := siapkan(t)
+	if _, err := repo.db.Exec(context.Background(), `
+		INSERT INTO invoices (number, member_id, chapter_id, type, amount, due_date, period_start, period_end, status, created_at)
+		SELECT 'UJI-LAP-T' || n, 'mem-uji-laporan-a', $1, 'renewal', 100000, '2026-02-15', '2026-02-15', '2027-02-15', 'sent',
+		       timestamp '2024-01-10 12:00' + n * interval '1 month'
+		FROM generate_series(0, 15) n`, chA); err != nil {
+		t.Fatalf("siapkan invoice bulanan: %v", err)
+	}
+	s, err := repo.Summary(scope.WithChapter(context.Background(), chA), domain.ReportFilter{})
+	if err != nil {
+		t.Fatalf("Summary: %v", err)
+	}
+	var terbit, masuk int64
+	for i, m := range s.Monthly {
+		terbit += m.Issued
+		masuk += m.Paid
+		if i > 0 && m.Month <= s.Monthly[i-1].Month {
+			t.Errorf("bulan tidak urut naik: %s sesudah %s", m.Month, s.Monthly[i-1].Month)
+		}
+	}
+	if len(s.Monthly) != 19 || terbit != s.Ditagih || masuk != s.Diterima {
+		t.Errorf("%d bulan, terbit %d dari %d, masuk %d dari %d", len(s.Monthly), terbit, s.Ditagih, masuk, s.Diterima)
+	}
+}

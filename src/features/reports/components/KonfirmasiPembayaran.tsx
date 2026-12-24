@@ -1,22 +1,20 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ClipboardCheck } from 'lucide-react'
-import type { Invoice, RenewalRequest } from '@/types'
+import type { Chapter, Invoice, RenewalRequest } from '@/types'
 import {
-  Card,
-  CardHeader,
   EmptyState,
   ErrorState,
   ExportMenu,
   InvoiceStatusBadge,
-  Select,
   TableSkeleton,
   useToast,
   Pagination,
 } from '@/components/ui'
 import { useAsync } from '@/hooks/useAsync'
-import { invoiceService, renewalService } from '@/services'
+import { chapterService, invoiceService, renewalService } from '@/services'
 import { formatDate, formatDateTime } from '@/lib/format'
+import { intiChapter } from '@/lib/chapter'
 import { downloadXlsxSheets } from '@/lib/xlsx'
 import { printTableReport } from '@/lib/pdfReport'
 import { cn } from '@/lib/cn'
@@ -63,11 +61,11 @@ interface Baris {
  * Sebelumnya SELURUH invoice renewal ditarik, padahal yang dicocokkan hanya
  * milik segelintir member itu.
  */
-async function muat(): Promise<{ requests: RenewalRequest[]; invoices: Invoice[] }> {
-  const requests = await renewalService.list()
+async function muat(): Promise<{ requests: RenewalRequest[]; invoices: Invoice[]; chapters: Chapter[] }> {
+  const [requests, chapters] = await Promise.all([renewalService.list(), chapterService.list()])
   const memberIds = [...new Set(requests.map((r) => r.memberId))]
   const invoices = memberIds.length ? await invoiceService.list({ type: 'renewal', memberIds }) : []
-  return { requests, invoices }
+  return { requests, invoices, chapters }
 }
 
 function tahapDari(inv: Invoice | null): Tahap {
@@ -77,17 +75,22 @@ function tahapDari(inv: Invoice | null): Tahap {
   return 'belum_bayar'
 }
 
-export function KonfirmasiPembayaranCard() {
+export function KonfirmasiPembayaran({
+  periode,
+  chapterId,
+  city,
+  cari,
+}: {
+  /** Id periode renewal; kosong berarti semua. */
+  periode: string
+  chapterId: string
+  city: string
+  cari: string
+}) {
   const navigate = useNavigate()
   const { toast } = useToast()
   const data = useAsync(muat, [])
-  const [periode, setPeriode] = useState('semua')
   const [tahap, setTahap] = useState<Tahap | 'semua'>('belum_bayar')
-
-  const daftarPeriode = useMemo(
-    () => [...new Set((data.data?.requests ?? []).map((r) => r.period))].sort().reverse(),
-    [data.data],
-  )
 
   const baris = useMemo<Baris[]>(() => {
     if (!data.data) return []
@@ -101,8 +104,16 @@ export function KonfirmasiPembayaranCard() {
       if (i.status === 'cancelled' || i.status === 'terminated') continue
       invoicePerMember.set(i.memberId, [...(invoicePerMember.get(i.memberId) ?? []), i])
     }
+    const diKota = new Set(data.data.chapters.filter((c) => c.cityName?.trim() === city).map((c) => c.id))
+    const q = cari.toLowerCase()
     return [...terakhir.values()]
-      .filter((r) => r.answer === 'will_renew' && (periode === 'semua' || r.period === periode))
+      .filter(
+        (r) =>
+          r.answer === 'will_renew' &&
+          (!periode || r.period === periode) &&
+          (!chapterId || r.chapterId === chapterId) &&
+          (!city || diKota.has(r.chapterId)),
+      )
       .map((r) => {
         // Invoice renewal terbaru yang terbit sesudah permintaan konfirmasinya.
         const inv =
@@ -111,12 +122,17 @@ export function KonfirmasiPembayaranCard() {
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
         return { request: r, invoice: inv, tahap: tahapDari(inv) }
       })
+      .filter(
+        (b) =>
+          (b.request.memberName ?? '').toLowerCase().includes(q) ||
+          (b.invoice?.number ?? '').toLowerCase().includes(q),
+      )
       .sort(
         (a, b) =>
           (a.request.chapterName ?? '').localeCompare(b.request.chapterName ?? '') ||
           (a.request.memberName ?? '').localeCompare(b.request.memberName ?? ''),
       )
-  }, [data.data, periode])
+  }, [data.data, periode, chapterId, city, cari])
 
   const rekap = useMemo(() => {
     const per = new Map<string, Record<Tahap | 'total', number>>()
@@ -148,7 +164,7 @@ export function KonfirmasiPembayaranCard() {
       b.invoice ? formatDate(b.invoice.dueDate) : '',
     ])
   const judulTahap = TAHAP.find((t) => t.value === tahap)?.label ?? 'Semua'
-  const namaBerkas = `konfirmasi-mc-${tahap}${periode === 'semua' ? '' : `-${periode}`}`
+  const namaBerkas = `konfirmasi-mc-${tahap}${periode ? `-${periode}` : ''}`
 
   const eksporExcel = () =>
     downloadXlsxSheets(namaBerkas, [
@@ -159,7 +175,7 @@ export function KonfirmasiPembayaranCard() {
   const eksporPdf = () => {
     const ok = printTableReport({
       title: 'Konfirmasi MC & Pembayaran',
-      subtitle: `${judulTahap} · ${periode === 'semua' ? 'Semua periode' : periode}`,
+      subtitle: `${judulTahap} · ${periode || 'Semua periode'}`,
       meta: [`${terlihat.length} member`, `Dibuat ${formatDateTime(new Date())}`],
       summary: [
         { label: 'Diterima MC', value: String(baris.length) },
@@ -176,24 +192,14 @@ export function KonfirmasiPembayaranCard() {
   }
 
   return (
-    <Card className="mt-5">
-      <CardHeader
-        title="Konfirmasi MC & Pembayaran"
-        subtitle="Member yang konfirmasi renewal terakhirnya dijawab MC &quot;Diterima&quot;, dan status invoicenya. Tidak mengikuti filter periode di atas."
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <Select value={periode} onChange={(e) => setPeriode(e.target.value)} aria-label="Periode konfirmasi" className="w-40">
-              <option value="semua">Semua periode</option>
-              {daftarPeriode.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </Select>
-            <ExportMenu onExcel={eksporExcel} onPdf={eksporPdf} disabled={terlihat.length === 0} />
-          </div>
-        }
-      />
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+        <p className="text-[13px] text-ink-500">
+          Member yang konfirmasi renewal terakhirnya dijawab MC &quot;Diterima&quot;. Pilihan tanggal dan tipe tidak
+          berlaku di tab ini.
+        </p>
+        <ExportMenu onExcel={eksporExcel} onPdf={eksporPdf} disabled={terlihat.length === 0} />
+      </div>
       {data.loading ? (
         <TableSkeleton rows={5} cols={5} />
       ) : data.error ? (
@@ -201,41 +207,52 @@ export function KonfirmasiPembayaranCard() {
       ) : baris.length === 0 ? (
         <EmptyState
           icon={ClipboardCheck}
-          title="Belum ada konfirmasi yang diterima"
-          description="Member muncul di sini setelah MC menjawab konfirmasi renewal dengan &quot;Diterima&quot;."
+          title={cari ? 'Tidak ada yang cocok' : 'Belum ada konfirmasi yang diterima'}
+          description={
+            cari
+              ? 'Ubah kata pencarian atau saringan di atas.'
+              : 'Member muncul di sini setelah MC menjawab konfirmasi renewal dengan "Diterima".'
+          }
         />
       ) : (
         <div className="border-t border-ink-100">
-          {/* Rekap per chapter: ST nasional melihat semua chapter, ST satu chapter hanya miliknya. */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-ink-100 text-left text-xs font-semibold uppercase tracking-wide text-ink-400">
-                  <th className="px-5 py-3">Chapter</th>
-                  <th className="px-3 py-3 text-right">Diterima MC</th>
-                  <th className="px-3 py-3 text-right">Lunas</th>
-                  <th className="px-3 py-3 text-right">Belum Bayar</th>
-                  <th className="px-3 py-3 text-right">Draft</th>
-                  <th className="px-5 py-3 text-right">Belum Ditagih</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ink-50">
-                {rekapHal.potongan.map(([c, r]) => (
-                  <tr key={c}>
-                    <td className="px-5 py-2.5 font-medium text-ink-900">{c}</td>
-                    <td className="px-3 py-2.5 text-right text-ink-700">{r.total}</td>
-                    <td className="px-3 py-2.5 text-right text-emerald-600">{r.lunas}</td>
-                    <td className="px-3 py-2.5 text-right font-semibold text-amber-600">{r.belum_bayar}</td>
-                    <td className="px-3 py-2.5 text-right text-ink-500">{r.belum_terbit}</td>
-                    <td className="px-5 py-2.5 text-right text-red-600">{r.belum_ditagih}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Pagination {...rekapHal.paginasi} satuan="chapter" />
+          {/* Dilipat supaya daftar member langsung terlihat meski chapternya puluhan. */}
+          {rekap.length > 1 && (
+            <details className="border-b border-ink-100">
+              <summary className="cursor-pointer px-5 py-3 text-[13px] font-medium text-ink-600 hover:text-ink-900">
+                Rekap per chapter ({rekap.length})
+              </summary>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-ink-100 text-left text-xs font-semibold uppercase tracking-wide text-ink-400">
+                      <th className="px-5 py-3">Chapter</th>
+                      <th className="px-3 py-3 text-right">Diterima MC</th>
+                      <th className="px-3 py-3 text-right">Lunas</th>
+                      <th className="px-3 py-3 text-right">Belum Bayar</th>
+                      <th className="px-3 py-3 text-right">Draft</th>
+                      <th className="px-5 py-3 text-right">Belum Ditagih</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-ink-50">
+                    {rekapHal.potongan.map(([c, r]) => (
+                      <tr key={c}>
+                        <td className="px-5 py-2.5 font-medium text-ink-900">{intiChapter(c)}</td>
+                        <td className="px-3 py-2.5 text-right text-ink-700">{r.total}</td>
+                        <td className="px-3 py-2.5 text-right text-emerald-600">{r.lunas}</td>
+                        <td className="px-3 py-2.5 text-right font-semibold text-amber-600">{r.belum_bayar}</td>
+                        <td className="px-3 py-2.5 text-right text-ink-500">{r.belum_terbit}</td>
+                        <td className="px-5 py-2.5 text-right text-red-600">{r.belum_ditagih}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Pagination {...rekapHal.paginasi} satuan="chapter" />
+            </details>
+          )}
 
-          <div className="flex flex-wrap gap-1.5 border-t border-ink-100 px-5 py-3">
+          <div className="flex flex-wrap gap-1.5 px-5 py-3">
             {TAHAP.map((t) => (
               <button
                 key={t.value}
@@ -276,15 +293,15 @@ export function KonfirmasiPembayaranCard() {
                       className={cn(b.invoice && 'cursor-pointer hover:bg-ink-50/50')}
                     >
                       <td className="px-5 py-3 font-medium text-ink-900">{b.request.memberName ?? b.request.memberId}</td>
-                      <td className="px-3 py-3 text-ink-600">{b.request.chapterName ?? b.request.chapterId}</td>
-                      <td className="px-3 py-3 text-ink-600">{b.request.period}</td>
-                      <td className="px-3 py-3 text-ink-600">
+                      <td className="whitespace-nowrap px-3 py-3 text-ink-600">{intiChapter(b.request.chapterName ?? b.request.chapterId)}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-ink-600">{b.request.period}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-ink-600">
                         {b.request.answeredAt ? formatDate(b.request.answeredAt) : '—'}
                       </td>
                       <td className="px-3 py-3">
                         {b.invoice ? (
                           <span className="flex items-center gap-2">
-                            <span className="text-ink-700">{b.invoice.number}</span>
+                            <span className="whitespace-nowrap text-ink-700">{b.invoice.number}</span>
                             <InvoiceStatusBadge status={b.invoice.status} />
                           </span>
                         ) : (
@@ -294,7 +311,7 @@ export function KonfirmasiPembayaranCard() {
                       <td className="px-3 py-3 text-right text-ink-600">
                         {b.invoice?.paperIdReminderCount ? `${b.invoice.paperIdReminderCount}×` : '—'}
                       </td>
-                      <td className="px-5 py-3 text-ink-600">{b.invoice ? formatDate(b.invoice.dueDate) : '—'}</td>
+                      <td className="whitespace-nowrap px-5 py-3 text-ink-600">{b.invoice ? formatDate(b.invoice.dueDate) : '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -304,6 +321,6 @@ export function KonfirmasiPembayaranCard() {
           <Pagination {...barisHal.paginasi} satuan="member" />
         </div>
       )}
-    </Card>
+    </>
   )
 }

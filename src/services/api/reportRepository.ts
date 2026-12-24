@@ -13,6 +13,7 @@ function paramFilter(f: ReportFilters | undefined) {
     periodTo: f?.periodTo || undefined,
     chapterId: f?.chapterId || undefined,
     city: f?.city || undefined,
+    q: f?.search || undefined,
   }
 }
 

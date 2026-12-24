@@ -152,16 +152,15 @@ func (r *Repository) Summary(ctx context.Context, f domain.ReportFilter) (*domai
 	}
 	out.Rate = domain.CollectionRate(out.Diterima, out.Ditagih)
 
-	// Tren bulanan: terbit menurut created_at, diterima menurut paid_at. Dua
-	// belas bulan TERAKHIR yang punya data, lalu dibalik jadi urut naik.
+	// Tren bulanan: terbit menurut created_at, diterima menurut paid_at.
+	// Semua bulan ikut, supaya jumlah grafiknya sama dengan kartu ringkasan.
 	bulan, err := r.db.Query(ctx, `
 		SELECT bulan, coalesce(i.issued, 0), coalesce(p.paid, 0)
 		FROM (SELECT to_char(created_at, 'YYYY-MM') AS bulan, sum(amount) AS issued
 		      FROM v_laporan_invoice WHERE `+inv+` GROUP BY 1) i
 		FULL JOIN (SELECT to_char(paid_at, 'YYYY-MM') AS bulan, sum(amount) AS paid
 		           FROM v_laporan_pembayaran WHERE `+pay+` GROUP BY 1) p USING (bulan)
-		ORDER BY bulan DESC
-		LIMIT 12`, args)
+		ORDER BY bulan`, args)
 	if err != nil {
 		return nil, fmt.Errorf("laporan bulanan: %w", err)
 	}
@@ -171,7 +170,7 @@ func (r *Repository) Summary(ctx context.Context, f domain.ReportFilter) (*domai
 		if err := bulan.Scan(&m.Month, &m.Issued, &m.Paid); err != nil {
 			return nil, fmt.Errorf("scan laporan bulanan: %w", err)
 		}
-		out.Monthly = append([]domain.ReportMonthly{m}, out.Monthly...)
+		out.Monthly = append(out.Monthly, m)
 	}
 	if err := bulan.Err(); err != nil {
 		return nil, err
@@ -229,6 +228,10 @@ func rentangBayar(f domain.ReportFilter) []string {
 // dijumlahkan kembali ke baris chapternya.
 func (r *Repository) Detail(ctx context.Context, f domain.ReportFilter, limit, offset int) ([]domain.ReportDetailRow, int, error) {
 	inv, _, _, args := saringan(ctx, f)
+	if f.Search != "" {
+		args["cari"] = "%" + f.Search + "%"
+		inv += " AND (number ILIKE @cari OR member_name ILIKE @cari)"
+	}
 
 	var total int
 	if err := r.db.QueryRow(ctx, "SELECT count(*) FROM v_laporan_invoice WHERE "+inv, args).Scan(&total); err != nil {

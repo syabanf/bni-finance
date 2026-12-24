@@ -431,6 +431,8 @@ export interface ReportFilters {
   periodTo?: string
   chapterId?: string
   city?: string
+  /** Nomor invoice atau nama member. Hanya berlaku untuk tabel detail. */
+  search?: string
   limit?: number
   offset?: number
 }

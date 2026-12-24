@@ -21,7 +21,10 @@ export const mockReportRepository: ReportRepository = {
   },
 
   async detailPaged(filters) {
-    const { detail } = await hitung(filters)
+    const q = (filters?.search ?? '').toLowerCase()
+    const detail = (await hitung(filters)).detail.filter(
+      (d) => d.number.toLowerCase().includes(q) || (d.member ?? '').toLowerCase().includes(q),
+    )
     const offset = filters?.offset ?? 0
     return { rows: detail.slice(offset, offset + (filters?.limit ?? 25)), total: detail.length }
   },

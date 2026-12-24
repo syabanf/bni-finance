@@ -5,6 +5,8 @@ import type { InvoiceStatus, InvoiceType, MemberStatus, RenewalAnswer } from '@/
  * (badges, tabs, donut, summary cards) — so the same status never shows up
  * under different names/colors.
  */
+export const INVOICE_TYPE_LABEL: Record<InvoiceType, string> = { registration: 'Pendaftaran', renewal: 'Renewal' }
+
 export const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
   draft: 'Draft',
   sent: 'Menunggu', // issued, awaiting payment

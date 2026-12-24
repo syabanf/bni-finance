@@ -22,6 +22,9 @@ type ReportFilter struct {
 	// pemanggil.
 	ChapterID string
 	City      string
+	// Search mencari nomor invoice atau nama member. Hanya berlaku untuk tabel
+	// detail; angka ringkasan tidak ikut tersaring.
+	Search string
 }
 
 // ReportChapterRow adalah satu chapter di laporan, termasuk yang belum punya
@@ -63,7 +66,8 @@ type ReportSummary struct {
 	Chapters []ReportChapterRow `json:"chapters"`
 	// Types menghitung invoice yang terbit per tipe.
 	Types map[InvoiceType]int `json:"types"`
-	// Monthly memuat paling banyak 12 bulan terakhir yang punya data.
+	// Monthly memuat setiap bulan yang punya data, urut naik. Jumlahnya sama
+	// dengan Ditagih dan Diterima.
 	Monthly []ReportMonthly `json:"monthly"`
 	Methods []ReportMethod  `json:"methods"`
 	// DetailDiterima menjumlahkan kolom diterima di SELURUH baris detail:
