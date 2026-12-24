@@ -260,3 +260,7 @@ func (s *sendStub) SimpanTagihanDenda(context.Context, string, string, CreateRes
 }
 
 func (s *sendStub) CatatRiwayat(context.Context, string, string, string) error { return nil }
+
+func (s *sendStub) MulaiKirim(context.Context, string) (bool, error)           { return false, nil }
+func (s *sendStub) KirimDitolak(context.Context, string) error                 { return nil }
+func (s *sendStub) GantiNomor(context.Context, string, string) (string, error) { return "", nil }

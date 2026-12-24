@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +21,9 @@ type stubStore struct {
 	settings       map[string]string
 	paperInvoiceID string
 
+	belumPasti   bool
+	dilepas      bool
+	gantiNomor   int
 	sentWith     *CreateResult
 	remindedWith *CreateResult
 	reserved     int
@@ -193,16 +197,56 @@ func TestSendMapsUpstreamErrorTo502(t *testing.T) {
 	}
 }
 
-// A duplicate number means the invoice already exists on Paper.id (a prior
-// attempt that timed out on our side). That's a 409 the operator can act on,
-// not an opaque 502.
-func TestSendDuplicateNumberIs409(t *testing.T) {
-	gw := &stubGateway{err: &apiError{Status: 403, Message: "invoice number sudah dipakai"}}
-	svc := newService(&stubStore{sendable: draftSendable()}, gw, "tok")
+// nomorGateway menjawab tiap CreateInvoice dengan galat berurutan, lalu berhasil.
+type nomorGateway struct {
+	stubGateway
+	galat []error
+	nomor []string
+}
 
-	_, err := svc.Send(context.Background(), "inv-1", SendOptions{})
-	if statusOf(err) != 409 {
-		t.Fatalf("nomor duplikat harus 409, dapat %v", err)
+func (g *nomorGateway) CreateInvoice(_ context.Context, in CreateInput) (*CreateResult, error) {
+	g.nomor = append(g.nomor, in.Number)
+	if len(g.nomor) <= len(g.galat) {
+		return nil, g.galat[len(g.nomor)-1]
+	}
+	return &CreateResult{PaperInvoiceID: "pp-1", Number: in.Number}, nil
+}
+
+func TestSendGantiNomor(t *testing.T) {
+	dipakai := &apiError{Status: 403, Message: "invoice number sudah dipakai"}
+	kasus := []struct {
+		nama       string
+		galat      []error
+		belumPasti bool
+		status     int
+		percobaan  int
+		dilepas    bool
+	}{
+		{"dua nomor terpakai lalu berhasil", []error{dipakai, dipakai}, false, 0, 3, false},
+		{"berhenti di batas", []error{dipakai, dipakai, dipakai, dipakai, dipakai, dipakai, dipakai}, false, 409, maksGantiNomor + 1, true},
+		{"timeout tidak diulang", []error{errors.New("timeout")}, false, 502, 1, false},
+		{"5xx tidak diulang", []error{&apiError{Status: 500, Message: "Internal Server Error"}}, false, 502, 1, false},
+		{"penolakan lain tidak diulang", []error{&apiError{Status: 400, Message: "phone"}}, false, 502, 1, true},
+		{"percobaan sebelumnya belum pasti", []error{dipakai}, true, 409, 1, false},
+	}
+	for _, k := range kasus {
+		t.Run(k.nama, func(t *testing.T) {
+			gw := &nomorGateway{galat: k.galat}
+			store := &stubStore{sendable: draftSendable(), belumPasti: k.belumPasti}
+			_, err := newService(store, gw, "tok").Send(context.Background(), "inv-1", SendOptions{})
+			if (k.status == 0) != (err == nil) || (err != nil && statusOf(err) != k.status) {
+				t.Fatalf("galat = %v, mau status %d", err, k.status)
+			}
+			if len(gw.nomor) != k.percobaan {
+				t.Errorf("nomor dicoba %v, mau %d percobaan", gw.nomor, k.percobaan)
+			}
+			if store.dilepas != k.dilepas {
+				t.Errorf("tanda kirim dilepas = %v, mau %v", store.dilepas, k.dilepas)
+			}
+			if k.status == 0 && (store.sentWith == nil || store.sentWith.Number != "nomor-2") {
+				t.Errorf("tersimpan %+v, mau nomor-2", store.sentWith)
+			}
+		})
 	}
 }
 
@@ -469,3 +513,13 @@ func (s *stubStore) SimpanTagihanDenda(context.Context, string, string, CreateRe
 }
 
 func (s *stubStore) CatatRiwayat(context.Context, string, string, string) error { return nil }
+
+func (s *stubStore) MulaiKirim(context.Context, string) (bool, error) { return s.belumPasti, nil }
+func (s *stubStore) KirimDitolak(context.Context, string) error {
+	s.dilepas = true
+	return nil
+}
+func (s *stubStore) GantiNomor(context.Context, string, string) (string, error) {
+	s.gantiNomor++
+	return fmt.Sprintf("nomor-%d", s.gantiNomor), nil
+}

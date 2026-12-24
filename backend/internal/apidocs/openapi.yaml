@@ -1870,6 +1870,12 @@ paths:
         `client_id`/`client_secret` Paper.id tidak pernah menyentuh browser;
         seluruh pemanggilan terjadi di server.
 
+        **Nomor sudah dipakai.** Bila Paper.id menolak nomornya, invoice mendapat
+        nomor berikutnya dan dikirim lagi, paling banyak 5 kali ganti nomor.
+        `number` di jawaban bisa berbeda dari sebelumnya, dan riwayat mencatat
+        pergantiannya. Timeout dan galat 5xx tidak diulang karena invoicenya
+        mungkin sudah terbit; kiriman ulang dalam 2 menit dijawab 409.
+
         **Kanal pengiriman.** Body opsional. Kanal yang tidak disebutkan
         mengikuti kebijakan operasional di `app_settings`
         (`paperid_send_email`, `paperid_send_whatsapp`) — penerbitan invoice

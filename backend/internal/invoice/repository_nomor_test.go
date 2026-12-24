@@ -21,7 +21,7 @@ func TestNomorInvoiceHarian(t *testing.T) {
 
 	ambil := func(waktu time.Time, mau string) {
 		t.Helper()
-		got, err := nomorBerikutnya(ctx, tx, waktu)
+		got, err := NomorBerikutnya(ctx, tx, waktu)
 		if err != nil {
 			t.Fatal(err)
 		}

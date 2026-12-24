@@ -42,7 +42,7 @@ export const store: MockStore = createStore()
 
 const nomorTerakhir = new Map<string, number>()
 
-/** Nomor DD-MM-YYYY-NNN, sama dengan nomorBerikutnya di server. */
+/** Nomor DD-MM-YYYY-NNN, sama dengan NomorBerikutnya di server. */
 export function nextInvoiceNumber(): string {
   const [y, m, d] = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }).split('-')
   const hari = `${d}-${m}-${y}`

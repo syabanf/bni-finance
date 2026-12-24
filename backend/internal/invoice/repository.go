@@ -391,7 +391,7 @@ func (r *Repository) GetByID(ctx context.Context, id string) (*domain.Invoice, e
 // Create menulis invoice beserta baris audit pertamanya dalam satu transaksi.
 //
 // Bila number kosong, nomornya dipesan di dalam transaksi ini lewat
-// nomorBerikutnya. Transaksi yang batal tidak membuang nomor.
+// NomorBerikutnya. Transaksi yang batal tidak membuang nomor.
 func (r *Repository) Create(ctx context.Context, in domain.CreateInvoiceInput, number, currency string) (*domain.Invoice, error) {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
@@ -400,7 +400,7 @@ func (r *Repository) Create(ctx context.Context, in domain.CreateInvoiceInput, n
 	defer tx.Rollback(ctx)
 
 	if number == "" {
-		if number, err = nomorBerikutnya(ctx, tx, time.Now()); err != nil {
+		if number, err = NomorBerikutnya(ctx, tx, time.Now()); err != nil {
 			return nil, err
 		}
 	}
@@ -791,7 +791,7 @@ func (r *Repository) CountPayments(ctx context.Context, invoiceID string) (int, 
 // tanpa ini invoice yang dibuat sebelum pukul 07.00 memakai tanggal kemarin.
 var wib = time.FixedZone("WIB", 7*60*60)
 
-// nomorBerikutnya memesan nomor DD-MM-YYYY-NNN dari penghitung harian.
+// NomorBerikutnya memesan nomor DD-MM-YYYY-NNN dari penghitung harian.
 //
 // Penghitungnya disimpan di invoice_counters, bukan dihitung dari baris
 // invoices. Jumlah baris turun saat draft dihapus, dan nomor yang keluar
@@ -800,7 +800,7 @@ var wib = time.FixedZone("WIB", 7*60*60)
 //
 // Upsert mengunci baris hari itu sampai transaksi selesai, jadi pembuatan
 // serentak mengantre. Nomor yang sudah diisi manual oleh klien dilewati.
-func nomorBerikutnya(ctx context.Context, tx pgx.Tx, t time.Time) (string, error) {
+func NomorBerikutnya(ctx context.Context, tx pgx.Tx, t time.Time) (string, error) {
 	hari := t.In(wib)
 	for {
 		var n int

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -34,6 +35,9 @@ type Store interface {
 	TandaiVoid(ctx context.Context, invoiceID, actor, catatan string) (*domain.Invoice, error)
 	SimpanTagihanDenda(ctx context.Context, invoiceID, dokumenLama string, res CreateResult, rincian []domain.BarisBiaya, at time.Time, actor, catatan string) (*domain.Invoice, error)
 	CatatRiwayat(ctx context.Context, invoiceID, actor, catatan string) error
+	MulaiKirim(ctx context.Context, invoiceID string) (belumPasti bool, err error)
+	KirimDitolak(ctx context.Context, invoiceID string) error
+	GantiNomor(ctx context.Context, invoiceID, nomorLama string) (string, error)
 }
 
 var _ Store = (*Repository)(nil)
@@ -329,7 +333,7 @@ func (s *Service) Send(ctx context.Context, invoiceID string, opts SendOptions) 
 
 	namaProduk, descProduk := s.produk(ctx, inv.Type)
 	catatan, syarat := s.catatan(ctx, inv.PeriodStart)
-	res, err := s.gateway.CreateInvoice(ctx, CreateInput{
+	res, err := s.terbitkanDraft(ctx, invoiceID, CreateInput{
 		Number:        inv.Number,
 		InvoiceDate:   now,
 		DueDate:       dueDate,
@@ -347,7 +351,7 @@ func (s *Service) Send(ctx context.Context, invoiceID string, opts SendOptions) 
 		Terms:         syarat,
 	})
 	if err != nil {
-		return nil, gatewayError(err)
+		return nil, err
 	}
 	// Gateway adalah interface, dan (nil, nil) dari implementasi mana pun akan
 	// membuat baris di bawah men-dereference nil — panic yang mematikan SELURUH
@@ -657,6 +661,42 @@ func daftarHTML(teks string) string {
 		return ""
 	}
 	return "<ul>" + strings.Join(butir, "") + "</ul>"
+}
+
+// maksGantiNomor membatasi berapa kali satu pengiriman boleh berganti nomor.
+const maksGantiNomor = 5
+
+// terbitkanDraft menerbitkan draft di Paper.id. Bila nomornya sudah dipakai,
+// invoice mendapat nomor berikutnya lalu dicoba lagi.
+//
+// Hanya penolakan nomor yang diulang. Timeout dan 5xx tidak: Paper.id mungkin
+// sudah menerbitkan invoicenya, dan nomor baru berarti member ditagih dua kali.
+// Karena alasan yang sama, nomor tidak diganti bila percobaan sebelumnya
+// berakhir tanpa kepastian.
+func (s *Service) terbitkanDraft(ctx context.Context, invoiceID string, in CreateInput) (*CreateResult, error) {
+	belumPasti, err := s.repo.MulaiKirim(ctx, invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	for ganti := 0; ; ganti++ {
+		res, err := s.gateway.CreateInvoice(ctx, in)
+		if err == nil {
+			return res, nil
+		}
+		var ae *apiError
+		if belumPasti || !errors.As(err, &ae) || (ae.Status >= 500 && !isDuplicateNumber(ae)) {
+			return nil, gatewayError(err)
+		}
+		if !isDuplicateNumber(ae) || ganti == maksGantiNomor {
+			if e := s.repo.KirimDitolak(context.WithoutCancel(ctx), invoiceID); e != nil {
+				slog.Warn("tanda kirim Paper.id gagal dilepas", "invoice", invoiceID, "err", e)
+			}
+			return nil, gatewayError(err)
+		}
+		if in.Number, err = s.repo.GantiNomor(ctx, invoiceID, in.Number); err != nil {
+			return nil, err
+		}
+	}
 }
 
 // gatewayError maps an upstream failure to a status code, keeping Paper.id's

@@ -13,6 +13,7 @@ import (
 
 	"github.com/syabanf/bni-finance/backend/internal/domain"
 	"github.com/syabanf/bni-finance/backend/internal/httpx"
+	"github.com/syabanf/bni-finance/backend/internal/invoice"
 	"github.com/syabanf/bni-finance/backend/internal/member"
 )
 
@@ -405,6 +406,78 @@ func (r *Repository) ReserveReminder(ctx context.Context, invoiceID string) (int
 		return 0, fmt.Errorf("pesan nomor pengingat: %w", err)
 	}
 	return n, nil
+}
+
+// jedaKirim lebih panjang dari batas waktu satu panggilan Paper.id (60 detik).
+const jedaKirim = 2 * time.Minute
+
+// MulaiKirim menandai draft sedang dikirim dan menolak pengiriman kedua yang
+// berjalan bersamaan. belumPasti berarti percobaan sebelumnya tidak pernah
+// mendapat jawaban jelas, jadi nomornya mungkin sudah terbit di Paper.id.
+func (r *Repository) MulaiKirim(ctx context.Context, invoiceID string) (belumPasti bool, err error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("mulai transaksi: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var status domain.InvoiceStatus
+	var berjalan bool
+	err = tx.QueryRow(ctx, `
+		SELECT status, paper_id_attempt_at IS NOT NULL,
+		       coalesce(paper_id_attempt_at > now() - $2::interval, false)
+		FROM invoices WHERE id = $1 FOR UPDATE`, invoiceID, jedaKirim).Scan(&status, &belumPasti, &berjalan)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return false, httpx.NotFound("invoice tidak ditemukan")
+	case err != nil:
+		return false, fmt.Errorf("kunci invoice: %w", err)
+	case status != domain.StatusDraft:
+		return false, httpx.Conflict("hanya invoice draft yang bisa dikirim ke Paper.id")
+	case berjalan:
+		return false, httpx.Conflict("invoice ini baru saja dikirim dan jawaban Paper.id belum pasti; tunggu 2 menit lalu coba lagi")
+	}
+	if _, err := tx.Exec(ctx, "UPDATE invoices SET paper_id_attempt_at = now() WHERE id = $1", invoiceID); err != nil {
+		return false, fmt.Errorf("tandai pengiriman: %w", err)
+	}
+	return belumPasti, tx.Commit(ctx)
+}
+
+// KirimDitolak melepas tanda MulaiKirim setelah Paper.id jelas menolak.
+func (r *Repository) KirimDitolak(ctx context.Context, invoiceID string) error {
+	_, err := r.db.Exec(ctx, "UPDATE invoices SET paper_id_attempt_at = NULL WHERE id = $1", invoiceID)
+	return err
+}
+
+// GantiNomor memberi draft nomor berikutnya setelah Paper.id menolak yang lama,
+// dan memperpanjang tanda MulaiKirim untuk percobaan berikutnya.
+func (r *Repository) GantiNomor(ctx context.Context, invoiceID, nomorLama string) (string, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return "", fmt.Errorf("mulai transaksi: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	nomor, err := invoice.NomorBerikutnya(ctx, tx, time.Now())
+	if err != nil {
+		return "", err
+	}
+	tag, err := tx.Exec(ctx, `
+		UPDATE invoices SET number = $3, paper_id_attempt_at = now(), updated_at = now()
+		WHERE id = $1 AND number = $2 AND status = 'draft'`, invoiceID, nomorLama, nomor)
+	if err != nil {
+		return "", fmt.Errorf("ganti nomor invoice: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return "", httpx.Conflict("invoice berubah saat dikirim; muat ulang lalu coba lagi")
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO invoice_audit_log (invoice_id, action, old_status, new_status, actor_name, notes)
+		VALUES ($1, 'updated', 'draft', 'draft', 'sistem', $2)`, invoiceID,
+		fmt.Sprintf("Nomor %s sudah dipakai di Paper.id, diganti menjadi %s", nomorLama, nomor)); err != nil {
+		return "", fmt.Errorf("catat ganti nomor: %w", err)
+	}
+	return nomor, tx.Commit(ctx)
 }
 
 // SimpanAtasNama mencatat pilihan atas nama sebelum invoice dikirim.
